@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ATHENAEUM — 知の殿堂とパルナッソス等高線測量書庫</title>
+<meta name="theme-color" content="#0e1726">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@400;600;700&family=Cinzel+Decorative:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=IM+Fell+English:ital@0;1&family=Klee+One:wght@400;600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Noto+Sans+JP:wght@400;500&family=Noto+Sans+Mongolian&family=Noto+Serif+Devanagari:wght@400;600;700&family=Noto+Serif+Hebrew:wght@400;600;700&family=Noto+Serif+JP:wght@400;600;700&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Shippori+Mincho:wght@400;500;600;700&family=Uncial+Antiqua&family=UnifrakturMaguntia&family=Yuji+Syuku&family=Zen+Old+Mincho:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* === 1. TEN COLOR PALETTES === */
+:root,body[data-theme="nox-persica"]{--desk:#0e1726;--desk-deep:#080f1a;--folio:#142136;--folio-alt:#1b2c46;--rule:#2d4360;--rule-strong:#4f6d91;--ink:#ebe5d6;--ink-soft:#c3baa5;--ink-faint:#8595a9;--accent:#64b5ba;--accent-deep:#1e4b5c;--accent-wash:rgba(100,181,186,.13);--accent-line:rgba(100,181,186,.64);--seal:#d47160;--seal-wash:rgba(212,113,96,.16);--gold:#d5b470;--gold-wash:rgba(213,180,112,.15);--gutter:rgba(0,0,0,.55);--vein-a:rgba(213,180,112,.048);--vein-b:rgba(0,0,0,.35);--patina:rgba(3,7,14,.52);--map-bg:#0f1a2b;--btn-accent-ink:#0e1726;--press-shadow:0 1px 0 rgba(0,0,0,.45)}
+body[data-theme="marmor"]{--desk:#f2eee4;--desk-deep:#e4ddd0;--folio:#faf7f0;--folio-alt:#efe9db;--rule:#d1c7b2;--rule-strong:#a9997d;--ink:#1e1c19;--ink-soft:#524b40;--ink-faint:#82796a;--accent:#1e3a5f;--accent-deep:#132844;--accent-wash:rgba(30,58,95,.09);--accent-line:rgba(30,58,95,.54);--seal:#8c2d23;--seal-wash:rgba(140,45,35,.09);--gold:#a47f42;--gold-wash:rgba(164,127,66,.15);--gutter:rgba(31,29,26,.11);--vein-a:rgba(164,150,126,.19);--vein-b:rgba(122,110,90,.08);--patina:rgba(132,114,86,.13);--map-bg:#f4f0e5;--btn-accent-ink:#faf7f0;--press-shadow:0 1px 0 rgba(255,255,255,.75)}
+body[data-theme="pergamena"]{--desk:#eee3cc;--desk-deep:#ded0b0;--folio:#f7f0df;--folio-alt:#ecdfc3;--rule:#c8b594;--rule-strong:#9e8866;--ink:#292017;--ink-soft:#5b4a38;--ink-faint:#88745c;--accent:#215357;--accent-deep:#153a3d;--accent-wash:rgba(33,83,87,.11);--accent-line:rgba(33,83,87,.56);--seal:#963122;--seal-wash:rgba(150,49,34,.10);--gold:#9b773a;--gold-wash:rgba(155,119,58,.16);--gutter:rgba(42,33,24,.12);--vein-a:rgba(154,128,86,.18);--vein-b:rgba(118,92,54,.09);--patina:rgba(120,92,54,.16);--map-bg:#f2e7d0;--btn-accent-ink:#f7f0df;--press-shadow:0 1px 0 rgba(255,250,235,.7)}
+body[data-theme="british-green"]{--desk:#11201a;--desk-deep:#0a1511;--folio:#182b23;--folio-alt:#20392f;--rule:#325246;--rule-strong:#527a6a;--ink:#efe8da;--ink-soft:#bfb8a7;--ink-faint:#83978e;--accent:#caa968;--accent-deep:#8b6d36;--accent-wash:rgba(202,169,104,.15);--accent-line:rgba(202,169,104,.60);--seal:#c85a4f;--seal-wash:rgba(200,90,79,.15);--gold:#caa968;--gold-wash:rgba(202,169,104,.16);--gutter:rgba(0,0,0,.52);--vein-a:rgba(202,169,104,.045);--vein-b:rgba(0,0,0,.35);--patina:rgba(5,11,9,.48);--map-bg:#13241d;--btn-accent-ink:#11201a;--press-shadow:0 1px 0 rgba(0,0,0,.5)}
+body[data-theme="prussian"]{--desk:#101a2a;--desk-deep:#09101b;--folio:#172438;--folio-alt:#1f304b;--rule:#314869;--rule-strong:#55729b;--ink:#dce1e7;--ink-soft:#b0bdd0;--ink-faint:#7c90ab;--accent:#8db7de;--accent-deep:#2c4a70;--accent-wash:rgba(141,183,222,.13);--accent-line:rgba(141,183,222,.58);--seal:#c96b59;--seal-wash:rgba(201,107,89,.15);--gold:#c5b38a;--gold-wash:rgba(197,179,138,.15);--gutter:rgba(0,0,0,.54);--vein-a:rgba(141,183,222,.045);--vein-b:rgba(0,0,0,.36);--patina:rgba(4,8,16,.50);--map-bg:#121e30;--btn-accent-ink:#101a2a;--press-shadow:0 1px 0 rgba(0,0,0,.5)}
+body[data-theme="celadon"]{--desk:#e4ede6;--desk-deep:#d3e0d6;--folio:#f1f6f2;--folio-alt:#e0ebe3;--rule:#b1c5b6;--rule-strong:#7e9a87;--ink:#1c2420;--ink-soft:#44554b;--ink-faint:#6b8175;--accent:#265950;--accent-deep:#173b35;--accent-wash:rgba(38,89,80,.11);--accent-line:rgba(38,89,80,.55);--seal:#a62d22;--seal-wash:rgba(166,45,34,.10);--gold:#897546;--gold-wash:rgba(137,117,70,.14);--gutter:rgba(28,36,32,.10);--vein-a:rgba(126,154,135,.16);--vein-b:rgba(38,89,80,.05);--patina:rgba(68,85,75,.09);--map-bg:#e8f1ea;--btn-accent-ink:#f1f6f2;--press-shadow:0 1px 0 rgba(255,255,255,.7)}
+body[data-theme="cinnabar-ink"]{--desk:#151211;--desk-deep:#0d0b0a;--folio:#1f1a18;--folio-alt:#2a2320;--rule:#463b35;--rule-strong:#6e5d53;--ink:#ede4d3;--ink-soft:#c3b5a0;--ink-faint:#8f8171;--accent:#d1aa60;--accent-deep:#7a5f2b;--accent-wash:rgba(209,170,96,.15);--accent-line:rgba(209,170,96,.62);--seal:#ca4332;--seal-wash:rgba(202,67,50,.18);--gold:#d1aa60;--gold-wash:rgba(209,170,96,.16);--gutter:rgba(0,0,0,.60);--vein-a:rgba(209,170,96,.045);--vein-b:rgba(0,0,0,.38);--patina:rgba(6,4,3,.52);--map-bg:#191513;--btn-accent-ink:#151211;--press-shadow:0 1px 0 rgba(0,0,0,.6)}
+body[data-theme="indigo-washi"]{--desk:#f1eee6;--desk-deep:#e4dfd2;--folio:#f8f6f0;--folio-alt:#ece7dc;--rule:#cac3b2;--rule-strong:#999180;--ink:#1e222a;--ink-soft:#4a505d;--ink-faint:#797f8c;--accent:#223c62;--accent-deep:#162844;--accent-wash:rgba(34,60,98,.10);--accent-line:rgba(34,60,98,.54);--seal:#a4372b;--seal-wash:rgba(164,55,43,.10);--gold:#987f4d;--gold-wash:rgba(152,127,77,.14);--gutter:rgba(30,34,42,.10);--vein-a:rgba(153,145,128,.15);--vein-b:rgba(34,60,98,.04);--patina:rgba(95,88,75,.09);--map-bg:#f3f0e8;--btn-accent-ink:#f8f6f0;--press-shadow:0 1px 0 rgba(255,255,255,.75)}
+body[data-theme="ishtar-lapis"]{--desk:#0c1830;--desk-deep:#071022;--folio:#122344;--folio-alt:#182e57;--rule:#29487a;--rule-strong:#4a73ae;--ink:#f0e8d4;--ink-soft:#c5bea8;--ink-faint:#889fc2;--accent:#e0b756;--accent-deep:#8c6c23;--accent-wash:rgba(224,183,86,.15);--accent-line:rgba(224,183,86,.66);--seal:#46b8b0;--seal-wash:rgba(70,184,176,.16);--gold:#e0b756;--gold-wash:rgba(224,183,86,.18);--gutter:rgba(0,0,0,.56);--vein-a:rgba(70,184,176,.06);--vein-b:rgba(0,0,0,.35);--patina:rgba(4,9,22,.50);--map-bg:#0d1b36;--btn-accent-ink:#0c1830;--press-shadow:0 1px 0 rgba(0,0,0,.5)}
+body[data-theme="kells-vellum"]{--desk:#ebe3ce;--desk-deep:#dcd1b4;--folio:#f5eedc;--folio-alt:#e8dec4;--rule:#c2b494;--rule-strong:#8f7f5d;--ink:#232018;--ink-soft:#4f4938;--ink-faint:#7d755f;--accent:#235942;--accent-deep:#153b2b;--accent-wash:rgba(35,89,66,.12);--accent-line:rgba(35,89,66,.58);--seal:#a63b24;--seal-wash:rgba(166,59,36,.12);--gold:#b08435;--gold-wash:rgba(176,132,53,.16);--gutter:rgba(35,32,24,.12);--vein-a:rgba(176,132,53,.14);--vein-b:rgba(35,89,66,.06);--patina:rgba(110,94,62,.15);--map-bg:#efe7d3;--btn-accent-ink:#f5eedc;--press-shadow:0 1px 0 rgba(255,250,235,.7)}
+
+/* === 2. FIFTEEN ARCHITECTURAL STYLES & UI-SPECIFIC FONTS === */
+:root{--font-mono:"IBM Plex Mono","Noto Sans JP",ui-monospace,SFMono-Regular,monospace}
+body[data-style="persian"]{--font-display:"Amiri","Cormorant Garamond","Shippori Mincho","Noto Serif JP",serif;--font-title:"Amiri","Shippori Mincho","Zen Old Mincho","Noto Serif JP",serif;--font-body:"Cormorant Garamond","Shippori Mincho","Zen Old Mincho","Noto Serif JP",Georgia,serif;--folio-radius:10px 10px 4px 4px;--btn-radius:16px 16px 4px 4px;--qtab-radius:28px 28px 4px 4px;--modal-radius:22px 22px 6px 6px}
+body[data-style="hellenic"]{--font-display:"Cinzel","Zen Old Mincho","Noto Serif JP",serif;--font-title:"Cinzel","Zen Old Mincho","Shippori Mincho","Noto Serif JP",serif;--font-body:"EB Garamond","Zen Old Mincho","Shippori Mincho","Noto Serif JP",Georgia,serif;--folio-radius:0;--btn-radius:0;--qtab-radius:0;--modal-radius:0}
+body[data-style="sinosphere"]{--font-display:"Zen Old Mincho","Shippori Mincho","Noto Serif JP",serif;--font-title:"Zen Old Mincho","Shippori Mincho","Noto Serif JP",serif;--font-body:"Zen Old Mincho","Shippori Mincho","Noto Serif JP",serif;--folio-radius:1px;--btn-radius:1px;--qtab-radius:1px;--modal-radius:2px}
+body[data-style="ming-garden"]{--font-display:"Klee One","Shippori Mincho","Noto Serif JP",serif;--font-title:"Klee One","Shippori Mincho","Noto Serif JP",serif;--font-body:"Klee One","Shippori Mincho","Zen Old Mincho","Noto Serif JP",serif;--folio-radius:14px 3px 14px 3px;--btn-radius:10px 2px 10px 2px;--qtab-radius:16px 4px 0 0;--modal-radius:16px 4px 16px 4px}
+body[data-style="washi"]{--font-display:"Yuji Syuku","Shippori Mincho","Noto Serif JP",serif;--font-title:"Yuji Syuku","Shippori Mincho","Noto Serif JP",serif;--font-body:"Shippori Mincho","Zen Old Mincho","Noto Serif JP",serif;--folio-radius:2px;--btn-radius:2px;--qtab-radius:2px 12px 0 0;--modal-radius:3px}
+body[data-style="venetian"]{--font-display:"IM Fell English","Cormorant Garamond","Shippori Mincho","Noto Serif JP",serif;--font-title:"IM Fell English","Shippori Mincho","Zen Old Mincho","Noto Serif JP",serif;--font-body:"EB Garamond","Shippori Mincho","Zen Old Mincho","Noto Serif JP",Georgia,serif;--folio-radius:3px;--btn-radius:2px;--qtab-radius:14px 14px 0 0;--modal-radius:6px}
+body[data-style="celtic"]{--font-display:"Uncial Antiqua","EB Garamond","Zen Old Mincho","Noto Serif JP",serif;--font-title:"Uncial Antiqua","Zen Old Mincho","Shippori Mincho","Noto Serif JP",serif;--font-body:"EB Garamond","Zen Old Mincho","Shippori Mincho","Noto Serif JP",Georgia,serif;--folio-radius:12px 12px 2px 2px;--btn-radius:12px 2px 12px 2px;--qtab-radius:18px 18px 2px 2px;--modal-radius:14px}
+body[data-style="mesopotamia"]{--font-display:"Cinzel Decorative","Cinzel","Zen Old Mincho","Noto Serif JP",serif;--font-title:"Cinzel Decorative","Zen Old Mincho","Shippori Mincho","Noto Serif JP",serif;--font-body:"Cormorant Garamond","Zen Old Mincho","Shippori Mincho","Noto Serif JP",serif;--folio-radius:0;--btn-radius:0;--qtab-radius:0;--modal-radius:0}
+body[data-style="british"]{--font-display:"Playfair Display","Shippori Mincho","Noto Serif JP",serif;--font-title:"Playfair Display","Shippori Mincho","Zen Old Mincho","Noto Serif JP",serif;--font-body:"Libre Baskerville","Shippori Mincho","Zen Old Mincho","Noto Serif JP",Georgia,serif;--folio-radius:7px;--btn-radius:5px;--qtab-radius:9px 9px 0 0;--modal-radius:9px}
+body[data-style="german"]{--font-display:"UnifrakturMaguntia","Cinzel","Zen Old Mincho","Noto Serif JP",serif;--font-title:"EB Garamond","Zen Old Mincho","Shippori Mincho","Noto Serif JP",serif;--font-body:"EB Garamond","Shippori Mincho","Zen Old Mincho","Noto Serif JP",Georgia,serif;--folio-radius:0;--btn-radius:0;--qtab-radius:0;--modal-radius:1px}
+body[data-style="egypt"]{--font-display:"Cinzel","Cormorant Garamond","Noto Serif JP",serif;--font-title:"Cinzel","Zen Old Mincho","Shippori Mincho","Noto Serif JP",serif;--font-body:"Cormorant Garamond","Shippori Mincho","Zen Old Mincho","Noto Serif JP",Georgia,serif;--folio-radius:18px;--btn-radius:14px;--qtab-radius:18px 18px 4px 4px;--modal-radius:20px}
+body[data-style="mongol"]{--font-display:"Noto Sans Mongolian","Cormorant Garamond","Shippori Mincho","Noto Serif JP",serif;--font-title:"Cormorant Garamond","Shippori Mincho","Zen Old Mincho","Noto Serif JP",serif;--font-body:"Shippori Mincho","Zen Old Mincho","Noto Serif JP",serif;--folio-radius:4px;--btn-radius:3px;--qtab-radius:6px 6px 0 0;--modal-radius:6px}
+body[data-style="islam"]{--font-display:"Amiri","Cormorant Garamond","Noto Serif JP",serif;--font-title:"Amiri","Shippori Mincho","Zen Old Mincho","Noto Serif JP",serif;--font-body:"Amiri","Shippori Mincho","Zen Old Mincho","Noto Serif JP",Georgia,serif;--folio-radius:14px 14px 6px 6px;--btn-radius:14px;--qtab-radius:20px 20px 2px 2px;--modal-radius:18px}
+body[data-style="india"]{--font-display:"Noto Serif Devanagari","Cormorant Garamond","Noto Serif JP",serif;--font-title:"Noto Serif Devanagari","Shippori Mincho","Zen Old Mincho","Noto Serif JP",serif;--font-body:"Cormorant Garamond","Shippori Mincho","Zen Old Mincho","Noto Serif JP",Georgia,serif;--folio-radius:12px 2px 12px 2px;--btn-radius:10px;--qtab-radius:12px 12px 2px 2px;--modal-radius:12px}
+body[data-style="israel"]{--font-display:"Noto Serif Hebrew","Cinzel","Noto Serif JP",serif;--font-title:"Noto Serif Hebrew","Zen Old Mincho","Shippori Mincho","Noto Serif JP",serif;--font-body:"EB Garamond","Shippori Mincho","Zen Old Mincho","Noto Serif JP",Georgia,serif;--folio-radius:2px;--btn-radius:2px;--qtab-radius:4px 4px 0 0;--modal-radius:4px}
+
+/* === 3. BASE === */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;min-height:100%;background-color:var(--desk);background-image:radial-gradient(ellipse at 12% 14%,var(--vein-a) 0%,transparent 46%),radial-gradient(ellipse at 88% 82%,var(--vein-a) 0%,transparent 52%),linear-gradient(122deg,transparent 32%,var(--vein-b) 37%,transparent 42%),linear-gradient(58deg,transparent 61%,var(--vein-b) 64%,transparent 67%),radial-gradient(circle at 50% 48%,transparent 52%,var(--patina) 100%);background-attachment:fixed;color:var(--ink);font-family:var(--font-body);font-feature-settings:"palt";font-variant-numeric:lining-nums tabular-nums;line-height:1.92;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased;transition:background-color .22s ease,color .22s ease;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:200;opacity:.045;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 260 260' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E")}
+.latin{font-family:var(--font-display);letter-spacing:.12em}
+.numeral{font-family:var(--font-mono);font-size:.92em;letter-spacing:.02em}
+.is-hidden{display:none!important}
+
+/* === 4. HEADER, FRIEZES & VIEW MODES === */
+.topbar{position:sticky;top:0;z-index:50;background:var(--desk);border-bottom:1px solid var(--rule-strong);padding-top:env(safe-area-inset-top)}
+.topbar-inner{max-width:1180px;margin:0 auto;padding:10px 20px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.arch-frieze{height:9px;width:100%;border-top:1px solid var(--gold);border-bottom:1px solid var(--rule);background-color:var(--folio-alt);background-repeat:repeat-x;background-position:center}
+body[data-style="persian"] .arch-frieze{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='9' viewBox='0 0 32 9'%3E%3Cpath d='M0 4.5L8 1L16 4.5L24 8L32 4.5M0 4.5L8 8L16 4.5L24 1L32 4.5M16 1.5L19 4.5L16 7.5L13 4.5Z' fill='none' stroke='%23d5b470' stroke-width='0.75' opacity='0.82'/%3E%3C/svg%3E")}
+body[data-style="hellenic"] .arch-frieze{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='9' viewBox='0 0 26 9'%3E%3Cpath d='M0 7.5H5V1.5H15V6H9V3.5H12.5V4.5H10.5V5H14V2.5H6V7.5H19V1.5H26' fill='none' stroke='%23d5b470' stroke-width='0.95' opacity='0.85'/%3E%3C/svg%3E")}
+body[data-style="sinosphere"] .arch-frieze{height:10px;border-top-color:var(--seal);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='10' viewBox='0 0 30 10'%3E%3Cpath d='M1 9V1H13V8H5V3.5H10V6H7.5M17 1H29V9H17V3.5H25.5V6.5H20.5' fill='none' stroke='%23d1aa60' stroke-width='0.85' opacity='0.82'/%3E%3C/svg%3E")}
+body[data-style="ming-garden"] .arch-frieze{height:10px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='10' viewBox='0 0 36 10'%3E%3Cpath d='M0 5L9 1L18 9L27 2L36 5M9 1L12 9M27 2L22 9' fill='none' stroke='%23897546' stroke-width='0.75' opacity='0.78'/%3E%3C/svg%3E")}
+body[data-style="washi"] .arch-frieze{height:9px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='9' viewBox='0 0 28 9'%3E%3Cpath d='M0 8A7 7 0 0 1 14 8A7 7 0 0 1 28 8M3 8A4 4 0 0 1 11 8M17 8A4 4 0 0 1 25 8' fill='none' stroke='%23987f4d' stroke-width='0.78' opacity='0.78'/%3E%3C/svg%3E")}
+body[data-style="venetian"] .arch-frieze{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='9' viewBox='0 0 30 9'%3E%3Cpath d='M0 4.5Q7.5 0.5 15 4.5Q22.5 8.5 30 4.5M15 2.5C13 4.5 13 4.5 15 6.5C17 4.5 17 4.5 15 2.5Z' fill='none' stroke='%23d5b470' stroke-width='0.8' opacity='0.82'/%3E%3C/svg%3E")}
+body[data-style="celtic"] .arch-frieze{height:10px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='10' viewBox='0 0 32 10'%3E%3Cpath d='M0 2C8 2 8 8 16 8C24 8 24 2 32 2M0 8C8 8 8 2 16 2C24 2 24 8 32 8' fill='none' stroke='%23b08435' stroke-width='1.05' opacity='0.82'/%3E%3C/svg%3E")}
+body[data-style="mesopotamia"] .arch-frieze{height:10px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10' viewBox='0 0 24 10'%3E%3Cpath d='M0 8H4V5H7V2H11V5H14V8H24M9 5.5L9 8.5' fill='none' stroke='%23e0b756' stroke-width='0.95' opacity='0.88'/%3E%3C/svg%3E")}
+body[data-style="british"] .arch-frieze{height:7px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='7' viewBox='0 0 24 7'%3E%3Crect x='10.5' y='2' width='3' height='3' transform='rotate(45 12 3.5)' fill='%23caa968' opacity='0.8'/%3E%3Cline x1='0' y1='3.5' x2='8' y2='3.5' stroke='%23caa968' stroke-width='0.6' opacity='0.5'/%3E%3Cline x1='16' y1='3.5' x2='24' y2='3.5' stroke='%23caa968' stroke-width='0.6' opacity='0.5'/%3E%3C/svg%3E")}
+body[data-style="german"] .arch-frieze{height:5px;background-image:linear-gradient(180deg,var(--rule-strong) 0 1px,transparent 1px 3px,var(--rule-strong) 3px 4px);border:0}
+body[data-style="egypt"] .arch-frieze{height:10px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='10' viewBox='0 0 32 10'%3E%3Cpath d='M0 8H32M8 8V3Q8 1 11 2.5Q14 1 14 3V8M18 5A2 2 0 1 0 22 5A2 2 0 1 0 18 5M20 7V9M18.5 8H21.5' fill='none' stroke='%23d5b470' stroke-width='0.82' opacity='0.86'/%3E%3C/svg%3E")}
+body[data-style="mongol"] .arch-frieze{height:10px;border-top-color:var(--seal);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='10' viewBox='0 0 32 10'%3E%3Cpath d='M0 5H6V2H12V8H18V2H24V8H30V5H32M9 5H15M21 5H27' fill='none' stroke='%23d5b470' stroke-width='0.88' opacity='0.85'/%3E%3C/svg%3E")}
+body[data-style="islam"] .arch-frieze{height:10px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='10' viewBox='0 0 36 10'%3E%3Cpath d='M0 5Q9 0.5 18 5Q27 9.5 36 5M0 5Q9 9.5 18 5Q27 0.5 36 5M15.5 2.5H20.5V7.5H15.5ZM18 1.4L21.6 5L18 8.6L14.4 5Z' fill='none' stroke='%23d5b470' stroke-width='0.75' opacity='0.86'/%3E%3C/svg%3E")}
+body[data-style="india"] .arch-frieze{height:10px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='10' viewBox='0 0 32 10'%3E%3Cpath d='M0 8.5Q8 1 16 8.5Q24 1 32 8.5M4 8.5Q8 4 12 8.5M20 8.5Q24 4 28 8.5' fill='none' stroke='%23d5b470' stroke-width='0.82' opacity='0.84'/%3E%3Ccircle cx='16' cy='4.2' r='1.1' fill='%23d5b470' opacity='0.84'/%3E%3C/svg%3E")}
+body[data-style="israel"] .arch-frieze{height:10px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='10' viewBox='0 0 30 10'%3E%3Cpath d='M0 2H30M0 8H30M15 1.8L18.4 7.2H11.6ZM15 8.2L18.4 2.8H11.6Z' fill='none' stroke='%23d5b470' stroke-width='0.78' opacity='0.86'/%3E%3C/svg%3E")}
+
+.brand{display:flex;align-items:baseline;gap:8px;cursor:pointer;min-width:0;max-width:100%}
+.brand-name{font-family:var(--font-display);font-size:21px;font-weight:600;letter-spacing:.14em;margin:0;color:var(--ink);text-shadow:var(--press-shadow);white-space:nowrap;line-height:1.18;display:inline-flex;align-items:baseline;gap:6px}
+.brand-logo-text{unicode-bidi:isolate;display:inline-block}
+.brand-latin-tag{display:none;font-family:var(--font-mono);font-size:9px;font-weight:500;letter-spacing:.08em;color:var(--ink-faint);white-space:nowrap}
+body[data-style="german"] .brand-name{font-size:24px;letter-spacing:.06em;font-weight:400}
+body[data-style="celtic"] .brand-name{font-size:20px;letter-spacing:.08em}
+body[data-style="washi"] .brand-name{font-size:22px;letter-spacing:.2em;font-weight:400}
+body[data-style="persian"] .brand-name,body[data-style="islam"] .brand-name{font-size:24px;letter-spacing:0;line-height:1.1}
+body[data-style="israel"] .brand-name{font-size:22px;letter-spacing:.04em}
+body[data-style="india"] .brand-name{font-size:21px;letter-spacing:.03em}
+body[data-style="egypt"] .brand-name{font-size:19.5px;letter-spacing:.1em}
+body[data-style="mongol"] .brand-name{font-size:20px;letter-spacing:.08em}
+.brand-sub{font-size:11.5px;color:var(--ink-faint);letter-spacing:.06em;white-space:nowrap}
+.nav-pc{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.nav-btn{appearance:none;background:transparent;border:0;border-bottom:2px solid transparent;color:var(--ink-soft);padding:4px 10px;cursor:pointer;transition:color .15s,border-color .15s;display:inline-flex;flex-direction:column;align-items:center;line-height:1.2}
+.nav-btn .n-lat{font-family:var(--font-mono);font-size:9.5px;font-weight:500;letter-spacing:.08em}
+.nav-btn .n-jp{font-family:var(--font-body);font-size:10.5px;color:var(--ink-faint);margin-top:2px}
+.nav-btn:hover{color:var(--ink)}
+.nav-btn.active{color:var(--accent);border-bottom-color:var(--gold)}
+.nav-btn.active .n-jp{color:var(--accent)}
+.top-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0}
+.view-switch{display:inline-flex;border:1px solid var(--rule-strong);border-radius:var(--btn-radius);overflow:hidden;background:var(--folio)}
+.vs-btn{appearance:none;background:transparent;border:0;color:var(--ink-soft);padding:4px 9px;font-family:var(--font-mono);font-size:11px;cursor:pointer}
+.vs-btn+.vs-btn{border-left:1px solid var(--rule)}
+.vs-btn.active{background:var(--accent);color:var(--btn-accent-ink);font-weight:600}
+.util-btn{appearance:none;background:var(--folio);color:var(--ink-soft);border:1px solid var(--rule-strong);border-radius:var(--btn-radius);padding:4px 10px;font-family:var(--font-body);font-size:11.5px;cursor:pointer;transition:all .15s;letter-spacing:.04em;white-space:nowrap}
+.util-btn:hover{border-color:var(--gold);color:var(--ink);background:var(--folio-alt)}
+
+.nav-mobile{display:none;position:fixed;bottom:0;left:0;right:0;z-index:55;background:var(--folio);border-top:1px solid var(--gold);padding:6px 4px max(10px,env(safe-area-inset-bottom));grid-template-columns:repeat(5,1fr);gap:2px}
+.nav-mobile .nav-btn{border-bottom:0;border-top:2px solid transparent;padding:5px 2px;min-height:42px}
+.nav-mobile .nav-btn.active{border-top-color:var(--gold)}
+.nav-mobile .nav-btn .n-lat{font-size:8px}
+.nav-mobile .nav-btn .n-jp{font-size:9.5px}
+
+.main{max-width:1180px;margin:0 auto;padding:24px 20px 110px}
+body.view-sp .topbar-inner,body.view-sp .main{max-width:520px;padding-left:12px;padding-right:12px}
+body.view-sp .topbar-inner{flex-wrap:nowrap;gap:6px;padding-top:8px;padding-bottom:7px}
+body.view-sp .brand{gap:5px;flex:1 1 auto;overflow:hidden}
+body.view-sp .brand-name{font-size:16.5px;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis}
+body.view-sp[data-style="persian"] .brand-name,body.view-sp[data-style="islam"] .brand-name{font-size:19px;letter-spacing:0}
+body.view-sp[data-style="egypt"] .brand-name,body.view-sp[data-style="mesopotamia"] .brand-name{font-size:14.5px;letter-spacing:.04em}
+body.view-sp .brand-latin-tag.show-sp{display:inline-block}
+body.view-sp .top-tools{gap:4px;flex-wrap:nowrap}
+body.view-sp .vs-btn{padding:4px 6px;font-size:10px}
+body.view-sp .util-btn{padding:4px 7px;font-size:10.5px}
+body.view-sp .nav-pc,body.view-sp .brand-sub{display:none}
+body.view-sp .nav-mobile{display:grid}
+body.view-sp .maps-grid,body.view-sp .split-2{grid-template-columns:1fr!important}
+body.view-sp .codex-folio{padding:20px 15px 18px 22px}
+body.view-sp .btn,body.view-sp .tab-chip,body.view-sp input,body.view-sp select{min-height:38px}
+body.view-sp .subtabs{position:sticky;top:52px;z-index:40;background:var(--desk);padding:4px 0 0;margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+body.view-sp .subtab{padding:10px 12px;font-size:13.5px}
+body.view-pc .nav-mobile{display:none}
+
+/* === 5. BESPOKE FOLIO FRAMES === */
+.codex-folio{position:relative;background:var(--folio);border:1px solid var(--rule-strong);border-radius:var(--folio-radius);padding:28px 34px 24px 44px;box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 5px var(--rule),inset 24px 0 30px -20px var(--gutter),0 4px 18px rgba(0,0,0,.08)}
+.codex-folio::before{content:"";position:absolute;top:6px;bottom:6px;left:14px;width:1px;background:var(--rule);pointer-events:none}
+body[data-style="persian"] .codex-folio{border-top:3px double var(--gold);box-shadow:inset 0 0 0 5px var(--folio),inset 0 0 0 6px var(--gold-wash),inset 24px 0 30px -20px var(--gutter),0 6px 20px rgba(0,0,0,.1)}
+body[data-style="hellenic"] .codex-folio{border-left:5px double var(--gold);border-right:5px double var(--gold);border-top:1px solid var(--rule-strong);border-bottom:2px solid var(--rule-strong);box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 5px var(--rule)}
+body[data-style="sinosphere"] .codex-folio{border:2px solid var(--rule-strong);box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 5.5px var(--rule-strong),inset 16px 0 22px -16px var(--gutter)}
+body[data-style="sinosphere"] .codex-folio::before{left:14px;width:2px;background:linear-gradient(180deg,var(--seal) 0 16%,transparent 16% 20%,var(--rule-strong) 20% 80%,transparent 80% 84%,var(--seal) 84% 100%);opacity:.65}
+body[data-style="sinosphere"] .codex-folio::after{content:"宋藏";position:absolute;bottom:14px;right:16px;font-family:"Zen Old Mincho","Noto Serif JP",serif;font-size:10px;line-height:1.05;padding:3px 3px 2px;color:var(--seal);border:1.5px solid var(--seal);opacity:.44;pointer-events:none;writing-mode:vertical-rl}
+body[data-style="ming-garden"] .codex-folio{border:1px solid var(--rule-strong);border-top:3px solid var(--accent-deep);border-bottom:3px solid var(--accent-deep);box-shadow:inset 0 0 0 5px var(--folio),inset 0 0 0 6px var(--gold-wash),0 5px 18px rgba(0,0,0,.07)}
+body[data-style="ming-garden"] .codex-folio::before{left:12px;width:3px;border-left:1px solid var(--gold);border-right:1px solid var(--rule);background:transparent;opacity:.65}
+body[data-style="ming-garden"] .codex-folio::after{content:"雅集";position:absolute;bottom:14px;right:18px;font-family:"Klee One","Shippori Mincho",serif;font-size:10px;line-height:1;padding:3px 4px;background:var(--seal);color:var(--folio);opacity:.48;pointer-events:none;border-radius:1px}
+body[data-style="washi"] .codex-folio{border:1px solid var(--rule-strong);padding-left:48px;box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 5px var(--rule),inset 20px 0 22px -16px var(--gutter)}
+body[data-style="washi"] .codex-folio::before{left:12px;width:6px;background:repeating-linear-gradient(180deg,transparent 0 24px,var(--accent) 24px 31px,transparent 31px 58px);border-right:1px solid var(--rule);opacity:.58}
+body[data-style="venetian"] .codex-folio{border:1px solid var(--rule-strong);box-shadow:inset 0 0 0 6px var(--folio),inset 0 0 0 7px var(--rule),inset 22px 0 26px -18px var(--gutter)}
+body[data-style="celtic"] .codex-folio{border:2px solid var(--gold);box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 6px var(--accent-wash),inset 0 0 0 7px var(--rule-strong),0 5px 18px rgba(0,0,0,.09)}
+body[data-style="mesopotamia"] .codex-folio{border:2px solid var(--rule-strong);clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);box-shadow:inset 0 2px 10px rgba(0,0,0,.22),inset 0 0 0 4px var(--folio),inset 0 0 0 5px var(--gold-wash)}
+body[data-style="british"] .codex-folio{border:2px solid var(--rule-strong);box-shadow:inset 0 0 0 5px var(--folio),inset 0 0 0 6px var(--gold),inset 0 0 0 9px var(--folio),inset 0 0 0 9.5px var(--rule),inset 22px 0 26px -18px var(--gutter)}
+body[data-style="german"] .codex-folio{border:0;border-top:2px solid var(--ink-soft);border-bottom:1px solid var(--ink-soft);border-left:1px solid var(--rule-strong);padding-left:36px;box-shadow:none}
+body[data-style="german"] .codex-folio::before{left:8px;background:var(--rule-strong);opacity:.5}
+/* New 5 Cultures: Folio Frames */
+body[data-style="egypt"] .codex-folio{border:2px solid var(--gold);box-shadow:inset 0 0 0 5px var(--folio),inset 0 0 0 6.5px var(--accent-line),inset 22px 0 28px -18px var(--gutter),0 5px 18px rgba(0,0,0,.09)}
+body[data-style="egypt"] .codex-folio::before{left:14px;width:2px;background:linear-gradient(180deg,transparent 0 6%,var(--gold) 6% 94%,transparent 94% 100%);opacity:.55}
+body[data-style="mongol"] .codex-folio{border:1.5px solid var(--rule-strong);border-left:3px solid var(--seal);box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 5px var(--gold-wash),inset 18px 0 24px -16px var(--gutter)}
+body[data-style="mongol"] .codex-folio::before{left:12px;width:3px;border-left:1px solid var(--seal);border-right:1px solid var(--gold);background:transparent;opacity:.65}
+body[data-style="mongol"] .codex-folio::after{content:"草原書院";position:absolute;top:50%;right:8px;transform:translateY(-50%);writing-mode:vertical-rl;font-family:"Shippori Mincho","Noto Serif JP",serif;font-size:10px;letter-spacing:.26em;color:var(--seal);border:1px solid var(--seal);padding:5px 2px;opacity:.46;pointer-events:none;background:var(--folio)}
+body[data-style="islam"] .codex-folio{border:1.5px solid var(--accent);box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 5.5px var(--gold),inset 0 0 0 8.5px var(--folio),inset 0 0 0 9.5px var(--accent-wash),inset 22px 0 28px -18px var(--gutter),0 6px 20px rgba(0,0,0,.1)}
+body[data-style="india"] .codex-folio{border:1px solid var(--rule-strong);border-top:4px double var(--gold);border-bottom:4px double var(--gold);padding-left:44px;padding-right:38px;box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 5px var(--rule),0 4px 16px rgba(0,0,0,.08)}
+body[data-style="india"] .codex-folio::before{top:50%;bottom:auto;left:13px;width:11px;height:11px;transform:translateY(-50%);border-radius:50%;background:var(--desk);border:2px solid var(--gold);box-shadow:0 0 0 2px var(--folio),0 0 0 3px var(--accent-line)}
+body[data-style="india"] .codex-folio::after{content:"";position:absolute;top:50%;right:13px;width:11px;height:11px;transform:translateY(-50%);border-radius:50%;background:var(--desk);border:2px solid var(--gold);box-shadow:0 0 0 2px var(--folio),0 0 0 3px var(--accent-line);pointer-events:none}
+body[data-style="israel"] .codex-folio{border-left:6px double var(--gold);border-right:6px double var(--gold);border-top:1px solid var(--rule-strong);border-bottom:1px solid var(--rule-strong);box-shadow:inset 12px 0 0 -10px var(--accent-line),inset -12px 0 0 -10px var(--accent-line),inset 0 0 0 4px var(--folio),inset 0 0 0 5px var(--rule),0 4px 16px rgba(0,0,0,.08)}
+body[data-style="israel"] .codex-folio::before{left:15px;width:1px;background:var(--gold);opacity:.55}
+
+.rosette{position:absolute;width:18px;height:18px;pointer-events:none;opacity:.74}
+.rosette.tl{top:8px;left:18px}.rosette.tr{top:8px;right:9px;transform:scaleX(-1)}.rosette.bl{bottom:8px;left:18px;transform:scaleY(-1)}.rosette.br{bottom:8px;right:9px;transform:scale(-1,-1)}
+body[data-style="german"] .rosette{display:none}
+.silk-ribbon{position:absolute;top:-1px;right:30px;width:16px;height:38px;background:linear-gradient(180deg,var(--rule-strong),var(--desk-deep));clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);pointer-events:none;box-shadow:0 2px 4px rgba(0,0,0,.25)}
+.silk-ribbon.status-reading{background:linear-gradient(180deg,var(--seal),#6e231a)}
+.silk-ribbon.status-done{background:linear-gradient(180deg,var(--accent),var(--accent-deep))}
+.silk-ribbon.status-hall{background:linear-gradient(180deg,var(--gold),#7a5e28)}
+.arch-divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:var(--gold);font-size:12px}
+.arch-divider::before,.arch-divider::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.72}
+body[data-style="german"] .arch-divider::before,body[data-style="german"] .arch-divider::after{background:var(--rule-strong);opacity:.55}
+
+.running-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--rule);padding-bottom:7px;margin-bottom:16px;font-family:var(--font-mono);font-size:10px;color:var(--ink-faint);letter-spacing:.11em}
+.section-kicker{font-family:var(--font-mono);font-size:10px;color:var(--gold);letter-spacing:.14em;margin-bottom:3px}
+.section-title{font-family:var(--font-title);font-size:23px;font-weight:600;margin:0 0 6px;letter-spacing:.04em;line-height:1.38;text-shadow:var(--press-shadow)}
+body[data-style="washi"] .section-title{font-weight:400;letter-spacing:.08em}
+.section-lead{font-size:13.5px;color:var(--ink-soft);margin:0 0 16px}
+.marginalia-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--ink-soft);padding-bottom:9px;margin-bottom:14px;border-bottom:1px dotted var(--rule-strong)}
+.marginalia-sep{color:var(--gold);font-size:10px}
+
+.wax-seal{display:inline-flex;align-items:center;padding:1px 10px;border-radius:999px;font-size:11px;letter-spacing:.05em;border:1px solid var(--seal);background:var(--seal-wash);color:var(--seal);cursor:pointer;user-select:none}
+body[data-style="sinosphere"] .wax-seal,body[data-style="ming-garden"] .wax-seal,body[data-style="washi"] .wax-seal,body[data-style="mongol"] .wax-seal{border-radius:1px;border-width:1.5px;font-weight:600;letter-spacing:.12em}
+body[data-style="mesopotamia"] .wax-seal,body[data-style="israel"] .wax-seal{border-radius:0;border-style:double;border-width:3px}
+.wax-seal.done{border-color:var(--accent);background:var(--accent-wash);color:var(--accent)}
+.wax-seal.hall{border-color:var(--gold);background:var(--gold-wash);color:var(--gold)}
+.wax-seal.unread{border-color:var(--rule-strong);background:var(--desk);color:var(--ink-soft)}
+
+.btn{appearance:none;background:var(--folio);color:var(--ink);border:1px solid var(--rule-strong);border-radius:var(--btn-radius);padding:7px 14px;font-family:var(--font-body);font-size:13px;letter-spacing:.04em;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn:hover{border-color:var(--gold);background:var(--folio-alt)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-accent{background:var(--accent);color:var(--btn-accent-ink);border-color:var(--gold);font-weight:600}
+.btn-accent:hover{opacity:.9;background:var(--accent);color:var(--btn-accent-ink)}
+.btn-seal{background:var(--seal);color:#faf7f0;border-color:var(--gold)}
+.btn-seal:hover{opacity:.9;background:var(--seal);color:#faf7f0}
+.btn-ghost{background:transparent;border-color:var(--rule);color:var(--ink-soft)}
+.btn-ghost:hover{border-color:var(--gold);color:var(--ink);background:var(--folio-alt)}
+.btn-sm{padding:4px 10px;font-size:12px}
+.tab-chip{appearance:none;background:var(--folio);color:var(--ink-soft);border:1px solid var(--rule);border-radius:var(--btn-radius);padding:4px 10px;font-family:var(--font-body);font-size:11.5px;cursor:pointer;transition:all .14s}
+.tab-chip:hover{border-color:var(--gold);color:var(--ink)}
+.tab-chip.active{background:var(--accent);color:var(--btn-accent-ink);border-color:var(--gold);font-weight:600}
+
+input[type="text"],input[type="number"],input[type="password"],input[type="url"],select,textarea{width:100%;background:var(--desk);color:var(--ink);border:1px solid var(--rule-strong);border-radius:2px;padding:8px 11px;font-size:13.5px;font-family:var(--font-body);font-variant-numeric:lining-nums tabular-nums;outline:none;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);background:var(--folio)}
+.input-row{display:flex;gap:6px;align-items:stretch}
+.input-row input{flex:1;min-width:0}
+.brass-bar{width:100%;height:6px;background:var(--desk-deep);border:1px solid var(--rule-strong);border-radius:999px;position:relative;overflow:hidden}
+.brass-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--gold));transition:width .2s ease}
+
+/* === 6. ATLAS, REVISIT BOX & EXCERPT === */
+.atlas-frame{background:var(--folio);border:1px solid var(--rule-strong);border-radius:var(--folio-radius);padding:14px 16px 12px;margin-bottom:20px;box-shadow:inset 0 0 0 3px var(--folio),inset 0 0 0 4px var(--rule)}
+.atlas-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-bottom:9px;margin-bottom:10px;border-bottom:1px solid var(--rule)}
+.altimetrum-wrap{display:flex;flex-direction:column;gap:7px;padding:9px 13px 7px;margin-bottom:10px;background:var(--desk);border:1px solid var(--rule-strong);border-radius:2px}
+.altimetrum-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.tabula-ansata{position:relative;display:inline-flex;align-items:center;justify-content:center;padding:3px 16px;margin:0 6px;background:var(--folio);border:1px solid var(--gold);color:var(--accent);font-family:var(--font-mono);font-size:13px;font-weight:500;letter-spacing:.05em}
+body[data-style="hellenic"] .tabula-ansata::before,body[data-style="hellenic"] .tabula-ansata::after,body[data-style="persian"] .tabula-ansata::before,body[data-style="persian"] .tabula-ansata::after,body[data-style="mesopotamia"] .tabula-ansata::before,body[data-style="mesopotamia"] .tabula-ansata::after,body[data-style="egypt"] .tabula-ansata::before,body[data-style="egypt"] .tabula-ansata::after,body[data-style="israel"] .tabula-ansata::before,body[data-style="israel"] .tabula-ansata::after{content:"";position:absolute;top:50%;width:7px;height:14px;background:var(--gold);transform:translateY(-50%)}
+body[data-style="hellenic"] .tabula-ansata::before,body[data-style="persian"] .tabula-ansata::before,body[data-style="mesopotamia"] .tabula-ansata::before,body[data-style="egypt"] .tabula-ansata::before,body[data-style="israel"] .tabula-ansata::before{left:-7px;clip-path:polygon(100% 0,0 22%,0 78%,100% 100%)}
+body[data-style="hellenic"] .tabula-ansata::after,body[data-style="persian"] .tabula-ansata::after,body[data-style="mesopotamia"] .tabula-ansata::after,body[data-style="egypt"] .tabula-ansata::after,body[data-style="israel"] .tabula-ansata::after{right:-7px;clip-path:polygon(0 0,100% 22%,100% 78%,0 100%)}
+.alt-ruler-svg{width:100%;height:50px;display:block;cursor:ew-resize;touch-action:none;user-select:none}
+.ridge-chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.maps-grid{display:grid;grid-template-columns:1.18fr 1fr;gap:12px;align-items:stretch}
+.maps-grid.mode-plan,.maps-grid.mode-side{grid-template-columns:1fr}
+.map-pane{position:relative;border:1px solid var(--rule);background:var(--map-bg);border-radius:2px;padding:8px 9px 6px;display:flex;flex-direction:column;overflow:hidden}
+.map-pane-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-family:var(--font-mono);font-size:10.5px;color:var(--ink-faint);margin-bottom:4px}
+.map-legend{display:flex;gap:10px;flex-wrap:wrap;font-family:var(--font-mono);font-size:9.5px;color:var(--ink-faint);margin-bottom:4px}
+.map-svg{width:100%;height:auto;display:block;touch-action:none;user-select:none}
+.plan-svg{cursor:grab}.plan-svg:active{cursor:grabbing}.side-svg{cursor:ns-resize}
+.map-tooltip{position:absolute;bottom:10px;left:10px;right:10px;z-index:6;background:var(--folio);border:1px solid var(--gold);border-radius:2px;padding:5px 10px;font-size:12px;color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none;opacity:0;transition:opacity .15s}
+.map-tooltip.show{opacity:.96}
+.band-strip{margin-top:10px;padding-top:9px;border-top:1px solid var(--rule)}
+.band-strip-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-top:5px;-webkit-overflow-scrolling:touch}
+.band-item{flex:0 0 auto;max-width:240px;padding:5px 11px;border:1px solid var(--rule);border-radius:var(--btn-radius);background:var(--desk);color:var(--ink-soft);font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.band-item:hover{border-color:var(--gold);color:var(--ink)}
+.band-item.active{border-color:var(--seal);background:var(--seal-wash);color:var(--ink);font-weight:600}
+
+.revisit-box{margin-top:18px;padding:14px 18px;background:var(--folio);border:1px solid var(--rule-strong);border-left:3px solid var(--gold);border-radius:var(--folio-radius)}
+.revisit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:9px}
+.revisit-item{padding:10px 12px;background:var(--desk);border:1px solid var(--rule);border-radius:2px;cursor:pointer;transition:border-color .15s}
+.revisit-item:hover{border-color:var(--gold)}
+
+.excerpt-title{font-family:var(--font-title);font-size:24px;font-weight:600;line-height:1.38;margin:0 0 4px;text-shadow:var(--press-shadow)}
+body[data-style="washi"] .excerpt-title{display:inline-block;padding:2px 12px 3px 10px;border-left:3px solid var(--seal);background:var(--desk);font-weight:400}
+body[data-style="venetian"] .excerpt-title{font-style:italic;font-weight:400;font-size:26px}
+.excerpt-author{font-size:14px;color:var(--ink-soft);margin:0 0 14px;letter-spacing:.05em}
+.excerpt-body{font-size:15.5px;line-height:2.02;color:var(--ink);margin:0 0 14px}
+.excerpt-body p{margin:0 0 .65em;text-indent:1em}
+.excerpt-body p:first-child{text-indent:0}
+.excerpt-body p:first-child::first-letter{font-family:var(--font-display);font-size:1.85em;line-height:1;color:var(--gold);padding-right:3px;font-weight:600}
+body[data-style="sinosphere"] .excerpt-body p:first-child::first-letter,body[data-style="washi"] .excerpt-body p:first-child::first-letter,body[data-style="mongol"] .excerpt-body p:first-child::first-letter{color:var(--seal)}
+body[data-style="german"] .excerpt-body p:first-child::first-letter{font-size:1em;color:inherit;padding-right:0;font-weight:inherit}
+.excerpt-quote{font-style:italic;font-size:14px;color:var(--ink-soft);margin:0 0 14px;padding:6px 0 6px 16px;border-left:2px solid var(--gold)}
+.resume-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 13px;margin-bottom:14px;border-radius:2px;background:var(--seal-wash);border:1px solid var(--rule);border-left:3px solid var(--seal);font-size:13px}
+.ext-links-row{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.ext-link{font-family:var(--font-mono);font-size:10.5px;padding:2px 8px;border:1px solid var(--rule-strong);border-radius:var(--btn-radius);background:var(--desk);color:var(--ink-soft);text-decoration:none;display:inline-flex;align-items:center;gap:3px;line-height:1.5}
+.ext-link:hover{border-color:var(--gold);color:var(--ink);background:var(--folio-alt)}
+.ext-link.primary{border-color:var(--accent);color:var(--accent);background:var(--accent-wash);font-weight:500}
+
+/* === 7. QUAESTIONES, GRIDS, CARDS, MODALS & TOAST === */
+.q-shelf{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:20px;align-items:flex-end}
+.q-tab{position:relative;appearance:none;background:var(--folio);color:var(--ink-soft);border:1px solid var(--rule-strong);border-radius:var(--qtab-radius);padding:8px 15px 7px;font-family:var(--font-body);font-size:13px;line-height:1.35;cursor:pointer;transition:all .16s;display:inline-flex;align-items:center;gap:7px}
+body[data-style="persian"] .q-tab{box-shadow:inset 0 0 0 2px var(--folio),inset 0 0 0 3px var(--rule)}
+body[data-style="hellenic"] .q-tab{border-left:3px solid var(--gold);border-right:3px solid var(--gold)}
+body[data-style="sinosphere"] .q-tab{border-left:3px solid var(--seal);border-top:1px solid var(--gold)}
+body[data-style="ming-garden"] .q-tab{border-bottom:2px solid var(--accent);box-shadow:inset 0 0 0 2px var(--folio),inset 0 0 0 3px var(--gold-wash)}
+body[data-style="washi"] .q-tab{border-left:3px solid var(--accent);border-bottom:2px solid var(--rule-strong)}
+body[data-style="venetian"] .q-tab{border-top:2px solid var(--gold);font-style:italic}
+body[data-style="celtic"] .q-tab{border:1.5px solid var(--gold);box-shadow:inset 0 0 0 2px var(--accent-wash)}
+body[data-style="mesopotamia"] .q-tab{clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% 100%,0 100%,0 6px);border-bottom:2px solid var(--gold)}
+body[data-style="british"] .q-tab{border-bottom:2px solid var(--gold);box-shadow:inset 0 1px 0 var(--gold-wash)}
+body[data-style="german"] .q-tab{background:transparent;border:0;border-bottom:2px solid var(--rule);padding:6px 10px}
+body[data-style="egypt"] .q-tab{border:1.5px solid var(--gold);box-shadow:inset 0 0 0 2px var(--folio),inset 0 0 0 3px var(--accent-line)}
+body[data-style="mongol"] .q-tab{border-left:3px solid var(--seal);border-bottom:2px solid var(--gold)}
+body[data-style="islam"] .q-tab{border:1.5px solid var(--accent);box-shadow:inset 0 0 0 2px var(--folio),inset 0 0 0 3px var(--gold-wash)}
+body[data-style="india"] .q-tab{border-top:3px double var(--gold);border-bottom:3px double var(--gold)}
+body[data-style="israel"] .q-tab{border-left:4px double var(--gold);border-right:4px double var(--gold)}
+.q-tab:hover{border-color:var(--gold);color:var(--ink);transform:translateY(-1px)}
+.q-tab.active{background:var(--accent);color:var(--btn-accent-ink);border-color:var(--gold);font-weight:600}
+body[data-style="german"] .q-tab.active{background:transparent;color:var(--accent);border-bottom:2px solid var(--accent)}
+.q-tab .ac-num{font-family:var(--font-mono);font-size:10px;color:var(--gold)}
+.q-tab.active .ac-num{color:inherit;opacity:.85}
+.iwan-plaque{position:relative;background:var(--folio);border:1px solid var(--gold);border-radius:var(--qtab-radius);padding:20px 24px 18px;margin-bottom:20px;box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 5px var(--rule)}
+.discovery-banner{margin-top:12px;padding:9px 13px;border-radius:2px;background:var(--accent-wash);border:1px solid var(--accent);color:var(--accent);font-size:12.5px;line-height:1.6}
+
+.split-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.subtabs{display:flex;gap:4px;border-bottom:1px solid var(--rule-strong);margin-bottom:18px;overflow-x:auto}
+.subtab{appearance:none;background:transparent;border:0;border-bottom:2px solid transparent;padding:8px 12px;font-family:var(--font-body);font-size:13px;color:var(--ink-soft);cursor:pointer;white-space:nowrap}
+.subtab:hover{color:var(--ink)}
+.subtab.active{color:var(--accent);border-bottom-color:var(--gold);font-weight:600}
+.work-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:12px}
+.work-card{position:relative;background:var(--folio);border:1px solid var(--rule-strong);border-radius:var(--folio-radius);padding:14px 16px 12px 22px;cursor:pointer;transition:border-color .15s,transform .15s;box-shadow:inset 14px 0 16px -12px var(--gutter);display:flex;flex-direction:column;gap:5px}
+.work-card:hover{border-color:var(--gold);transform:translateY(-1px)}
+.work-card-title{font-family:var(--font-title);font-size:16px;font-weight:600;line-height:1.4}
+.work-card-sub{font-size:12px;color:var(--ink-soft)}
+.ledger-row{display:grid;grid-template-columns:82px 1fr auto;gap:12px;align-items:center;padding:12px 15px;background:var(--folio);border:1px solid var(--rule);border-radius:var(--folio-radius);margin-bottom:8px;cursor:pointer}
+.ledger-row:hover{border-color:var(--gold)}
+@media(max-width:600px){.ledger-row{grid-template-columns:1fr;gap:6px}}
+.frag-card{padding:11px 15px;background:var(--desk);border:1px solid var(--rule);border-left:2px solid var(--gold);border-radius:2px;margin-bottom:9px}
+.frag-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--font-mono);font-size:11px;color:var(--ink-faint);margin-bottom:4px}
+.disputatio-box{margin-top:14px;padding:15px 18px;background:var(--desk);border:1px solid var(--rule);border-left:3px solid var(--seal);font-size:14px;line-height:1.92;white-space:pre-wrap}
+.roadmap-row{display:flex;gap:12px;align-items:flex-start;padding:11px 14px;border:1px solid var(--rule);background:var(--desk);border-radius:2px;margin-bottom:8px;cursor:pointer}
+.roadmap-row:hover{border-color:var(--gold)}
+.roadmap-row.current{border-left:3px solid var(--accent);background:var(--accent-wash)}
+.oa-badge{display:inline-block;padding:1px 7px;font-family:var(--font-mono);font-size:10px;border-radius:999px;border:1px solid var(--accent);background:var(--accent-wash);color:var(--accent)}
+.yt-frame{margin-top:12px;aspect-ratio:16/9;width:100%;background:#000;border:1px solid var(--rule-strong)}
+.yt-frame iframe{width:100%;height:100%;border:0;display:block}
+.route-pick-list{max-height:210px;overflow-y:auto;border:1px solid var(--rule);background:var(--desk);padding:6px;border-radius:2px}
+.route-pick-item{display:flex;align-items:center;gap:8px;padding:5px 7px;border-bottom:1px dotted var(--rule);font-size:12.5px;cursor:pointer}
+.route-pick-item:last-child{border-bottom:0}
+.exlibris-preview{max-width:100%;height:auto;border:1px solid var(--gold);display:block;margin:10px auto 0;border-radius:2px}
+
+.modal{position:fixed;inset:0;z-index:90;background:rgba(8,12,20,.68);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;padding:14px}
+.modal.open{display:flex}
+.modal-box{width:100%;max-width:620px;max-height:88dvh;background:var(--folio);border:1px solid var(--gold);border-radius:var(--modal-radius);box-shadow:inset 0 0 0 3px var(--folio),inset 0 0 0 4px var(--rule),0 14px 36px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}
+.modal-head{padding:13px 18px;border-bottom:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between;font-family:var(--font-mono);font-size:11.5px;font-weight:500;letter-spacing:.12em}
+.modal-body{padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;font-size:13.5px}
+.guide-step-dots{display:flex;gap:8px;justify-content:center;margin-bottom:4px}
+.guide-dot{width:28px;height:4px;background:var(--rule);border-radius:2px;transition:background .15s}
+.guide-dot.active{background:var(--gold)}
+.style-grid,.palette-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(max-width:500px){.style-grid,.palette-grid{grid-template-columns:1fr}}
+.swatch-btn{appearance:none;text-align:left;padding:9px 11px;cursor:pointer;background:var(--desk);color:var(--ink);border:1px solid var(--rule-strong);border-radius:var(--btn-radius);font-family:var(--font-body);font-size:12.5px;display:flex;align-items:center;gap:9px;line-height:1.35}
+.swatch-btn.active{border-color:var(--gold);background:var(--accent-wash);box-shadow:inset 0 0 0 1px var(--gold)}
+.swatch-dot{width:16px;height:16px;border-radius:50%;border:1px solid var(--gold);flex-shrink:0}
+.swatch-glyph{width:22px;text-align:center;font-size:14px;color:var(--gold);flex-shrink:0}
+.drop-zone{border:1px dashed var(--gold);background:var(--desk);border-radius:3px;padding:18px;text-align:center;font-size:12.5px;color:var(--ink-soft);cursor:pointer;transition:background .15s}
+.drop-zone:hover,.drop-zone.dragover{background:var(--accent-wash);color:var(--ink)}
+.global-drop{position:fixed;inset:0;z-index:120;pointer-events:none;background:rgba(14,23,38,.92);color:#ebe5d6;display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:4px dashed var(--gold)}
+.global-drop.active{display:flex}
+.toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:var(--folio-alt);color:var(--ink);border:1px solid var(--gold);border-radius:22px;padding:8px 16px;font-size:12.5px;z-index:130;display:none;max-width:94vw;box-shadow:0 6px 20px rgba(0,0,0,.34);align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+.toast.show{display:flex}
+</style>
+</head>
+<body data-style="persian" data-theme="nox-persica" class="view-pc">
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand" id="brandHome">
+      <h1 class="brand-name"><span class="brand-logo-text" id="brandLogoText" dir="ltr">ATHENAEUM</span><span class="brand-latin-tag" id="brandLatinTag">ATHENAEUM</span></h1>
+      <span class="brand-sub" id="brandSub">ATHENAEUM — パルナッソス等高線測量書庫</span>
+    </div>
+    <nav class="nav-pc" id="navPc">
+      <button class="nav-btn active" data-room="porticus" type="button"><span class="n-lat">I. PORTICUS</span><span class="n-jp">抜粋抄・地形図</span></button>
+      <button class="nav-btn" data-room="quaestiones" type="button"><span class="n-lat">II. QUAESTIONES</span><span class="n-jp">問いの柱廊</span></button>
+      <button class="nav-btn" data-room="scriptorium" type="button"><span class="n-lat">III. SCRIPTORIUM</span><span class="n-jp">写本室</span></button>
+      <button class="nav-btn" data-room="itinerarium" type="button"><span class="n-lat">IV. ITINERARIUM</span><span class="n-jp">導きの回廊</span></button>
+      <button class="nav-btn" data-room="tabularium" type="button"><span class="n-lat">V. TABULARIUM</span><span class="n-jp">書庫・探索</span></button>
+    </nav>
+    <div class="top-tools">
+      <div class="view-switch" role="group" aria-label="表示切替">
+        <button class="vs-btn active" id="btnViewPc" type="button">PC版</button>
+        <button class="vs-btn" id="btnViewSp" type="button">携帯版</button>
+      </div>
+      <button class="util-btn" id="btnAppearance" type="button">✦ 意匠・色彩</button>
+      <button class="util-btn" id="btnGuide" type="button">? 導き</button>
+    </div>
+  </div>
+  <div class="arch-frieze" aria-hidden="true"></div>
+</header>
+
+<main class="main">
+  <section id="room-porticus">
+    <div class="section-kicker">§ I. PORTICUS — MONS PARNASSUS (2,457 m, GRAECIA)</div>
+    <h2 class="section-title">パルナッソス等高線測量と抜粋抄</h2>
+    <p class="section-lead">パルナッソス山の等高線（50 m刻み）を辿り、同じ理解深度にある異分野の書物・講義・論文を水平に横断します。</p>
+    <div class="atlas-frame">
+      <div class="atlas-head">
+        <div class="numeral" style="font-size:11.5px;color:var(--ink-soft)">△ リアクラ主峰 2,450 m ・ ツァルコス 2,400 m ・ ゲロントヴラホス 2,350 m ・ カロギロス 2,200 m</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap" id="mapModeBtns">
+          <button class="tab-chip active" data-mmode="both" type="button">併置</button>
+          <button class="tab-chip" data-mmode="plan" type="button">平面図</button>
+          <button class="tab-chip" data-mmode="side" type="button">立体断面</button>
+          <button class="tab-chip" data-mmode="folded" type="button">地図を畳む</button>
+        </div>
+      </div>
+      <div class="altimetrum-wrap">
+        <div class="altimetrum-top">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span class="numeral" style="font-size:10px;color:var(--gold)">ALTIMETRUM — 測高尺</span>
+            <button class="btn btn-sm" id="btnAltDown" type="button">−50 m</button>
+            <span class="tabula-ansata" id="altReadout">標高 300 m</span>
+            <button class="btn btn-sm" id="btnAltUp" type="button">＋50 m</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span style="font-size:11.5px;color:var(--ink-faint)">帯域幅</span>
+            <select id="altBandTol" style="width:auto;padding:4px 9px;font-size:12px">
+              <option value="150" selected>±150 m</option>
+              <option value="250">±250 m</option>
+              <option value="400">±400 m</option>
+              <option value="9999">全標高</option>
+            </select>
+          </div>
+        </div>
+        <div id="altimetrumSvgWrap"></div>
+      </div>
+      <div class="ridge-chips" id="ridgeChips"></div>
+      <div class="maps-grid" id="mapsGrid">
+        <div class="map-pane" id="panePlan">
+          <div class="map-pane-head">
+            <span>TABULA — 平面等高線地図（ドラッグ移動・ホイール拡大）</span>
+            <div style="display:flex;gap:4px;align-items:center">
+              <button class="btn btn-sm btn-ghost" style="padding:1px 7px;min-height:26px" id="btnMapZoomIn" type="button">＋</button>
+              <button class="btn btn-sm btn-ghost" style="padding:1px 7px;min-height:26px" id="btnMapZoomOut" type="button">−</button>
+              <button class="btn btn-sm btn-ghost" style="padding:1px 7px;min-height:26px" id="btnMapReset" type="button">全景</button>
+              <span class="numeral" id="planCount" style="margin-left:4px">0 件</span>
+            </div>
+          </div>
+          <div class="map-legend"><span>○ 未踏</span><span>◎ 登攀中</span><span>● 踏破済 / 殿堂</span></div>
+          <div id="planSvgWrap"></div>
+          <div class="map-tooltip" id="mapTooltip"></div>
+        </div>
+        <div class="map-pane" id="paneSide">
+          <div class="map-pane-head">
+            <span>SECTIO ELEVATIONIS — 東西立体断面図（上下ドラッグ）</span>
+            <span id="sideFocusLabel">—</span>
+          </div>
+          <div id="sideSvgWrap"></div>
+        </div>
+      </div>
+      <div class="band-strip">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--ink-faint)">
+          <span>§ この標高帯の蔵書（タップで水平横断 / キーボード ← → 対応）</span>
+          <span class="numeral" id="bandStripCount">0 件</span>
+        </div>
+        <div class="band-strip-row" id="bandStripRow"></div>
+      </div>
+    </div>
+    <article class="codex-folio" id="excerptFolio"></article>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:13px;font-size:12.5px;color:var(--ink-faint)">
+      <button class="btn btn-sm btn-ghost" id="btnPrevWork" type="button">← 前の文献</button>
+      <span class="numeral" id="traversePos">FOLIO I / I</span>
+      <button class="btn btn-sm btn-ghost" id="btnNextWork" type="button">次の文献 →</button>
+    </div>
+    <div id="revisitSlot"></div>
+  </section>
+
+  <section id="room-quaestiones" class="is-hidden">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+      <div>
+        <div class="section-kicker">§ II. QUAESTIONES — PORTICUS INTERROGATIONUM</div>
+        <h2 class="section-title">問いの柱廊</h2>
+        <p class="section-lead" style="margin-bottom:0">新たな問いを建てると、麓のYouTube講義・入門書から主峰の公開論文までを自律探索して確実に収蔵します。</p>
+      </div>
+      <button class="btn btn-accent" id="btnNewQuestion" type="button">† 新たな問いを建てる</button>
+    </div>
+    <div class="q-shelf" id="qTabsRow"></div>
+    <div id="qContent"></div>
+  </section>
+
+  <section id="room-scriptorium" class="is-hidden">
+    <div class="section-kicker">§ III. SCRIPTORIUM — CODEX, NEXUS ET DISPUTATIO</div>
+    <div id="scriptoriumRoot"></div>
+  </section>
+
+  <section id="room-itinerarium" class="is-hidden">
+    <div class="section-kicker">§ IV. ITINERARIUM — CONSILIUM ASCENSUS</div>
+    <h2 class="section-title">導きの回廊 — 学習ルート相談</h2>
+    <p class="section-lead">主題と現在の到達度から、麓（YouTube講義・漫画・入門書）から主峰（原論文）までの4段階登攀ルートを編成し、相談を反映して再編成・一括収蔵できます。</p>
+    <div id="itinerariumRoot"></div>
+  </section>
+
+  <section id="room-tabularium" class="is-hidden">
+    <div class="section-kicker">§ V. TABULARIUM — QUAESTIO SCIENTIAE ET CATALOGUS</div>
+    <h2 class="section-title">書庫・高精度学術探索</h2>
+    <div class="subtabs" id="tabulariumSubtabs">
+      <button class="subtab active" data-tview="all" type="button">すべて</button>
+      <button class="subtab" data-tview="foothills" type="button">麓（YouTube・入門・漫画）</button>
+      <button class="subtab" data-tview="books" type="button">書籍・文庫</button>
+      <button class="subtab" data-tview="oa" type="button">公開論文（OA）</button>
+      <button class="subtab" data-tview="catalog" type="button">蔵書一覧</button>
+      <button class="subtab" data-tview="manual" type="button">手動収蔵・ARCHIVUM</button>
+    </div>
+    <div id="tabulariumBody"></div>
+  </section>
+</main>
+
+<nav class="nav-mobile" id="navMobile">
+  <button class="nav-btn active" data-room="porticus" type="button"><span class="n-lat">I. PORTICUS</span><span class="n-jp">抜粋抄</span></button>
+  <button class="nav-btn" data-room="quaestiones" type="button"><span class="n-lat">II. QUAESTIO</span><span class="n-jp">問い</span></button>
+  <button class="nav-btn" data-room="scriptorium" type="button"><span class="n-lat">III. SCRIPTOR</span><span class="n-jp">写本室</span></button>
+  <button class="nav-btn" data-room="itinerarium" type="button"><span class="n-lat">IV. ITINER</span><span class="n-jp">導き</span></button>
+  <button class="nav-btn" data-room="tabularium" type="button"><span class="n-lat">V. TABULAR</span><span class="n-jp">探索</span></button>
+</nav>
+
+<!-- MODAL: FIRST ASCENT GUIDE -->
+<div class="modal" id="firstAscentModal">
+  <div class="modal-box">
+    <div class="modal-head"><span>PRIMUS ASCENSUS — 初登攀の導き</span><button class="btn btn-sm btn-ghost" data-close="firstAscentModal" type="button">スキップ</button></div>
+    <div class="modal-body">
+      <div class="guide-step-dots" id="guideDots"></div>
+      <div id="guideStepBody"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--rule)">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft);cursor:pointer">
+          <input type="checkbox" id="chkHideGuide" style="width:15px;height:15px;accent-color:var(--accent)"> 次回から自動で表示しない
+        </label>
+        <div style="display:flex;gap:7px">
+          <button class="btn btn-sm btn-ghost" id="btnGuidePrev" type="button">← 戻る</button>
+          <button class="btn btn-sm btn-accent" id="btnGuideNext" type="button">次へ →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ROUTE URL IMPORT -->
+<div class="modal" id="routeImportModal">
+  <div class="modal-box">
+    <div class="modal-head"><span>ITINERARIUM COMMUNE — 推薦ルートの受領</span><button class="btn btn-sm btn-ghost" data-close="routeImportModal" type="button">閉じる</button></div>
+    <div class="modal-body" id="routeImportBody"></div>
+  </div>
+</div>
+
+<!-- MODAL: NEW QUESTION -->
+<div class="modal" id="newQModal">
+  <div class="modal-box">
+    <div class="modal-head"><span>NOVA QUAESTIO — 新たな問いを刻む</span><button class="btn btn-sm btn-ghost" data-close="newQModal" type="button">閉じる</button></div>
+    <div class="modal-body">
+      <div><div style="font-size:12px;color:var(--ink-soft);margin-bottom:4px">問いの標題</div><input type="text" id="newQTitle" placeholder="例：統計力学と生命秩序はどのように結びつくか"></div>
+      <div><div style="font-size:12px;color:var(--ink-soft);margin-bottom:4px">解題・関心領域（任意）</div><input type="text" id="newQDesc" placeholder="例：YouTube講義や入門書から論文まで横断して学びたい"></div>
+      <div style="font-size:12px;color:var(--accent)">❖ 柱廊に刻むと、麓の講義動画・入門書目録、Google Books、OpenAlex（公開論文）を自律巡回し、関連文献を書庫と地図へ収蔵します。</div>
+      <button class="btn btn-accent" id="btnSaveNewQ" type="button">柱廊に刻み、文献を自律探索・収蔵する</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: APPEARANCE -->
+<div class="modal" id="appearanceModal">
+  <div class="modal-box">
+    <div class="modal-head"><span>ORDINATIO — 文化圏意匠・色彩・書斎設定</span><button class="btn btn-sm btn-ghost" data-close="appearanceModal" type="button">閉じる</button></div>
+    <div class="modal-body">
+      <div>
+        <div style="font-size:12px;color:var(--gold);margin-bottom:6px">§ 知的文化圏の建築・造本意匠（15種・固有書体と現地語ロゴ）</div>
+        <div class="style-grid" id="styleBtns">
+          <button class="swatch-btn" data-style="persian" type="button"><span class="swatch-glyph">❖</span><div><strong>ペルシア・イスファハン</strong><div style="font-size:10.5px;color:var(--ink-faint)">尖頭アーチ・ギリー星文・Amiri体</div></div></button>
+          <button class="swatch-btn" data-style="hellenic" type="button"><span class="swatch-glyph">△</span><div><strong>古典ギリシャ・デルフォイ</strong><div style="font-size:10.5px;color:var(--ink-faint)">雷紋帯・翼付き銘板・Cinzel碑文体</div></div></button>
+          <button class="swatch-btn" data-style="sinosphere" type="button"><span class="swatch-glyph">版</span><div><strong>宋版・木版刊本</strong><div style="font-size:10.5px;color:var(--ink-faint)">四周双辺・雷文・朱文落款印</div></div></button>
+          <button class="swatch-btn" data-style="ming-garden" type="button"><span class="swatch-glyph">窓</span><div><strong>明清・蘇州園林と巻子本</strong><div style="font-size:10.5px;color:var(--ink-faint)">氷裂紋・象牙軸風縁・Klee手写体</div></div></button>
+          <button class="swatch-btn" data-style="washi" type="button"><span class="swatch-glyph">綴</span><div><strong>平安・和本と書院造</strong><div style="font-size:10.5px;color:var(--ink-faint)">青海波・四つ目綴じ・題箋・筆致見出し</div></div></button>
+          <button class="swatch-btn" data-style="venetian" type="button"><span class="swatch-glyph">❦</span><div><strong>ヴェネツィア古典活版</strong><div style="font-size:10.5px;color:var(--ink-faint)">アルドゥス花形・IM Fell古活字</div></div></button>
+          <button class="swatch-btn" data-style="celtic" type="button"><span class="swatch-glyph">✣</span><div><strong>中世ケルト・ケルズの書</strong><div style="font-size:10.5px;color:var(--ink-faint)">組紐文様・渦巻隅飾・アンシャル体</div></div></button>
+          <button class="swatch-btn" data-style="mesopotamia" type="button"><span class="swatch-glyph">▤</span><div><strong>バビロン・王立粘土板</strong><div style="font-size:10.5px;color:var(--ink-faint)">ジッグラト角切・階段文・装飾碑文体</div></div></button>
+          <button class="swatch-btn" data-style="british" type="button"><span class="swatch-glyph">❧</span><div><strong>英国・ボドリアン革装本</strong><div style="font-size:10.5px;color:var(--ink-faint)">金箔二重枠・Playfair＋Baskerville</div></div></button>
+          <button class="swatch-btn" data-style="german" type="button"><span class="swatch-glyph">§</span><div><strong>独逸・ライプツィヒ学術版</strong><div style="font-size:10.5px;color:var(--ink-faint)">非対称欄外罫・フラクトゥール見出し</div></div></button>
+          <button class="swatch-btn" data-style="egypt" type="button"><span class="swatch-glyph">☥</span><div><strong>古代エジプト・アレクサンドリア</strong><div style="font-size:10.5px;color:var(--ink-faint)">カルトゥーシュ二重枠・パピルス帯</div></div></button>
+          <button class="swatch-btn" data-style="mongol" type="button"><span class="swatch-glyph">❖</span><div><strong>モンゴル・草原の伝統写本</strong><div style="font-size:10.5px;color:var(--ink-faint)">縦書朱印・永遠の結び目文様</div></div></button>
+          <button class="swatch-btn" data-style="islam" type="button"><span class="swatch-glyph">۞</span><div><strong>イスラム黄金期・知恵の館</strong><div style="font-size:10.5px;color:var(--ink-faint)">ルブ・エル・ヒズブ星形・アラベスク帯</div></div></button>
+          <button class="swatch-btn" data-style="india" type="button"><span class="swatch-glyph">✿</span><div><strong>古代インド・ナーランダ貝葉経</strong><div style="font-size:10.5px;color:var(--ink-faint)">綴じ穴装飾・水平二重線・デヴァナーガリー</div></div></button>
+          <button class="swatch-btn" data-style="israel" type="button"><span class="swatch-glyph">✡</span><div><strong>古代イスラエル・ソロモンの書庫</strong><div style="font-size:10.5px;color:var(--ink-faint)">二本柱縦二重枠・巻物対称幾何学</div></div></button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:12px;color:var(--gold);margin-bottom:6px">§ 色彩パレット（10種・意匠と独立組合せ）</div>
+        <div class="palette-grid" id="themeBtns">
+          <button class="swatch-btn" data-theme="nox-persica" type="button"><span class="swatch-dot" style="background:#0e1726"></span><div><strong>夜瑠璃</strong><div style="font-size:10px;color:var(--ink-faint)">NOX PERSICA</div></div></button>
+          <button class="swatch-btn" data-theme="ishtar-lapis" type="button"><span class="swatch-dot" style="background:#0c1830"></span><div><strong>イシュタル青釉</strong><div style="font-size:10px;color:var(--ink-faint)">ISHTAR LAPIS</div></div></button>
+          <button class="swatch-btn" data-theme="marmor" type="button"><span class="swatch-dot" style="background:#f2eee4"></span><div><strong>風化大理石</strong><div style="font-size:10px;color:var(--ink-faint)">MARMOR</div></div></button>
+          <button class="swatch-btn" data-theme="pergamena" type="button"><span class="swatch-dot" style="background:#eee3cc"></span><div><strong>羊皮紙</strong><div style="font-size:10px;color:var(--ink-faint)">PERGAMENA</div></div></button>
+          <button class="swatch-btn" data-theme="kells-vellum" type="button"><span class="swatch-dot" style="background:#ebe3ce"></span><div><strong>ケルト苔と古羊皮</strong><div style="font-size:10px;color:var(--ink-faint)">KELLS VELLUM</div></div></button>
+          <button class="swatch-btn" data-theme="british-green" type="button"><span class="swatch-dot" style="background:#11201a"></span><div><strong>大英書斎緑</strong><div style="font-size:10px;color:var(--ink-faint)">VIRIDIS OXON</div></div></button>
+          <button class="swatch-btn" data-theme="prussian" type="button"><span class="swatch-dot" style="background:#101a2a"></span><div><strong>プロイセン藍</strong><div style="font-size:10px;color:var(--ink-faint)">PRUSSIA</div></div></button>
+          <button class="swatch-btn" data-theme="celadon" type="button"><span class="swatch-dot" style="background:#e4ede6"></span><div><strong>宋磁青磁</strong><div style="font-size:10px;color:var(--ink-faint)">CELADON</div></div></button>
+          <button class="swatch-btn" data-theme="cinnabar-ink" type="button"><span class="swatch-dot" style="background:#151211"></span><div><strong>古墨朱漆</strong><div style="font-size:10px;color:var(--ink-faint)">CINNABAR INK</div></div></button>
+          <button class="swatch-btn" data-theme="indigo-washi" type="button"><span class="swatch-dot" style="background:#f1eee6"></span><div><strong>藍染和紙</strong><div style="font-size:10px;color:var(--ink-faint)">INDIGO WASHI</div></div></button>
+        </div>
+      </div>
+      <div class="arch-divider" style="margin:2px 0">❖</div>
+      <div>
+        <div style="font-size:12px;color:var(--gold);margin-bottom:4px">§ Gemini API Key（任意・無料枠 BYOK・端末内のみ保存）</div>
+        <div style="font-size:11.5px;color:var(--ink-soft);margin-bottom:6px">※APIキー未設定でも、地図・自律探索・学習ルート編成・公開論文検索など主要機能はすべて無料で動作します。</div>
+        <input type="password" id="cfgGeminiKey" placeholder="AIzaSy..." autocomplete="off">
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <select id="cfgGeminiModel" style="flex:1">
+            <option value="gemini-2.5-flash">gemini-2.5-flash（推奨）</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（高速）</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+          </select>
+          <button class="btn btn-accent btn-sm" id="btnSaveApi" type="button">保存</button>
+        </div>
+        <div id="apiKeyStatus" style="font-size:11.5px;color:var(--ink-faint);margin-top:4px"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="global-drop" id="globalDrop">
+  <div class="latin" style="font-size:18px">DROP CODEX JSON TO ATHENAEUM</div>
+  <div style="font-size:13.5px">バックアップJSONをドロップして蔵書台帳へ統合します</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+"use strict";
+
+/* === 1. PARNASSUS HEIGHTFIELD & MARCHING SQUARES === */
+const GRID_W = 92, GRID_H = 60, MAP_W = 552, MAP_H = 360;
+const PARNASSUS_PEAKS = [
+  { id:"math", name:"リアクラ主峰", disc:"数理・物理", maxAlt:2450, gx:45, gy:21, sx:14.5, sy:10.5 },
+  { id:"lang", name:"ツァルコス峰", disc:"言語・情報", maxAlt:2400, gx:27, gy:18, sx:12.5, sy:9.5 },
+  { id:"phil", name:"ゲロントヴラホス", disc:"哲学・倫理", maxAlt:2350, gx:64, gy:24, sx:13.0, sy:10.0 },
+  { id:"life", name:"カロギロス峰", disc:"生命・認知", maxAlt:2200, gx:56, gy:12, sx:11.5, sy:8.5 },
+  { id:"hist", name:"デルフォイ南稜", disc:"歴史・文明", maxAlt:1850, gx:40, gy:40, sx:14.0, sy:8.5 },
+  { id:"art",  name:"コリュキオン西稜", disc:"建築・芸術", maxAlt:1650, gx:21, gy:35, sx:12.0, sy:9.0 }
+];
+const evalHeight = (gx, gy) => {
+  let h = 110 + 1120 * Math.exp(-(((gx-44)/34)**2 + ((gy-25)/22)**2));
+  for (const p of PARNASSUS_PEAKS) h += (p.maxAlt - 950) * Math.exp(-(((gx-p.gx)/p.sx)**2 + ((gy-p.gy)/p.sy)**2)) * .72;
+  h += (420*Math.exp(-(((gx-36)/10)**2+((gy-20)/7)**2)) + 380*Math.exp(-(((gx-55)/10)**2+((gy-23)/7)**2)) + 300*Math.exp(-(((gx-31)/9)**2+((gy-37)/7)**2))) * .35;
+  h -= 520 * Math.exp(-(((gy-54)/8.5)**2)) * (.65 + .35 * Math.cos((gx-44)*.08));
+  h += 38 * Math.sin(gx*.24 + gy*.17) + 22 * Math.cos(gx*.13 - gy*.29);
+  return Math.max(80, Math.min(2460, h));
+};
+const HEIGHT_GRID = new Float32Array((GRID_W + 1) * (GRID_H + 1));
+for (let y = 0; y <= GRID_H; y++) for (let x = 0; x <= GRID_W; x++) HEIGHT_GRID[y*(GRID_W+1)+x] = evalHeight(x, y);
+const getGridH = (x, y) => HEIGHT_GRID[y*(GRID_W+1)+x];
+
+function extractContourPath(level) {
+  const sx = MAP_W/GRID_W, sy = MAP_H/GRID_H, segs = [];
+  for (let y = 0; y < GRID_H; y++) for (let x = 0; x < GRID_W; x++) {
+    const h0=getGridH(x,y), h1=getGridH(x+1,y), h2=getGridH(x+1,y+1), h3=getGridH(x,y+1);
+    const code = (h0>=level?8:0)|(h1>=level?4:0)|(h2>=level?2:0)|(h3>=level?1:0);
+    if (!code || code===15) continue;
+    const ip = (a,b) => Math.abs(b-a)<1e-6 ? .5 : Math.max(.02, Math.min(.98, (level-a)/(b-a)));
+    const T=[(x+ip(h0,h1))*sx,y*sy], R=[(x+1)*sx,(y+ip(h1,h2))*sy], B=[(x+ip(h3,h2))*sx,(y+1)*sy], L=[x*sx,(y+ip(h0,h3))*sy];
+    if (code===1||code===14) segs.push([L,B]); else if (code===2||code===13) segs.push([B,R]);
+    else if (code===3||code===12) segs.push([L,R]); else if (code===4||code===11) segs.push([T,R]);
+    else if (code===5) segs.push([L,T],[B,R]); else if (code===6||code===9) segs.push([T,B]);
+    else if (code===7||code===8) segs.push([L,T]); else if (code===10) segs.push([L,B],[T,R]);
+  }
+  return segs.map(([a,b]) => `M${a[0].toFixed(1)},${a[1].toFixed(1)}L${b[0].toFixed(1)},${b[1].toFixed(1)}`).join("");
+}
+const CONTOUR_LEVELS = [];
+for (let alt = 200; alt <= 2400; alt += 50) CONTOUR_LEVELS.push({ alt, isIndex: alt%250===0, d: extractContourPath(alt) });
+
+function findContourCoord(domainId, targetAlt, salt) {
+  const peak = PARNASSUS_PEAKS.find(p => p.id === domainId) || PARNASSUS_PEAKS[0];
+  let best = { x: peak.gx*(MAP_W/GRID_W), y: peak.gy*(MAP_H/GRID_H), score: 1e9 };
+  const desiredAng = (salt * 2.39996) % (Math.PI * 2);
+  for (let y = 3; y < GRID_H-3; y++) for (let x = 3; x < GRID_W-3; x++) {
+    const errH = Math.abs(getGridH(x,y) - targetAlt);
+    if (errH > 85) continue;
+    const dx = x - peak.gx, dy = y - peak.gy;
+    let dAng = Math.abs(Math.atan2(dy, dx) - desiredAng); if (dAng > Math.PI) dAng = Math.PI*2 - dAng;
+    const score = errH*2.4 + Math.hypot(dx,dy)*2.2 + dAng*14;
+    if (score < best.score) best = { x: x*(MAP_W/GRID_W), y: y*(MAP_H/GRID_H), score };
+  }
+  return { x: Math.round(best.x), y: Math.round(best.y) };
+}
+
+/* === 2. INITIAL LIBRARY (41 WORKS) & FOOTHILLS DIRECTORY === */
+const MEDIA_TYPES = ["学問系YouTube","学問漫画","高校良書","文庫・一般書","専門書・教科書","大学講義・PDF","論文・一次資料"];
+const STATUSES = ["未踏","登攀中","踏破済","殿堂"];
+const normalizeStatus = s => {
+  if (s === "未読・積読" || !s) return "未踏";
+  if (s === "読書中") return "登攀中";
+  if (s === "読了") return "踏破済";
+  return STATUSES.includes(s) ? s : "未踏";
+};
+const STARTER_QUESTIONS = [
+  { id:"q-time", title:"時間とは何か", desc:"相対性理論・ループ量子重力・熱力学から、古代ストア派やアリストテレス自然学が描く時間の本質を横断する
