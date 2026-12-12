@@ -1,13 +1,13 @@
 /**
- * @file css/07-visuals-responsive.css
- * @role 手続き型質感・数理図形/PD図版レイヤー・マルチAI設定UI・レスポンシブ破綻防止
+ * @file 07-visuals-responsive.css
+ * @role 手続き型質感・高密度数理図版/PD図版レイヤー・マルチAI設定UI・レスポンシブ破綻防止
  * @order 7/7（最後に読み込み上書き）
  * @depends 01-themes.css .. 06-archetypes.css
  */
 
 /* ============================================================================
-   ATHENAEUM VISUALS UPGRADE — Material Textures, Mathematical & Photo Overlays,
-   Historical Inscriptions, Multi-AI Panel & Responsive Anti-Stretch Fixes
+   ATHENAEUM VISUALS UPGRADE — Material Textures, Monograph Mathematical Plates,
+   Photo Overlays, Historical Inscriptions, Multi-AI Panel & Responsive Integrity
    ============================================================================ */
 
 :root {
@@ -57,7 +57,7 @@ body::before {
 .rosette { z-index: 4; }
 .sf-silver-spine, .sf-vert-label, .kjerag-notch, .washo-hanshin { z-index: 3; }
 
-/* --- 2. ISOLATED FOLIO ART LAYER (Real PD Image + Math + Coordinate Overlay) --- */
+/* --- 2. ISOLATED FOLIO ART LAYER (Real PD Image + Monograph Math Plate + Coordinate Overlay) --- */
 .folio-art-layer {
   position: absolute;
   inset: 0;
@@ -102,6 +102,53 @@ body::before {
   width: 100%;
   height: 100%;
   display: block;
+  color: var(--ink-faint);
+}
+
+/* Monograph Mathematical Plate (2x HiDPI Copperplate / Litho / Woodblock Blending) */
+.folio-art-layer .art-math-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right center;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+  opacity: 0.80;
+  mix-blend-mode: multiply;
+  filter: contrast(1.06);
+  transition: opacity 0.35s ease;
+}
+.folio-art-layer .art-math-plate[data-finish="litho"] {
+  filter: contrast(1.12);
+}
+.folio-art-layer .art-math-plate[data-finish="woodblock"] {
+  opacity: 0.85;
+  filter: contrast(1.16);
+}
+
+/* Dark theme ink harmonization: ink/gold lifts off obsidian/indigo paper */
+body[data-theme="nox-persica"] .folio-art-layer .art-math-plate,
+body[data-theme="ishtar-lapis"] .folio-art-layer .art-math-plate,
+body[data-theme="british-green"] .folio-art-layer .art-math-plate,
+body[data-theme="prussian"] .folio-art-layer .art-math-plate,
+body[data-theme="cinnabar-ink"] .folio-art-layer .art-math-plate,
+body[data-theme="tyrian-purple"] .folio-art-layer .art-math-plate,
+body[data-theme="konshi-kindei"] .folio-art-layer .art-math-plate,
+body[data-theme="silver-gelatin"] .folio-art-layer .art-math-plate,
+body[data-theme="cyanotype"] .folio-art-layer .art-math-plate,
+body[data-theme="kintsugi-raku"] .folio-art-layer .art-math-plate,
+body[data-theme="candlelight"] .folio-art-layer .art-math-plate,
+body[data-theme="tundra-aurora"] .folio-art-layer .art-math-plate,
+body[data-theme="leithanien-gilt"] .folio-art-layer .art-math-plate,
+body[data-theme="aegir-abyss"] .folio-art-layer .art-math-plate,
+body[data-theme="three-body"] .folio-art-layer .art-math-plate,
+body[data-theme="siracusa-masquerade"] .folio-art-layer .art-math-plate {
+  mix-blend-mode: screen;
+  opacity: 0.70;
+  filter: contrast(1.04) brightness(1.06);
 }
 
 /* Readability veil so body text always maintains high contrast */
@@ -110,9 +157,10 @@ body::before {
   inset: 0;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--folio) 84%, transparent) 0%,
-    color-mix(in srgb, var(--folio) 72%, transparent) 58%,
-    color-mix(in srgb, var(--folio) 46%, transparent) 100%
+    color-mix(in srgb, var(--folio) 86%, transparent) 0%,
+    color-mix(in srgb, var(--folio) 72%, transparent) 48%,
+    color-mix(in srgb, var(--folio) 26%, transparent) 84%,
+    color-mix(in srgb, var(--folio) 14%, transparent) 100%
   );
 }
 
@@ -132,7 +180,7 @@ body[data-theme="nox-persica"][data-style="sf-edition"] .folio-art-layer .art-ph
 }
 body[data-style="sf-edition"] .folio-art-layer .art-readability-veil {
   background:
-    radial-gradient(circle at 26% 52%, var(--folio) 0%, color-mix(in srgb, var(--folio) 95%, transparent) 44%, color-mix(in srgb, var(--folio) 38%, transparent) 66%, color-mix(in srgb, var(--folio) 18%, transparent) 100%);
+    radial-gradient(circle at 26% 52%, var(--folio) 0%, color-mix(in srgb, var(--folio) 95%, transparent) 44%, color-mix(in srgb, var(--folio) 34%, transparent) 66%, color-mix(in srgb, var(--folio) 14%, transparent) 100%);
 }
 html[data-arch="drafting-sf"] body[data-style="sf-edition"] .sf-silver-spine {
   background:
@@ -156,7 +204,7 @@ body[data-style="laterano"] .folio-art-layer .art-photo {
 }
 body[data-style="laterano"] .folio-art-layer .art-readability-veil {
   background:
-    radial-gradient(ellipse at 24% 48%, rgba(250,251,254,0.95) 0%, rgba(250,251,254,0.82) 52%, rgba(250,251,254,0.34) 100%),
+    radial-gradient(ellipse at 24% 48%, rgba(250,251,254,0.95) 0%, rgba(250,251,254,0.82) 52%, rgba(250,251,254,0.26) 100%),
     linear-gradient(135deg, rgba(56,189,248,0.04) 0%, transparent 45%, rgba(212,164,56,0.06) 100%);
 }
 body[data-theme="laterano-halo"] .folio-art-layer .art-photo {
@@ -190,7 +238,7 @@ body[data-style="leithanien"] .folio-art-layer .art-photo {
   mix-blend-mode: lighten;
 }
 body[data-style="leithanien"] .folio-art-layer .art-readability-veil {
-  background: linear-gradient(90deg, rgba(22,18,23,0.92) 0%, rgba(22,18,23,0.78) 60%, rgba(22,18,23,0.48) 100%);
+  background: linear-gradient(90deg, rgba(22,18,23,0.92) 0%, rgba(22,18,23,0.74) 55%, rgba(22,18,23,0.34) 100%);
 }
 
 /* 3D. Botanical / Lone Trail / Aegir: Scientific photograph + coordinate bounding blocks + leader lines */
@@ -220,7 +268,6 @@ body[data-theme="kintsugi-raku"] .folio-art-layer .art-photo {
   filter: grayscale(100%) invert(1) contrast(1.25) brightness(0.78);
   opacity: 0.11;
 }
-/* Four-hole Yotsume-toji binding shadows on Washi */
 html[data-arch="washo"] body[data-style="washi"] .codex-folio {
   box-shadow:
     inset 0 4px 0 -3px var(--rule-strong),
@@ -241,7 +288,6 @@ html[data-arch="washo"] body[data-style="washi"] .codex-folio::before {
   filter: drop-shadow(1px 1px 1px rgba(0,0,0,0.22));
   opacity: 0.85 !important;
 }
-/* Authentic Hanshin (版心：黒口・魚尾・柱刻・丁数) strip inside Washi/Sinosphere */
 .washo-hanshin {
   display: none;
 }
@@ -422,8 +468,6 @@ body.quiet-study .washo-hanshin {
 }
 
 /* --- 7. SPECIFICATION 5: ANTI-STRETCH & RESPONSIVE INTEGRITY --- */
-
-/* 7-1. Never distort SVGs or ruler */
 .alt-ruler-svg {
   width: 100%;
   height: 32px;
@@ -442,7 +486,6 @@ body.quiet-study .washo-hanshin {
   max-height: 100%;
 }
 
-/* 7-2. Eliminate scaleY distortion on Kjerag brand */
 html[data-arch="sacred-geo"] body[data-style="kjerag"] .brand-name {
   transform: none !important;
   font-size: 22px;
@@ -451,7 +494,6 @@ html[data-arch="sacred-geo"] body[data-style="kjerag"] .brand-name {
   line-height: 1.35;
 }
 
-/* 7-3. Safe wrapping for long titles, English papers, headers, marginalia */
 .topbar-inner,
 .running-head,
 .marginalia-line,
@@ -477,7 +519,6 @@ html[data-arch="drafting-sf"] .iwan-plaque::after {
   font-size: clamp(64px, 18vw, 150px) !important;
 }
 
-/* 7-4. Consistent mobile breakpoints (both body.view-sp and real viewport <= 640px) */
 @media (max-width: 640px) {
   .topbar-inner { padding: 8px 12px 9px; gap: 6px 8px; }
   .main { padding: 12px 12px 140px; }
@@ -490,6 +531,7 @@ html[data-arch="drafting-sf"] .iwan-plaque::after {
   .nav-pc, .brand-sub { display: none; }
   .nav-mobile { display: grid; }
   .brand-name { font-size: 18px; letter-spacing: 0.08em; }
+  .folio-art-layer .art-math-plate { opacity: 0.44; object-position: right bottom; }
   html[data-arch="sacred-geo"] body[data-style="kjerag"] .brand-name { font-size: 18px; letter-spacing: 0.16em; }
   html[data-arch="swiss-industrial"] body[data-style="siracusa-carnival"] .excerpt-title,
   html[data-arch="swiss-industrial"] body[data-style="siracusa-carnival"] .section-title {
@@ -503,30 +545,22 @@ html[data-arch="drafting-sf"] .iwan-plaque::after {
   html[data-arch="drafting-sf"] body[data-style="sf-edition"] .codex-folio {
     padding-left: 28px !important;
   }
-  html[data-arch="drafting-sf"] .sf-vert-label {
-    display: none;
-  }
+  html[data-arch="drafting-sf"] .sf-vert-label { display: none; }
   html[data-arch="sacred-geo"] .codex-folio,
   html[data-arch="sacred-geo"] .atlas-frame,
   html[data-arch="sacred-geo"] .iwan-plaque {
     clip-path: polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px) !important;
   }
-  html[data-arch="washo"] .washo-hanshin {
-    left: 16px;
-    width: 13px;
-    font-size: 8px;
-  }
-  html[data-arch="washo"] .codex-folio {
-    padding-left: 36px !important;
-  }
+  html[data-arch="washo"] .washo-hanshin { left: 16px; width: 13px; font-size: 8px; }
+  html[data-arch="washo"] .codex-folio { padding-left: 36px !important; }
 }
 
-/* Mirror mobile polish when user explicitly forces SP mode on desktop */
 body.view-sp .codex-folio { padding: 20px 15px 18px 22px !important; }
 body.view-sp .excerpt-title,
 body.view-sp .section-title { font-size: clamp(18px, 5vw, 22px) !important; }
 body.view-sp .altimetrum-controls { flex-wrap: wrap; }
 body.view-sp .altimetrum-slider { min-width: 100%; }
+body.view-sp .folio-art-layer .art-math-plate { opacity: 0.44; object-position: right bottom; }
 html[data-arch="swiss-industrial"] body.view-sp[data-style="siracusa-carnival"] .excerpt-title,
 html[data-arch="swiss-industrial"] body.view-sp[data-style="siracusa-carnival"] .section-title {
   transform: none !important;
@@ -545,15 +579,8 @@ html[data-arch="sacred-geo"] body.view-sp .atlas-frame,
 html[data-arch="sacred-geo"] body.view-sp .iwan-plaque {
   clip-path: polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px) !important;
 }
-html[data-arch="washo"] body.view-sp .washo-hanshin {
-  left: 16px;
-  width: 13px;
-  font-size: 8px;
-}
-html[data-arch="washo"] body.view-sp .codex-folio {
-  padding-left: 36px !important;
-}
-
+html[data-arch="washo"] body.view-sp .washo-hanshin { left: 16px; width: 13px; font-size: 8px; }
+html[data-arch="washo"] body.view-sp .codex-folio { padding-left: 36px !important; }
 
 /* --- Enhanced Material Texture Visibility on Folio, Atlas & Modal Surfaces --- */
 body::before {
@@ -586,16 +613,15 @@ body[data-theme="siracusa-masquerade"] .folio-art-layer .art-tex-overlay {
   opacity: 0.65 !important;
 }
 
-/* Stronger visibility for Monochrome Engraving + Circular Mask (SF Edition) & High-Key Laterano */
 body[data-style="sf-edition"] .folio-art-layer .art-photo {
   filter: grayscale(100%) contrast(1.75) brightness(1.04) !important;
-  opacity: 0.36 !important;
+  opacity: 0.32 !important;
   object-position: 82% center !important;
 }
 body[data-theme="three-body"][data-style="sf-edition"] .folio-art-layer .art-photo,
 body[data-theme="nox-persica"][data-style="sf-edition"] .folio-art-layer .art-photo {
   filter: grayscale(100%) invert(1) contrast(1.5) brightness(0.95) !important;
-  opacity: 0.24 !important;
+  opacity: 0.22 !important;
   mix-blend-mode: screen !important;
 }
 body[data-style="sf-edition"] .folio-art-layer .art-readability-veil {
@@ -605,7 +631,7 @@ body[data-style="sf-edition"] .folio-art-layer .art-readability-veil {
 
 body[data-style="laterano"] .folio-art-layer .art-photo {
   filter: grayscale(100%) brightness(1.24) contrast(1.25) !important;
-  opacity: 0.34 !important;
+  opacity: 0.30 !important;
   object-position: 84% 38% !important;
 }
 body[data-style="laterano"] .folio-art-layer .art-readability-veil {
@@ -624,17 +650,15 @@ body[data-style="byzantine"] .folio-art-layer .art-photo,
 body[data-style="kjerag"] .folio-art-layer .art-photo,
 body[data-style="astrolabe"] .folio-art-layer .art-photo,
 body[data-style="incunabula"] .folio-art-layer .art-photo {
-  opacity: 0.28 !important;
+  opacity: 0.24 !important;
 }
 
-/* Modal box also gets subtle paper material texture */
 .modal-box {
   background-image: var(--ath-paper-tex);
   background-repeat: repeat;
   background-size: 256px 256px;
 }
 
-/* Brand worldview motto pill */
 .brand-motto-pill {
   display: inline-block;
   font-family: var(--font-mono);
