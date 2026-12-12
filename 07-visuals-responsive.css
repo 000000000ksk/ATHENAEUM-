@@ -1,0 +1,653 @@
+/**
+ * @file css/07-visuals-responsive.css
+ * @role 手続き型質感・数理図形/PD図版レイヤー・マルチAI設定UI・レスポンシブ破綻防止
+ * @order 7/7（最後に読み込み上書き）
+ * @depends 01-themes.css .. 06-archetypes.css
+ */
+
+/* ============================================================================
+   ATHENAEUM VISUALS UPGRADE — Material Textures, Mathematical & Photo Overlays,
+   Historical Inscriptions, Multi-AI Panel & Responsive Anti-Stretch Fixes
+   ============================================================================ */
+
+:root {
+  --ath-paper-tex: none;
+  --ath-tex-opacity: 0.34;
+  --ath-art-opacity: 1;
+  --ath-intensity-scale: 1;
+}
+
+/* --- 1. PROCEDURAL MATERIAL TEXTURE LAYER (Replaces flat dot pattern) --- */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: calc(var(--ath-tex-opacity) * var(--ath-intensity-scale));
+  background-image: var(--ath-paper-tex);
+  background-repeat: repeat;
+  background-size: 256px 256px;
+  mix-blend-mode: normal;
+}
+
+/* Ensure main stacking sits cleanly above body texture */
+.topbar, .main, .nav-mobile, .nota-fab, .modal, .map-expand-modal, .toast {
+  position: relative;
+}
+.topbar { position: sticky; z-index: 50; }
+.nav-mobile { position: fixed; z-index: 55; }
+.nota-fab { position: fixed; z-index: 60; }
+.modal { position: fixed; z-index: 90; }
+.nota-drawer { position: fixed; z-index: 95; }
+.map-expand-modal { position: fixed; z-index: 110; }
+.global-drop { position: fixed; z-index: 120; }
+.toast { position: fixed; z-index: 130; }
+
+/* Folio material surface layering */
+.codex-folio {
+  position: relative;
+  isolation: isolate;
+}
+.codex-folio > :not(.folio-art-layer):not(.rosette):not(.silk-ribbon):not(.sf-silver-spine):not(.sf-vert-label):not(.astro-ring-bg):not(.kjerag-notch):not(.washo-hanshin) {
+  position: relative;
+  z-index: 2;
+}
+.silk-ribbon { z-index: 6 !important; }
+.rosette { z-index: 4; }
+.sf-silver-spine, .sf-vert-label, .kjerag-notch, .washo-hanshin { z-index: 3; }
+
+/* --- 2. ISOLATED FOLIO ART LAYER (Real PD Image + Math + Coordinate Overlay) --- */
+.folio-art-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: inherit;
+  opacity: calc(var(--ath-art-opacity) * var(--ath-intensity-scale));
+}
+.folio-art-layer .art-tex-overlay {
+  position: absolute;
+  inset: 0;
+  background-image: var(--ath-paper-tex);
+  background-repeat: repeat;
+  background-size: 256px 256px;
+  opacity: 0.42;
+}
+.folio-art-layer .art-photo-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.folio-art-layer .art-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+.folio-art-layer .art-photo.is-failed {
+  display: none !important;
+}
+.folio-art-layer .art-math-svg,
+.folio-art-layer .art-coord-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Readability veil so body text always maintains high contrast */
+.folio-art-layer .art-readability-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--folio) 84%, transparent) 0%,
+    color-mix(in srgb, var(--folio) 72%, transparent) 58%,
+    color-mix(in srgb, var(--folio) 46%, transparent) 100%
+  );
+}
+
+/* --- 3. WORLDVIEW-SPECIFIC MATERIAL & PHOTOGRAPHIC TREATMENTS --- */
+
+/* 3A. SF Edition (Exhalation / Hayakawa SF): Monochrome engraving + bold circular white/folio mask + hairline silver spine */
+body[data-style="sf-edition"] .folio-art-layer .art-photo {
+  filter: grayscale(100%) contrast(1.55) brightness(1.06);
+  opacity: 0.24;
+  object-position: 78% center;
+}
+body[data-theme="three-body"][data-style="sf-edition"] .folio-art-layer .art-photo,
+body[data-theme="nox-persica"][data-style="sf-edition"] .folio-art-layer .art-photo {
+  filter: grayscale(100%) invert(1) contrast(1.35) brightness(0.95);
+  opacity: 0.16;
+  mix-blend-mode: screen;
+}
+body[data-style="sf-edition"] .folio-art-layer .art-readability-veil {
+  background:
+    radial-gradient(circle at 26% 52%, var(--folio) 0%, color-mix(in srgb, var(--folio) 95%, transparent) 44%, color-mix(in srgb, var(--folio) 38%, transparent) 66%, color-mix(in srgb, var(--folio) 18%, transparent) 100%);
+}
+html[data-arch="drafting-sf"] body[data-style="sf-edition"] .sf-silver-spine {
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.22) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, #aeb5c0 0%, #eef2f7 38%, #c9cfd9 66%, #99a1ae 100%);
+  box-shadow: inset -1px 0 0 rgba(255,255,255,0.45), 2px 0 6px rgba(0,0,0,0.08);
+}
+
+/* 3B. Laterano (Sanctuary of the Cybernetic God / LEX): High-key alabaster purity + wireframe + cobalt geometry + deconstructed serifs */
+body[data-style="laterano"] .codex-folio {
+  box-shadow:
+    inset 0 0 0 4px var(--folio),
+    inset 0 0 0 5px var(--rule),
+    inset 0 1px 0 rgba(255,255,255,0.95),
+    0 10px 30px rgba(24,38,72,0.07) !important;
+}
+body[data-style="laterano"] .folio-art-layer .art-photo {
+  filter: grayscale(100%) brightness(1.32) contrast(1.18);
+  opacity: 0.24;
+  object-position: 82% 40%;
+}
+body[data-style="laterano"] .folio-art-layer .art-readability-veil {
+  background:
+    radial-gradient(ellipse at 24% 48%, rgba(250,251,254,0.95) 0%, rgba(250,251,254,0.82) 52%, rgba(250,251,254,0.34) 100%),
+    linear-gradient(135deg, rgba(56,189,248,0.04) 0%, transparent 45%, rgba(212,164,56,0.06) 100%);
+}
+body[data-theme="laterano-halo"] .folio-art-layer .art-photo {
+  mix-blend-mode: multiply;
+}
+body[data-style="laterano"] .laterano-theology-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: -4px 0 12px;
+  padding: 5px 10px;
+  border-top: 1px solid rgba(36,132,240,0.35);
+  border-bottom: 1px solid rgba(212,164,56,0.45);
+  background: linear-gradient(90deg, rgba(36,132,240,0.06), rgba(212,164,56,0.07), transparent);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--ink-soft);
+}
+body[data-style="laterano"] .laterano-theology-bar strong {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 3C. Leithanien (German Classical Music / Twin Towers): Velvet obsidian + Chladni resonance + German inscription */
+body[data-style="leithanien"] .folio-art-layer .art-photo {
+  filter: grayscale(100%) contrast(1.4) brightness(0.75) sepia(22%);
+  opacity: 0.16;
+  mix-blend-mode: lighten;
+}
+body[data-style="leithanien"] .folio-art-layer .art-readability-veil {
+  background: linear-gradient(90deg, rgba(22,18,23,0.92) 0%, rgba(22,18,23,0.78) 60%, rgba(22,18,23,0.48) 100%);
+}
+
+/* 3D. Botanical / Lone Trail / Aegir: Scientific photograph + coordinate bounding blocks + leader lines */
+body[data-style="botanical"] .folio-art-layer .art-photo {
+  filter: grayscale(100%) sepia(24%) contrast(1.22) brightness(1.04);
+  opacity: 0.20;
+  object-position: 82% center;
+}
+body[data-style="lone-trail"] .folio-art-layer .art-photo,
+body[data-style="aegir-iberia"] .folio-art-layer .art-photo {
+  filter: grayscale(100%) contrast(1.38) brightness(0.92);
+  opacity: 0.16;
+  object-position: 84% center;
+}
+
+/* 3E. Washi & Sinosphere (Authentic Japanese/Song Woodblock Hanshin, Kozo Fibers, Four-Hole Binding & Seal Grain) */
+html[data-arch="washo"] .folio-art-layer .art-photo {
+  filter: grayscale(100%) contrast(1.45) brightness(1.05);
+  opacity: 0.11;
+  mix-blend-mode: multiply;
+  object-position: right bottom;
+}
+body[data-theme="cinnabar-ink"] .folio-art-layer .art-photo,
+body[data-theme="konshi-kindei"] .folio-art-layer .art-photo,
+body[data-theme="kintsugi-raku"] .folio-art-layer .art-photo {
+  mix-blend-mode: screen;
+  filter: grayscale(100%) invert(1) contrast(1.25) brightness(0.78);
+  opacity: 0.11;
+}
+/* Four-hole Yotsume-toji binding shadows on Washi */
+html[data-arch="washo"] body[data-style="washi"] .codex-folio {
+  box-shadow:
+    inset 0 4px 0 -3px var(--rule-strong),
+    inset 0 -4px 0 -3px var(--rule-strong),
+    inset 26px 0 18px -18px var(--gutter),
+    0 5px 18px rgba(30,24,16,0.08) !important;
+}
+html[data-arch="washo"] body[data-style="washi"] .codex-folio::before {
+  left: 11px !important;
+  width: 9px !important;
+  background:
+    radial-gradient(circle at 4.5px 28px, var(--ink) 0 1.7px, transparent 2px),
+    radial-gradient(circle at 4.5px 96px, var(--ink) 0 1.7px, transparent 2px),
+    radial-gradient(circle at 4.5px 164px, var(--ink) 0 1.7px, transparent 2px),
+    radial-gradient(circle at 4.5px 232px, var(--ink) 0 1.7px, transparent 2px),
+    repeating-linear-gradient(180deg, transparent 0 28px, var(--accent) 28px 31px, transparent 31px 96px) !important;
+  border-right: 1px solid var(--rule-strong);
+  filter: drop-shadow(1px 1px 1px rgba(0,0,0,0.22));
+  opacity: 0.85 !important;
+}
+/* Authentic Hanshin (版心：黒口・魚尾・柱刻・丁数) strip inside Washi/Sinosphere */
+.washo-hanshin {
+  display: none;
+}
+html[data-arch="washo"] .washo-hanshin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 24px;
+  width: 16px;
+  padding: 6px 0;
+  border-left: 1px solid var(--rule-strong);
+  border-right: 1px solid var(--rule-strong);
+  font-family: "Zen Old Mincho", "Shippori Mincho", serif;
+  font-size: 9px;
+  line-height: 1.1;
+  color: var(--ink-faint);
+  writing-mode: vertical-rl;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.78;
+}
+html[data-arch="washo"] .washo-hanshin .gyobi {
+  font-size: 7px;
+  color: var(--ink-soft);
+  writing-mode: horizontal-tb;
+}
+html[data-arch="washo"] .codex-folio {
+  padding-left: 52px !important;
+}
+
+/* 3F. Hellenic / Incunabula / Persian / Byzantine / Kjerag / Sami / Siracusa */
+body[data-style="hellenic"] .folio-art-layer .art-photo,
+body[data-style="incunabula"] .folio-art-layer .art-photo,
+body[data-style="persian"] .folio-art-layer .art-photo,
+body[data-style="byzantine"] .folio-art-layer .art-photo,
+body[data-style="kjerag"] .folio-art-layer .art-photo,
+body[data-style="boreal-sami"] .folio-art-layer .art-photo,
+body[data-style="siracusa-carnival"] .folio-art-layer .art-photo,
+body[data-style="astrolabe"] .folio-art-layer .art-photo,
+body[data-style="tibetan"] .folio-art-layer .art-photo,
+body[data-style="swiss-grid"] .folio-art-layer .art-photo {
+  filter: grayscale(100%) contrast(1.28) brightness(0.98);
+  opacity: 0.14;
+  object-position: 82% center;
+}
+
+/* --- 4. EDITORIAL ELEMENTS: SUBTITLE, THESIS TAG, EPIGRAPH & COLOPHON --- */
+.excerpt-ja-sub {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  letter-spacing: 0.04em;
+  margin: -1px 0 5px;
+  line-height: 1.5;
+}
+.quote-kind-tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  padding: 1px 6px;
+  margin-bottom: 4px;
+  border: 1px solid var(--rule-strong);
+  color: var(--gold);
+  background: var(--desk);
+  border-radius: 1px;
+}
+.folio-epigraph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 11px;
+  padding: 5px 10px;
+  border-left: 2px solid var(--gold);
+  background: color-mix(in srgb, var(--desk) 72%, transparent);
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.11em;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+.folio-epigraph .epi-note {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+}
+.folio-colophon {
+  display: block;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px dotted var(--rule);
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--ink-faint);
+  text-align: center;
+  opacity: 0.85;
+}
+
+/* --- 5. MULTI-AI & VISUAL SETTINGS PANEL STYLES --- */
+.ai-cfg-box {
+  background: var(--desk);
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ai-prov-card {
+  background: var(--folio);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ai-prov-card.is-enabled {
+  border-color: var(--gold);
+}
+.ai-prov-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ai-led {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rule-strong);
+  flex-shrink: 0;
+}
+.ai-led.ok { background: #2fbf71; box-shadow: 0 0 6px rgba(47,191,113,0.65); }
+.ai-led.warn { background: #e6a82e; box-shadow: 0 0 6px rgba(230,168,46,0.55); }
+.ai-led.err { background: #e04b3e; box-shadow: 0 0 6px rgba(224,75,62,0.6); }
+.ai-diag-log {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.55;
+  background: var(--desk-deep);
+  border: 1px solid var(--rule);
+  padding: 8px 10px;
+  max-height: 150px;
+  overflow-y: auto;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ai-prio-btns {
+  display: inline-flex;
+  gap: 3px;
+}
+.ai-prio-btns button {
+  padding: 1px 6px;
+  min-height: 22px;
+  font-size: 10px;
+}
+
+/* --- 6. QUIET STUDY: CLEANLY SUPPRESSES ALL NEW OVERLAYS --- */
+body.quiet-study::before,
+body.quiet-study .folio-art-layer,
+body.quiet-study .folio-epigraph,
+body.quiet-study .laterano-theology-bar,
+body.quiet-study .washo-hanshin {
+  display: none !important;
+}
+
+/* --- 7. SPECIFICATION 5: ANTI-STRETCH & RESPONSIVE INTEGRITY --- */
+
+/* 7-1. Never distort SVGs or ruler */
+.alt-ruler-svg {
+  width: 100%;
+  height: 32px;
+  display: block;
+}
+.map-svg {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  display: block;
+}
+.map-expand-canvas .map-svg {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* 7-2. Eliminate scaleY distortion on Kjerag brand */
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .brand-name {
+  transform: none !important;
+  font-size: 22px;
+  letter-spacing: 0.24em;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* 7-3. Safe wrapping for long titles, English papers, headers, marginalia */
+.topbar-inner,
+.running-head,
+.marginalia-line,
+.ext-links-row,
+.ledger-row,
+.work-card,
+.codex-folio {
+  min-width: 0;
+}
+.excerpt-title,
+.section-title {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+html[data-arch="swiss-industrial"] .excerpt-title,
+html[data-arch="swiss-industrial"] .section-title {
+  max-width: 100%;
+  line-height: 1.2;
+}
+html[data-arch="drafting-sf"] .codex-folio::after,
+html[data-arch="drafting-sf"] .iwan-plaque::after {
+  font-size: clamp(64px, 18vw, 150px) !important;
+}
+
+/* 7-4. Consistent mobile breakpoints (both body.view-sp and real viewport <= 640px) */
+@media (max-width: 640px) {
+  .topbar-inner { padding: 8px 12px 9px; gap: 6px 8px; }
+  .main { padding: 12px 12px 140px; }
+  .codex-folio { padding: 20px 15px 18px 22px !important; }
+  .running-head { padding-right: 42px; font-size: 9.5px; }
+  .excerpt-title, .section-title { font-size: clamp(18px, 5.2vw, 23px) !important; }
+  .maps-grid, .split-2 { grid-template-columns: 1fr !important; }
+  .altimetrum-controls { flex-wrap: wrap; }
+  .altimetrum-slider { min-width: 100%; }
+  .nav-pc, .brand-sub { display: none; }
+  .nav-mobile { display: grid; }
+  .brand-name { font-size: 18px; letter-spacing: 0.08em; }
+  html[data-arch="sacred-geo"] body[data-style="kjerag"] .brand-name { font-size: 18px; letter-spacing: 0.16em; }
+  html[data-arch="swiss-industrial"] body[data-style="siracusa-carnival"] .excerpt-title,
+  html[data-arch="swiss-industrial"] body[data-style="siracusa-carnival"] .section-title {
+    transform: none !important;
+  }
+  html[data-arch="drafting-sf"] body[data-style="sf-edition"] .sf-silver-spine {
+    width: 14px;
+    font-size: 6.5px;
+    padding: 8px 0;
+  }
+  html[data-arch="drafting-sf"] body[data-style="sf-edition"] .codex-folio {
+    padding-left: 28px !important;
+  }
+  html[data-arch="drafting-sf"] .sf-vert-label {
+    display: none;
+  }
+  html[data-arch="sacred-geo"] .codex-folio,
+  html[data-arch="sacred-geo"] .atlas-frame,
+  html[data-arch="sacred-geo"] .iwan-plaque {
+    clip-path: polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px) !important;
+  }
+  html[data-arch="washo"] .washo-hanshin {
+    left: 16px;
+    width: 13px;
+    font-size: 8px;
+  }
+  html[data-arch="washo"] .codex-folio {
+    padding-left: 36px !important;
+  }
+}
+
+/* Mirror mobile polish when user explicitly forces SP mode on desktop */
+body.view-sp .codex-folio { padding: 20px 15px 18px 22px !important; }
+body.view-sp .excerpt-title,
+body.view-sp .section-title { font-size: clamp(18px, 5vw, 22px) !important; }
+body.view-sp .altimetrum-controls { flex-wrap: wrap; }
+body.view-sp .altimetrum-slider { min-width: 100%; }
+html[data-arch="swiss-industrial"] body.view-sp[data-style="siracusa-carnival"] .excerpt-title,
+html[data-arch="swiss-industrial"] body.view-sp[data-style="siracusa-carnival"] .section-title {
+  transform: none !important;
+}
+html[data-arch="drafting-sf"] body.view-sp[data-style="sf-edition"] .sf-silver-spine {
+  width: 14px;
+  font-size: 6.5px;
+  padding: 8px 0;
+}
+html[data-arch="drafting-sf"] body.view-sp[data-style="sf-edition"] .codex-folio {
+  padding-left: 28px !important;
+}
+html[data-arch="drafting-sf"] body.view-sp .sf-vert-label { display: none; }
+html[data-arch="sacred-geo"] body.view-sp .codex-folio,
+html[data-arch="sacred-geo"] body.view-sp .atlas-frame,
+html[data-arch="sacred-geo"] body.view-sp .iwan-plaque {
+  clip-path: polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px) !important;
+}
+html[data-arch="washo"] body.view-sp .washo-hanshin {
+  left: 16px;
+  width: 13px;
+  font-size: 8px;
+}
+html[data-arch="washo"] body.view-sp .codex-folio {
+  padding-left: 36px !important;
+}
+
+
+/* --- Enhanced Material Texture Visibility on Folio, Atlas & Modal Surfaces --- */
+body::before {
+  opacity: calc(var(--ath-tex-opacity) * var(--ath-intensity-scale) * 1.35) !important;
+}
+.codex-folio::after {
+  z-index: 1;
+}
+.folio-art-layer .art-tex-overlay {
+  opacity: 0.72 !important;
+  mix-blend-mode: multiply;
+}
+body[data-theme="nox-persica"] .folio-art-layer .art-tex-overlay,
+body[data-theme="ishtar-lapis"] .folio-art-layer .art-tex-overlay,
+body[data-theme="british-green"] .folio-art-layer .art-tex-overlay,
+body[data-theme="prussian"] .folio-art-layer .art-tex-overlay,
+body[data-theme="cinnabar-ink"] .folio-art-layer .art-tex-overlay,
+body[data-theme="tyrian-purple"] .folio-art-layer .art-tex-overlay,
+body[data-theme="konshi-kindei"] .folio-art-layer .art-tex-overlay,
+body[data-theme="silver-gelatin"] .folio-art-layer .art-tex-overlay,
+body[data-theme="cyanotype"] .folio-art-layer .art-tex-overlay,
+body[data-theme="kintsugi-raku"] .folio-art-layer .art-tex-overlay,
+body[data-theme="candlelight"] .folio-art-layer .art-tex-overlay,
+body[data-theme="tundra-aurora"] .folio-art-layer .art-tex-overlay,
+body[data-theme="leithanien-gilt"] .folio-art-layer .art-tex-overlay,
+body[data-theme="aegir-abyss"] .folio-art-layer .art-tex-overlay,
+body[data-theme="three-body"] .folio-art-layer .art-tex-overlay,
+body[data-theme="siracusa-masquerade"] .folio-art-layer .art-tex-overlay {
+  mix-blend-mode: soft-light;
+  opacity: 0.65 !important;
+}
+
+/* Stronger visibility for Monochrome Engraving + Circular Mask (SF Edition) & High-Key Laterano */
+body[data-style="sf-edition"] .folio-art-layer .art-photo {
+  filter: grayscale(100%) contrast(1.75) brightness(1.04) !important;
+  opacity: 0.36 !important;
+  object-position: 82% center !important;
+}
+body[data-theme="three-body"][data-style="sf-edition"] .folio-art-layer .art-photo,
+body[data-theme="nox-persica"][data-style="sf-edition"] .folio-art-layer .art-photo {
+  filter: grayscale(100%) invert(1) contrast(1.5) brightness(0.95) !important;
+  opacity: 0.24 !important;
+  mix-blend-mode: screen !important;
+}
+body[data-style="sf-edition"] .folio-art-layer .art-readability-veil {
+  background:
+    radial-gradient(circle at 25% 50%, var(--folio) 0%, color-mix(in srgb, var(--folio) 96%, transparent) 42%, color-mix(in srgb, var(--folio) 26%, transparent) 64%, color-mix(in srgb, var(--folio) 10%, transparent) 100%) !important;
+}
+
+body[data-style="laterano"] .folio-art-layer .art-photo {
+  filter: grayscale(100%) brightness(1.24) contrast(1.25) !important;
+  opacity: 0.34 !important;
+  object-position: 84% 38% !important;
+}
+body[data-style="laterano"] .folio-art-layer .art-readability-veil {
+  background:
+    radial-gradient(ellipse at 23% 48%, rgba(250,251,254,0.96) 0%, rgba(250,251,254,0.84) 50%, rgba(250,251,254,0.22) 100%),
+    linear-gradient(135deg, rgba(56,189,248,0.06) 0%, transparent 45%, rgba(212,164,56,0.08) 100%) !important;
+}
+
+body[data-style="botanical"] .folio-art-layer .art-photo,
+body[data-style="leithanien"] .folio-art-layer .art-photo,
+body[data-style="hellenic"] .folio-art-layer .art-photo,
+body[data-style="lone-trail"] .folio-art-layer .art-photo,
+body[data-style="aegir-iberia"] .folio-art-layer .art-photo,
+body[data-style="persian"] .folio-art-layer .art-photo,
+body[data-style="byzantine"] .folio-art-layer .art-photo,
+body[data-style="kjerag"] .folio-art-layer .art-photo,
+body[data-style="astrolabe"] .folio-art-layer .art-photo,
+body[data-style="incunabula"] .folio-art-layer .art-photo {
+  opacity: 0.28 !important;
+}
+
+/* Modal box also gets subtle paper material texture */
+.modal-box {
+  background-image: var(--ath-paper-tex);
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+
+/* Brand worldview motto pill */
+.brand-motto-pill {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+  border: 1px solid var(--rule-strong);
+  background: var(--folio);
+  padding: 1px 7px;
+  border-radius: 1px;
+  white-space: nowrap;
+}
+body.view-sp .brand-motto-pill,
+body.quiet-study .brand-motto-pill {
+  display: none !important;
+}
