@@ -1,8 +1,8 @@
 /**
  * @file js/core/terrain.js
- * @role パルナッソス統一標高モデル H(x,y)・衛星DEM取得/キャッシュ・等高線抽出・書籍座標配置
+ * @role パルナッソス統一標高モデル H(x,y)・衛星DEM取得/キャッシュ・等高線抽出・WebGL2高解像度DEM生成・書籍座標配置
  * @depends なし（最先に読込）。非同期更新時のみ STATE / renderPorticus / renderExpandedMap を参照
- * @provides GRID_W, GRID_H, MAP_W, MAP_H, PARNASSUS_PEAKS, normToMap, getElevation, HEIGHT_GRID, PROFILE_MAX, PROFILE_FRONT, BIRD_MESH_N, BIRD_MESH_Z, CONTOUR_LEVELS, HYPSO_BANDS, computeBookCoord, findContourCoord, loadParnassusDemAsync
+ * @provides GRID_W, GRID_H, MAP_W, MAP_H, PARNASSUS_PEAKS, normToMap, getElevation, HEIGHT_GRID, PROFILE_MAX, PROFILE_FRONT, BIRD_MESH_N, BIRD_MESH_Z, BIRD_DEM_N, BIRD_DEM_Z, BIRD_DEM_VERSION, CONTOUR_LEVELS, HYPSO_BANDS, computeBookCoord, findContourCoord, loadParnassusDemAsync
  * @do-not-break DEM_CACHE_KEY(athenaeum_parnassus_dem_v1)
  */
 "use strict";
@@ -46,6 +46,16 @@ function terrainFbm(x, y) {
   return n1 * 0.52 + n2 * 0.28 + n3 * 0.14 + n4 * 0.06;
 }
 
+function terrainRidgedMf(x, y) {
+  const r1 = 1 - Math.abs(Math.sin(x * 5.2 + Math.cos(y * 4.4) * 1.15) * Math.cos(y * 4.8 - Math.sin(x * 3.9) * 1.1));
+  const r2 = 1 - Math.abs(Math.sin(x * 11.4 - y * 9.7 + 1.3) * Math.cos(x * 8.6 + y * 10.8 - 0.6));
+  const r3 = 1 - Math.abs(Math.sin(x * 22.8 + y * 19.3 - 0.9) * Math.cos(y * 21.1 - x * 17.5 + 0.5));
+  const sharp1 = r1 * r1;
+  const sharp2 = r2 * r2 * sharp1;
+  const sharp3 = r3 * r3;
+  return (sharp1 * 0.54 + sharp2 * 0.30 + sharp3 * 0.16) * 2 - 1;
+}
+
 function evalSyntheticElevation(nx, ny) {
   const mask = smoothEdgeMask(nx, ny);
   if (mask <= 0) return 0;
@@ -69,8 +79,10 @@ function evalSyntheticElevation(nx, ny) {
   for (let i = 0; i < vals.length; i++) sumExp += Math.exp((vals[i] - maxVal) / k);
   const smoothPeak = maxVal + k * Math.log(sumExp / PARNASSUS_PEAKS.length + 0.82);
   const rawH = Math.max(0, base * 0.72 + smoothPeak);
-  const slopeMask = Math.min(1, rawH / 420) * (1 - 0.55 * Math.pow(Math.min(1, rawH / 2457), 3));
-  const noise = terrainFbm(nx, ny) * rawH * 0.105 * slopeMask;
+  const slopeMask = Math.min(1, rawH / 420) * (1 - 0.48 * Math.pow(Math.min(1, rawH / 2457), 3));
+  const fbm = terrainFbm(nx, ny);
+  const ridged = terrainRidgedMf(nx, ny);
+  const noise = (fbm * 0.075 + ridged * 0.065) * rawH * slopeMask;
   return Math.max(0, Math.min(2457, (rawH + noise) * mask));
 }
 
@@ -97,6 +109,9 @@ const PROFILE_MAX = new Float32Array(GRID_W + 1);
 const PROFILE_FRONT = new Float32Array(GRID_W + 1);
 const BIRD_MESH_N = 40;
 const BIRD_MESH_Z = new Float32Array((BIRD_MESH_N + 1) * (BIRD_MESH_N + 1));
+const BIRD_DEM_N = 128;
+const BIRD_DEM_Z = new Float32Array((BIRD_DEM_N + 1) * (BIRD_DEM_N + 1));
+let BIRD_DEM_VERSION = 0;
 let CONTOUR_LEVELS = [];
 let HYPSO_BANDS = [];
 const CONTOUR_3D_MAP = new Map();
@@ -257,6 +272,20 @@ function rebuildTerrainCaches() {
       BIRD_MESH_Z[j * (BIRD_MESH_N + 1) + i] = getElevation(nx, ny);
     }
   }
+  // High-resolution 128x128 heightmap for WebGL2 3D renderer (+ subtle ridge micro-relief on satellite DEM)
+  for (let j = 0; j <= BIRD_DEM_N; j++) {
+    const ny = (j / BIRD_DEM_N) * 2 - 1;
+    for (let i = 0; i <= BIRD_DEM_N; i++) {
+      const nx = (i / BIRD_DEM_N) * 2 - 1;
+      let h = getElevation(nx, ny);
+      if (ACTIVE_DEM_GRID && h > 90) {
+        const micro = terrainRidgedMf(nx * 1.45, ny * 1.45) * 42 * Math.min(1, h / 500) * smoothEdgeMask(nx, ny);
+        h = Math.max(0, Math.min(2457, h + micro));
+      }
+      BIRD_DEM_Z[j * (BIRD_DEM_N + 1) + i] = h;
+    }
+  }
+  BIRD_DEM_VERSION++;
 }
 
 function encodeDemCache(grid) {
@@ -329,7 +358,6 @@ function sanitizeDemGrid(grid, n, { minValid = -500, maxValid = 9000, spikeThres
           win[k++] = work[jj * stride + ii];
         }
       }
-      // Insertion sort 9 elements (zero allocation)
       for (let a = 1; a < 9; a++) {
         const key = win[a]; let b = a - 1;
         while (b >= 0 && win[b] > key) { win[b + 1] = win[b]; b--; }
@@ -454,7 +482,6 @@ async function loadParnassusDemAsync() {
     }
     if (!isFinite(hMax) || hMax - hMin < 300) return;
 
-    // Normalize sanitized massif range [hMin..hMax] to [0..2457] + smooth elliptical edge mask to 0m
     const finalGrid = new Float32Array(cleanRaw.length);
     const range = Math.max(1, hMax - hMin);
     for (let j = 0; j <= DEM_N; j++) {
@@ -546,4 +573,3 @@ function computeBookCoord(book) {
 function findContourCoord(domainId, targetAlt, salt) {
   return computeBookCoord({ id: `${domainId}-${targetAlt}-${salt}`, domain: domainId, altitude: targetAlt });
 }
-
