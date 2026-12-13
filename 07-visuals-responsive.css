@@ -528,8 +528,17 @@ html[data-arch="drafting-sf"] .iwan-plaque::after {
   .maps-grid, .split-2 { grid-template-columns: 1fr !important; }
   .altimetrum-controls { flex-wrap: wrap; }
   .altimetrum-slider { min-width: 100%; }
-  .nav-pc, .brand-sub { display: none; }
-  .nav-mobile { display: grid; }
+  .nav-pc,
+  body.view-pc .nav-pc,
+  .brand-sub { display: none !important; }
+  .nav-mobile,
+  body.view-pc .nav-mobile,
+  body.view-sp .nav-mobile { display: grid !important; }
+  .nota-fab { right: 10px; bottom: 76px; padding: 4px 9px; font-size: 11px; }
+  .toast { bottom: 82px; }
+  .map-loupe-top { flex-direction: column; align-items: stretch; gap: 8px; }
+  .map-loupe-top > :first-child { width: 100%; min-width: 0; overflow-wrap: break-word; word-break: normal; }
+  .map-loupe-top > :last-child:not(:first-child) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; justify-content: flex-start; }
   .brand-name { font-size: 18px; letter-spacing: 0.08em; }
   .folio-art-layer .art-math-plate { opacity: 0.44; object-position: right bottom; }
   html[data-arch="sacred-geo"] body[data-style="kjerag"] .brand-name { font-size: 18px; letter-spacing: 0.16em; }
@@ -560,6 +569,9 @@ body.view-sp .excerpt-title,
 body.view-sp .section-title { font-size: clamp(18px, 5vw, 22px) !important; }
 body.view-sp .altimetrum-controls { flex-wrap: wrap; }
 body.view-sp .altimetrum-slider { min-width: 100%; }
+body.view-sp .map-loupe-top { flex-direction: column; align-items: stretch; gap: 8px; }
+body.view-sp .map-loupe-top > :first-child { width: 100%; min-width: 0; overflow-wrap: break-word; word-break: normal; }
+body.view-sp .map-loupe-top > :last-child:not(:first-child) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; justify-content: flex-start; }
 body.view-sp .folio-art-layer .art-math-plate { opacity: 0.44; object-position: right bottom; }
 html[data-arch="swiss-industrial"] body.view-sp[data-style="siracusa-carnival"] .excerpt-title,
 html[data-arch="swiss-industrial"] body.view-sp[data-style="siracusa-carnival"] .section-title {
