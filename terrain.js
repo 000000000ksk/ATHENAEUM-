@@ -1,6 +1,6 @@
 /**
  * @file js/core/terrain.js
- * @role パルナッソス統一標高モデル H(x,y)・衛星DEM取得/キャッシュ・等高線抽出・WebGL2高解像度DEM生成・書籍座標配置
+ * @role パルナッソス統一標高モデル H(x,y)・衛星DEM取得/キャッシュ・等高線抽出・3D高解像度DEM生成・書籍座標配置
  * @depends なし（最先に読込）。非同期更新時のみ STATE / renderPorticus / renderExpandedMap を参照
  * @provides GRID_W, GRID_H, MAP_W, MAP_H, PARNASSUS_PEAKS, normToMap, getElevation, HEIGHT_GRID, PROFILE_MAX, PROFILE_FRONT, BIRD_MESH_N, BIRD_MESH_Z, BIRD_DEM_N, BIRD_DEM_Z, BIRD_DEM_VERSION, CONTOUR_LEVELS, HYPSO_BANDS, computeBookCoord, findContourCoord, loadParnassusDemAsync
  * @do-not-break DEM_CACHE_KEY(athenaeum_parnassus_dem_v1)
@@ -47,23 +47,28 @@ function terrainFbm(x, y) {
 }
 
 function terrainRidgedMf(x, y) {
-  const r1 = 1 - Math.abs(Math.sin(x * 5.2 + Math.cos(y * 4.4) * 1.15) * Math.cos(y * 4.8 - Math.sin(x * 3.9) * 1.1));
-  const r2 = 1 - Math.abs(Math.sin(x * 11.4 - y * 9.7 + 1.3) * Math.cos(x * 8.6 + y * 10.8 - 0.6));
-  const r3 = 1 - Math.abs(Math.sin(x * 22.8 + y * 19.3 - 0.9) * Math.cos(y * 21.1 - x * 17.5 + 0.5));
-  const sharp1 = r1 * r1;
-  const sharp2 = r2 * r2 * sharp1;
-  const sharp3 = r3 * r3;
-  return (sharp1 * 0.54 + sharp2 * 0.30 + sharp3 * 0.16) * 2 - 1;
+  // Multi-octave domain-warped ridged noise for sharp alpine aretes and radiating gullies
+  const wx = x + 0.11 * Math.sin(y * 4.6 + 0.7);
+  const wy = y + 0.11 * Math.cos(x * 4.2 - 0.5);
+  const r1 = 1 - Math.abs(Math.sin(wx * 5.6 + Math.cos(wy * 4.9) * 1.2) * Math.cos(wy * 5.2 - Math.sin(wx * 4.3) * 1.15));
+  const r2 = 1 - Math.abs(Math.sin(wx * 12.4 - wy * 10.6 + 1.4) * Math.cos(wx * 9.5 + wy * 11.8 - 0.6));
+  const r3 = 1 - Math.abs(Math.sin(wx * 24.5 + wy * 21.2 - 0.9) * Math.cos(wy * 23.0 - wx * 19.4 + 0.5));
+  const r4 = 1 - Math.abs(Math.sin(wx * 44.0 - wy * 39.0 + 0.3));
+  const s1 = r1 * r1 * r1;
+  const s2 = r2 * r2 * (0.45 + 0.55 * s1);
+  const s3 = r3 * r3;
+  const s4 = r4 * r4;
+  return (s1 * 0.48 + s2 * 0.28 + s3 * 0.16 + s4 * 0.08) * 2 - 1;
 }
 
 function evalSyntheticElevation(nx, ny) {
   const mask = smoothEdgeMask(nx, ny);
   if (mask <= 0) return 0;
-  const wx = nx + 0.032 * Math.sin(ny * 5.2 + 0.4);
-  const wy = ny + 0.032 * Math.cos(nx * 4.8 - 0.7);
+  const wx = nx + 0.036 * Math.sin(ny * 5.2 + 0.4);
+  const wy = ny + 0.036 * Math.cos(nx * 4.8 - 0.7);
   const bx = wx * 0.92 + wy * 0.22, by = wy * 1.08 - wx * 0.16;
-  const base = 360 * Math.exp(-(bx * bx * 1.25 + by * by * 1.45));
-  const k = 320;
+  const base = 320 * Math.exp(-(bx * bx * 1.28 + by * by * 1.48));
+  const k = 270;
   let sumExp = 0, maxVal = 0;
   const vals = new Float32Array(PARNASSUS_PEAKS.length);
   for (let i = 0; i < PARNASSUS_PEAKS.length; i++) {
@@ -72,17 +77,17 @@ function evalSyntheticElevation(nx, ny) {
     const c = Math.cos(p.rot), s = Math.sin(p.rot);
     const rx = dx * c - dy * s, ry = dx * s + dy * c;
     const d2 = (rx * rx) / (2 * p.sx * p.sx) + (ry * ry) / (2 * p.sy * p.sy);
-    const v = (p.maxAlt - base * 0.72) * Math.exp(-Math.pow(d2, 0.92));
+    const v = (p.maxAlt - base * 0.68) * Math.exp(-Math.pow(d2, 0.84));
     vals[i] = v;
     if (v > maxVal) maxVal = v;
   }
   for (let i = 0; i < vals.length; i++) sumExp += Math.exp((vals[i] - maxVal) / k);
-  const smoothPeak = maxVal + k * Math.log(sumExp / PARNASSUS_PEAKS.length + 0.82);
-  const rawH = Math.max(0, base * 0.72 + smoothPeak);
-  const slopeMask = Math.min(1, rawH / 420) * (1 - 0.48 * Math.pow(Math.min(1, rawH / 2457), 3));
+  const smoothPeak = maxVal + k * Math.log(sumExp / PARNASSUS_PEAKS.length + 0.80);
+  const rawH = Math.max(0, base * 0.68 + smoothPeak);
+  const slopeMask = Math.min(1, rawH / 380) * (1 - 0.36 * Math.pow(Math.min(1, rawH / 2457), 3));
   const fbm = terrainFbm(nx, ny);
   const ridged = terrainRidgedMf(nx, ny);
-  const noise = (fbm * 0.075 + ridged * 0.065) * rawH * slopeMask;
+  const noise = (fbm * 0.06 + ridged * 0.115) * rawH * slopeMask;
   return Math.max(0, Math.min(2457, (rawH + noise) * mask));
 }
 
@@ -195,7 +200,6 @@ function extractContourData(level, traceLoops = false) {
 function alignPeaksToActiveDem() {
   if (!ACTIVE_DEM_GRID) return;
   const stride = DEM_N + 1;
-  // 1. Snap Liakoura (math) to true global maximum of Mount Parnassus DEM
   let gxMax = 0, gyMax = 0, hMax = -1;
   for (let j = 6; j < DEM_N - 6; j++) {
     for (let i = 6; i < DEM_N - 6; i++) {
@@ -208,7 +212,6 @@ function alignPeaksToActiveDem() {
   liak.ny = (gyMax / DEM_N) * 2 - 1;
   liak.maxAlt = Math.round(hMax);
 
-  // 2. Snap remaining 5 peaks to highest real ridge/summit inside their geographic sector (keeping min spacing >= 0.24)
   for (let pIdx = 1; pIdx < PARNASSUS_PEAKS.length; pIdx++) {
     const p = PARNASSUS_PEAKS[pIdx];
     const [xMin, xMax, yMin, yMax] = p.sec;
@@ -272,15 +275,23 @@ function rebuildTerrainCaches() {
       BIRD_MESH_Z[j * (BIRD_MESH_N + 1) + i] = getElevation(nx, ny);
     }
   }
-  // High-resolution 128x128 heightmap for WebGL2 3D renderer (+ subtle ridge micro-relief on satellite DEM)
+  // High-resolution 128x128 sculpted heightmap for 3D WebGL renderer & Ex-Libris panorama
   for (let j = 0; j <= BIRD_DEM_N; j++) {
     const ny = (j / BIRD_DEM_N) * 2 - 1;
     for (let i = 0; i <= BIRD_DEM_N; i++) {
       const nx = (i / BIRD_DEM_N) * 2 - 1;
       let h = getElevation(nx, ny);
-      if (ACTIVE_DEM_GRID && h > 90) {
-        const micro = terrainRidgedMf(nx * 1.45, ny * 1.45) * 42 * Math.min(1, h / 500) * smoothEdgeMask(nx, ny);
-        h = Math.max(0, Math.min(2457, h + micro));
+      const mask = smoothEdgeMask(nx, ny);
+      if (h > 40 && mask > 0) {
+        const elevFactor = Math.min(1, h / 650);
+        // Sculpt crisp alpine ridges & gullies so 3D lighting catches dramatic facets
+        const ridgeDetail = terrainRidgedMf(nx * 1.65, ny * 1.65);
+        const fineCrag = terrainRidgedMf(nx * 3.1 + 1.2, ny * 3.1 - 0.8);
+        const sculpt = (ridgeDetail * (ACTIVE_DEM_GRID ? 115 : 75) + fineCrag * 34) * elevFactor * mask;
+        // Slightly sharpen upper peaks (mild power boost) while keeping foothills smooth
+        const norm = Math.max(0, Math.min(1, h / 2457));
+        const boosted = Math.pow(norm, 0.94) * 2457;
+        h = Math.max(0, Math.min(2457, (boosted + sculpt) * mask));
       }
       BIRD_DEM_Z[j * (BIRD_DEM_N + 1) + i] = h;
     }
@@ -320,7 +331,6 @@ function sanitizeDemGrid(grid, n, { minValid = -500, maxValid = 9000, spikeThres
     const v = grid[i];
     work[i] = (Number.isFinite(v) && v >= minValid && v <= maxValid) ? v : NaN;
   }
-  // Pass 1: Fill missing / out-of-range values with valid 3x3 neighbor average (2 passes)
   for (let pass = 0; pass < 2; pass++) {
     let anyNaN = false;
     const next = new Float32Array(work);
@@ -344,7 +354,6 @@ function sanitizeDemGrid(grid, n, { minValid = -500, maxValid = 9000, spikeThres
     work.set(next);
     if (!anyNaN) break;
   }
-  // Pass 2: 3x3 median spike clamp (eliminates single-cell spikes & tile-seam outliers)
   const despiked = new Float32Array(work.length);
   const win = new Float32Array(9);
   for (let j = 0; j <= n; j++) {
@@ -368,7 +377,6 @@ function sanitizeDemGrid(grid, n, { minValid = -500, maxValid = 9000, spikeThres
     }
   }
   if (!smooth) return despiked;
-  // Pass 3: Gentle 3x3 Gaussian blend to smooth micro-steps across tile seams
   const out = new Float32Array(despiked.length);
   for (let j = 0; j <= n; j++) {
     for (let i = 0; i <= n; i++) {
