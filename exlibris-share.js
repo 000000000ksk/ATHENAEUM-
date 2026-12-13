@@ -1,13 +1,3 @@
-/**
- * @file js/ui/exlibris-share.js
- * @role 蔵書票PNG生成・引用カードPNG生成・ミニルートURL圧縮/展開/受領モーダル
- * @depends state-utils.js, ornaments.js, appearance.js, terrain.js
- * @provides drawExLibrisCanvas, drawQuoteCardCanvas, exportQuoteCardPng, encodeMiniRoute, decodeMiniRoute, checkIncomingRouteHash
- * @do-not-break #routeImportModal, #routeImportBody, #route= ハッシュ形式
- */
-"use strict";
-
-/* === 13. FEATURE 4: EX-LIBRIS CANVAS & MINI-ROUTE URL SHARING === */
 async function drawExLibrisCanvas(orientation, customQuote) {
   if (document.fonts?.ready) { try { await document.fonts.ready; } catch {} }
   const cs = getComputedStyle(document.body);
@@ -23,12 +13,26 @@ async function drawExLibrisCanvas(orientation, customQuote) {
   const ctx = cv.getContext("2d");
   const st = STATE.style, pad = isLand ? 34 : 42;
 
-  // 1. Paper & Atmosphere Background (Radial Gradient + Grain + Vignette)
+  const toRgb = (col, fb) => typeof parseColorRgb === "function" ? parseColorRgb(col, fb) : fb;
+  const blendRgb = (a, b, t) => [
+    Math.round(a[0] + (b[0] - a[0]) * t),
+    Math.round(a[1] + (b[1] - a[1]) * t),
+    Math.round(a[2] + (b[2] - a[2]) * t)
+  ];
+  const rgbaStr = (rgb, a = 1) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+
+  const folioRgb = toRgb(folio, [20, 33, 54]);
+  const deskRgb = toRgb(desk, [14, 23, 38]);
+  const inkRgb = toRgb(ink, [235, 229, 214]);
+  const goldRgb = toRgb(gold, [213, 180, 112]);
+  const accentRgb = toRgb(accent, [100, 181, 186]);
+  const isLightPaper = (folioRgb[0] * 0.299 + folioRgb[1] * 0.587 + folioRgb[2] * 0.114) > 140;
+
+  // 1. Paper & Atmosphere Background (Radial Gradient + Grain + Subtle Survey Watermark)
   const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.35, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
   bgGrad.addColorStop(0, folioAlt); bgGrad.addColorStop(0.55, desk); bgGrad.addColorStop(1, deskDeep);
   ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
 
-  // Folio interior with subtle radial lighting
   const fGrad = ctx.createRadialGradient(W * 0.5, H * 0.32, 30, W * 0.5, H * 0.5, Math.max(W, H) * 0.7);
   fGrad.addColorStop(0, folioAlt); fGrad.addColorStop(0.45, folio); fGrad.addColorStop(1, desk);
   ctx.fillStyle = fGrad; ctx.fillRect(pad, pad, W - pad * 2, H - pad * 2);
@@ -40,12 +44,28 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     for (let i = 0; i < img.data.length; i += 4) {
       const v = (Math.sin(i * 12.9898) * 43758.5453) % 1;
       const g = v > 0 ? 255 : 0;
-      img.data[i] = g; img.data[i+1] = g; img.data[i+2] = g; img.data[i+3] = 9;
+      img.data[i] = g; img.data[i+1] = g; img.data[i+2] = g; img.data[i+3] = 11;
     }
     nctx.putImageData(img, 0, 0);
     ctx.fillStyle = ctx.createPattern(ncv, "repeat");
     ctx.fillRect(0, 0, W, H);
   } catch {}
+
+  // Subtle cartographic compass/orbital watermark behind middle area
+  ctx.save();
+  const wmX = W * 0.5, wmY = isLand ? H * 0.52 : H * 0.54;
+  const wmR = isLand ? 165 : 220;
+  ctx.strokeStyle = rgbaStr(goldRgb, isLightPaper ? 0.14 : 0.10);
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(wmX, wmY, wmR, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([4, 6]);
+  ctx.beginPath(); ctx.arc(wmX, wmY, wmR * 0.74, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(wmX - wmR - 18, wmY); ctx.lineTo(wmX + wmR + 18, wmY);
+  ctx.moveTo(wmX, wmY - wmR - 18); ctx.lineTo(wmX, wmY + wmR + 18);
+  ctx.stroke();
+  ctx.restore();
 
   // Washi Seigaiha subtle pattern
   if (st === "washi") {
@@ -71,7 +91,6 @@ async function drawExLibrisCanvas(orientation, customQuote) {
   } else if (st === "sinosphere" || st === "ming-garden") {
     ctx.strokeStyle = rule; ctx.lineWidth = 4.5; ctx.strokeRect(pad, pad, W - pad*2, H - pad*2);
     ctx.strokeStyle = gold; ctx.lineWidth = 1.4; ctx.strokeRect(pad + 10, pad + 10, W - (pad+10)*2, H - (pad+10)*2);
-    // Vertical vermilion seal (落款印)
     const sx = W - pad - 44, sy = H - pad - 96;
     ctx.fillStyle = seal; ctx.globalAlpha = 0.85;
     if (st === "ming-garden") { ctx.fillRect(sx, sy, 26, 60); ctx.fillStyle = folio; }
@@ -82,7 +101,6 @@ async function drawExLibrisCanvas(orientation, customQuote) {
   } else if (st === "washi") {
     ctx.strokeStyle = rule; ctx.lineWidth = 2; ctx.strokeRect(pad, pad, W - pad*2, H - pad*2);
     ctx.strokeStyle = gold; ctx.lineWidth = 1; ctx.strokeRect(pad + 10, pad + 10, W - (pad+10)*2, H - (pad+10)*2);
-    // Four-hole binding (四つ目綴じ) on left margin
     ctx.strokeStyle = accent; ctx.lineWidth = 3;
     const lx = pad + 24;
     ctx.beginPath(); ctx.moveTo(lx, pad + 12); ctx.lineTo(lx, H - pad - 12); ctx.stroke();
@@ -91,7 +109,6 @@ async function drawExLibrisCanvas(orientation, customQuote) {
       ctx.beginPath(); ctx.moveTo(pad, yy); ctx.lineTo(lx, yy); ctx.stroke();
       ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(lx, yy, 3.5, 0, Math.PI*2); ctx.fill();
     });
-    // Vermilion seal
     ctx.strokeStyle = seal; ctx.lineWidth = 1.8; ctx.strokeRect(W - pad - 46, H - pad - 72, 24, 44);
     ctx.fillStyle = seal; ctx.font = '600 14px "Shippori Mincho", serif'; ctx.textAlign = "center";
     ctx.fillText("和", W - pad - 34, H - pad - 52); ctx.fillText("蔵", W - pad - 34, H - pad - 34);
@@ -154,9 +171,6 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     ctx.fillStyle = "#f5e625"; ctx.fillRect(pad + (W - pad*2) * 0.72, pad, (W - pad*2) * 0.28, 14);
     ctx.fillStyle = "#f5e625"; ctx.font = '700 12px "IBM Plex Mono", monospace'; ctx.textAlign = "left";
     ctx.fillText("CASE // 00278 // CARNEVALE", pad + 16, pad + 34);
-    ctx.strokeStyle = "#f5e625"; ctx.globalAlpha = 0.22; ctx.lineWidth = 2;
-    ctx.strokeRect(W - pad - 96, H - pad - 96, 68, 68);
-    ctx.fillStyle = "#e5223c"; ctx.beginPath(); ctx.moveTo(W - pad - 62, H - pad - 82); ctx.lineTo(W - pad - 44, H - pad - 62); ctx.lineTo(W - pad - 62, H - pad - 42); ctx.lineTo(W - pad - 80, H - pad - 62); ctx.closePath(); ctx.fill();
     ctx.restore();
   } else if (st === "kjerag") {
     ctx.strokeStyle = "#c69f59"; ctx.lineWidth = 2.8; ctx.strokeRect(pad, pad, W - pad*2, H - pad*2);
@@ -168,7 +182,6 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     }
     ctx.fillStyle = "#e04826";
     ctx.beginPath(); ctx.moveTo(W/2, pad + 22); ctx.lineTo(W/2 + 6, pad + 29); ctx.lineTo(W/2, pad + 36); ctx.lineTo(W/2 - 6, pad + 29); ctx.closePath(); ctx.fill();
-    // Silverheart Train ticket punch notches on left & right midpoints
     ctx.fillStyle = desk; ctx.strokeStyle = "#c69f59"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(pad, H / 2, 16, -Math.PI/2, Math.PI/2); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.arc(W - pad, H / 2, 16, Math.PI/2, -Math.PI/2); ctx.fill(); ctx.stroke();
@@ -206,7 +219,6 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     ctx.restore();
   } else if (st === "sf-edition") {
     ctx.save();
-    // Traditional Hayakawa Silver Spine on left + brown-dyed edges top/bottom
     const sg = ctx.createLinearGradient(pad, 0, pad + 30, 0);
     sg.addColorStop(0, "#b8bec8"); sg.addColorStop(0.45, "#e6eaf0"); sg.addColorStop(1, "#a2a9b5");
     ctx.fillStyle = sg; ctx.fillRect(pad, pad, 30, H - pad*2);
@@ -218,21 +230,15 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     ctx.setLineDash([6, 6]);
     ctx.beginPath(); ctx.arc(W * 0.78, pad + 110, Math.min(W, H) * 0.30, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.beginPath(); ctx.moveTo(pad + 34, H - pad - 120); ctx.lineTo(W - pad, pad + 60); ctx.stroke();
     ctx.strokeStyle = seal; ctx.globalAlpha = 0.75; ctx.lineWidth = 1.2;
     [[pad+54, pad+32],[W-pad-28, H-pad-90],[W*0.26, H*0.52]].forEach(([x,y]) => {
       ctx.beginPath(); ctx.moveTo(x-9,y); ctx.lineTo(x+9,y); ctx.moveTo(x,y-9); ctx.lineTo(x,y+9); ctx.stroke();
     });
-    ctx.fillStyle = ink; ctx.globalAlpha = 0.07;
-    ctx.font = `400 ${isLand ? 360 : 420}px "Cormorant Garamond", "Playfair Display", serif`;
+    ctx.fillStyle = ink; ctx.globalAlpha = 0.06;
+    ctx.font = `400 ${isLand ? 340 : 400}px "Cormorant Garamond", "Playfair Display", serif`;
     ctx.textAlign = "right";
     ctx.fillText("A", W - pad - 14, H - pad - 30);
-    ctx.globalAlpha = 0.65; ctx.fillStyle = inkFaint;
-    ctx.translate(pad + 46, pad + 260); ctx.rotate(-Math.PI / 2);
-    ctx.font = '500 12px "IBM Plex Mono", monospace'; ctx.textAlign = "left";
-    ctx.fillText("PARNASSUS // PHASE-TRANSITION // COVENANT", 0, 0);
     ctx.restore();
-    // 5-color pixel scanline across top
     const segs = [[0,.14,"#2846a8"],[.14,.22,"#47b5ff"],[.25,.31,"#e03e2d"],[.31,.36,"#f29100"],[.56,.60,"#e5cf2c"],[.60,.74,"#47b5ff"],[.74,.78,"#ff6b2b"],[.83,1,"#2846a8"]];
     segs.forEach(([a,b,col]) => { ctx.fillStyle = col; ctx.fillRect(pad + 32 + (W - pad*2 - 32)*a, pad + 8, (W - pad*2 - 32)*(b-a), 4); });
   } else {
@@ -240,7 +246,6 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     ctx.strokeStyle = rule; ctx.lineWidth = 1.2; ctx.strokeRect(pad + 12, pad + 12, W - (pad+12)*2, H - (pad+12)*2);
   }
 
-  // Persian / Islam pointed Iwan arch + 8-point star corners
   if (st === "persian" || st === "islam") {
     ctx.strokeStyle = gold; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.72;
     ctx.beginPath();
@@ -255,7 +260,6 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     };
     [[pad+34,pad+34],[W-pad-34,pad+34],[pad+34,H-pad-34],[W-pad-34,H-pad-34]].forEach(([x,y]) => drawStar8(x, y, 9));
   } else if (st === "hellenic") {
-    // Meander bands top & bottom
     ctx.strokeStyle = gold; ctx.lineWidth = 1.3; ctx.globalAlpha = 0.75;
     for (const yy of [pad + 22, H - pad - 22]) {
       ctx.beginPath();
@@ -278,7 +282,6 @@ async function drawExLibrisCanvas(orientation, customQuote) {
       ctx.fillStyle = seal; ctx.beginPath(); ctx.arc(cx, H/2, 3.5, 0, Math.PI*2); ctx.fill();
     });
   } else {
-    // Classic L-corner ornaments
     ctx.strokeStyle = gold; ctx.lineWidth = 2; const cl = 26;
     [[pad+22,pad+22,1,1],[W-pad-22,pad+22,-1,1],[pad+22,H-pad-22,1,-1],[W-pad-22,H-pad-22,-1,-1]].forEach(([x,y,dx,dy]) => {
       ctx.beginPath(); ctx.moveTo(x, y+dy*cl); ctx.lineTo(x, y); ctx.lineTo(x+dx*cl, y); ctx.stroke();
@@ -286,12 +289,32 @@ async function drawExLibrisCanvas(orientation, customQuote) {
   }
   ctx.restore();
 
-  // 3. Mini Parnassus Contour Map + User's Ascent Constellation (+ Kjerag Solar Halo behind ridge)
-  const mapX = pad + (isLand ? 54 : 46), mapW = W - mapX * 2;
-  const mapTop = isLand ? H - 220 : H - 390, mapH = isLand ? 145 : 230;
+  // Compute user stats & quote source
+  const doneCount = STATE.works.filter(w => w.status === "踏破済" || w.status === "殿堂").length;
+  const climbingCount = STATE.works.filter(w => w.status === "登攀中").length;
+  const pinnedCount = STATE.works.filter(w => w.pinned).length;
+  const maxAlt = Math.max(0, ...STATE.works.filter(w => w.status !== "未踏").map(w => Number(w.altitude) || 0));
+  const autoQuoteWork = STATE.works.find(w => w.quote && (w.status === "殿堂" || w.status === "踏破済")) || STATE.works.find(w => w.quote);
+  const quote = (customQuote || autoQuoteWork?.quote || "時は流転する出来事の河であり、激しい流れである。").trim();
+  const quoteSource = !customQuote && autoQuoteWork
+    ? `— 『${autoQuoteWork.title}』 ${autoQuoteWork.author || ""} · ${fmtAlt(autoQuoteWork.altitude)}`
+    : "";
+
+  // 3. Realistic 3-Layer Parnassus Mountain Panorama (Real Elevation + Ridge Shading + Engraved Hatching + Mist)
+  const mapX = pad + (st === "lone-trail" || st === "sf-edition" ? 50 : 38);
+  const mapW = W - mapX - (pad + 38);
+  const mapH = isLand ? 168 : 300;
+  const mapBottom = H - pad - (isLand ? 68 : 96);
+  const mapTop = mapBottom - mapH;
+
   ctx.save();
+  ctx.beginPath();
+  ctx.rect(mapX, mapTop - 16, mapW, mapH + 22);
+  ctx.clip();
+
+  // Optional Kjerag halo behind massif
   if (st === "kjerag") {
-    const hx = W / 2, hy = mapTop + mapH * 0.34, hr = isLand ? 120 : 155;
+    const hx = mapX + mapW * 0.5, hy = mapTop + mapH * 0.34, hr = isLand ? 120 : 175;
     const hg = ctx.createRadialGradient(hx, hy, hr * 0.45, hx, hy, hr);
     hg.addColorStop(0, "rgba(255,255,255,0)");
     hg.addColorStop(0.65, "rgba(232,111,92,0.14)");
@@ -301,129 +324,320 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     ctx.fillStyle = hg;
     ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
   }
-  for (let layer = 0; layer < 5; layer++) {
-    ctx.globalAlpha = 0.14 + layer * 0.03;
-    ctx.strokeStyle = layer % 2 === 0 ? gold : accent;
-    ctx.lineWidth = layer === 0 ? 1.8 : 1.1;
-    ctx.beginPath();
-    for (let i = 0; i <= 60; i++) {
-      const t = i / 60, x = mapX + t * mapW;
-      const ridge = Math.sin(t * Math.PI) * (mapH * 0.68) * (1 - layer * 0.14) + Math.sin(t * 9 + layer * 1.3) * 11;
-      const y = mapTop + mapH - ridge - 10 + layer * 12;
-      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+
+  // Sample real Parnassus elevation bands (far / mid / foreground)
+  const sampleBand = (nyMin, nyMax, scaleY, cragSeed) => {
+    const N = 140;
+    const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const nx = (t * 2 - 1) * 0.92;
+      let maxH = 0;
+      for (let s = 0; s <= 12; s++) {
+        const ny = nyMin + (nyMax - nyMin) * (s / 12);
+        const h = typeof getElevation === "function" ? getElevation(nx, ny) : 0;
+        if (h > maxH) maxH = h;
+      }
+      // Subtle rocky crag detail scaled by altitude
+      const crag = (1 - Math.abs(Math.sin(t * 38 + cragSeed))) * 58 * Math.min(1, maxH / 900);
+      const elev = Math.min(2457, maxH + crag);
+      const px = mapX + t * mapW;
+      const py = mapBottom - (elev / 2457) * (mapH * scaleY);
+      pts.push({ x: px, y: py, elev });
     }
+    return pts;
+  };
+
+  const ridgeLayers = [
+    { ny0: -0.78, ny1: -0.18, sy: 0.94, seed: 1.1, shadeMix: 0.24, mistA: 0.50, strokeA: 0.34, hatch: false },
+    { ny0: -0.22, ny1:  0.26, sy: 0.80, seed: 2.7, shadeMix: 0.44, mistA: 0.30, strokeA: 0.56, hatch: true },
+    { ny0:  0.20, ny1:  0.76, sy: 0.62, seed: 4.3, shadeMix: 0.68, mistA: 0.14, strokeA: 0.82, hatch: true }
+  ];
+
+  const rockDark = isLightPaper ? blendRgb(inkRgb, accentRgb, 0.22) : blendRgb(deskRgb, [0, 0, 0], 0.45);
+  const rockMid = isLightPaper ? blendRgb(folioRgb, inkRgb, 0.34) : blendRgb(folioRgb, accentRgb, 0.36);
+  const sunlitCrest = isLightPaper ? blendRgb(folioRgb, goldRgb, 0.42) : blendRgb(goldRgb, inkRgb, 0.35);
+
+  ridgeLayers.forEach((L, lIdx) => {
+    const pts = sampleBand(L.ny0, L.ny1, L.sy, L.seed);
+    // Body fill with atmospheric vertical gradient
+    const g = ctx.createLinearGradient(0, mapTop, 0, mapBottom);
+    const topCol = blendRgb(folioRgb, rockMid, L.shadeMix);
+    const botCol = blendRgb(folioRgb, rockDark, L.shadeMix * 0.72);
+    g.addColorStop(0, rgbaStr(topCol, isLightPaper ? 0.78 : 0.86));
+    g.addColorStop(0.72, rgbaStr(botCol, isLightPaper ? 0.42 : 0.62));
+    g.addColorStop(1, rgbaStr(folioRgb, 0.08));
+
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, mapBottom + 6);
+    for (let i = 0; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.lineTo(pts[pts.length - 1].x, mapBottom + 6);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // Engraved directional shading (east-facing shadow slopes & sunlit west ridges)
+    if (L.hatch) {
+      for (let i = 2; i < pts.length - 2; i += 2) {
+        const slope = pts[i + 1].y - pts[i - 1].y; // > 0 means descending to the right (shadow side)
+        const hFrac = pts[i].elev / 2457;
+        if (hFrac < 0.14) continue;
+        const len = Math.min(mapBottom - pts[i].y - 4, (14 + hFrac * 44) * (lIdx === 2 ? 1.0 : 0.75));
+        if (len <= 4) continue;
+        ctx.beginPath();
+        if (slope > 0.35) {
+          // Shadow slope engraving stroke
+          ctx.strokeStyle = rgbaStr(rockDark, isLightPaper ? 0.24 : 0.38);
+          ctx.lineWidth = 1.05;
+          ctx.moveTo(pts[i].x, pts[i].y + 1);
+          ctx.lineTo(pts[i].x + len * 0.42, pts[i].y + len);
+        } else if (slope < -0.35) {
+          // Sunlit facet highlight
+          ctx.strokeStyle = rgbaStr(sunlitCrest, isLightPaper ? 0.36 : 0.24);
+          ctx.lineWidth = 0.9;
+          ctx.moveTo(pts[i].x, pts[i].y + 1);
+          ctx.lineTo(pts[i].x - len * 0.30, pts[i].y + len * 0.72);
+        }
+        ctx.stroke();
+      }
+    }
+
+    // Crisp ridgeline stroke
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) i === 0 ? ctx.moveTo(pts[i].x, pts[i].y) : ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.strokeStyle = rgbaStr(lIdx === 2 ? inkRgb : goldRgb, L.strokeA);
+    ctx.lineWidth = lIdx === 2 ? 1.55 : 1.05;
     ctx.stroke();
+
+    // Valley mist veil between layers
+    const mist = ctx.createLinearGradient(0, mapBottom - mapH * 0.42, 0, mapBottom);
+    mist.addColorStop(0, rgbaStr(folioRgb, 0));
+    mist.addColorStop(1, rgbaStr(folioRgb, L.mistA));
+    ctx.fillStyle = mist;
+    ctx.fillRect(mapX, mapBottom - mapH * 0.42, mapW, mapH * 0.42);
+  });
+
+  // Current max altitude dashed survey line
+  if (maxAlt > 0) {
+    const altY = mapBottom - Math.min(0.92, maxAlt / 2457) * (mapH * 0.94);
+    ctx.save();
+    ctx.strokeStyle = rgbaStr(accentRgb, 0.78);
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(mapX, altY); ctx.lineTo(mapX + mapW, altY); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = accent;
+    ctx.font = '600 10.5px "IBM Plex Mono", monospace';
+    ctx.textAlign = "right";
+    ctx.fillText(`REACHED ${maxAlt.toLocaleString("en-US")} m`, mapX + mapW - 4, altY - 5);
+    ctx.restore();
   }
+
+  // Summit markers for main Parnassus peaks
+  if (typeof PARNASSUS_PEAKS !== "undefined") {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = '500 10px "Shippori Mincho", "Noto Serif JP", serif';
+    PARNASSUS_PEAKS.slice(0, 4).forEach(pk => {
+      const px = mapX + ((pk.nx / 0.92 + 1) * 0.5) * mapW;
+      const py = mapBottom - (pk.maxAlt / 2457) * (mapH * 0.92);
+      ctx.fillStyle = rgbaStr(goldRgb, 0.85);
+      ctx.beginPath(); ctx.moveTo(px, py - 5); ctx.lineTo(px - 3.5, py + 2); ctx.lineTo(px + 3.5, py + 2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = rgbaStr(inkRgb, 0.62);
+      ctx.fillText(pk.short, px, py - 8);
+    });
+    ctx.restore();
+  }
+
   // Star-plot of user's traversed / climbing / pinned works
   const plotted = STATE.works.filter(w => w.status !== "未踏" || w.pinned);
   for (const w of plotted) {
-    const px = mapX + Math.max(0.04, Math.min(0.96, (w.x || MAP_W/2) / MAP_W)) * mapW;
-    const py = mapTop + mapH - 12 - Math.max(0.05, Math.min(0.92, (Number(w.altitude) || 500) / 2450)) * (mapH - 24);
+    const px = mapX + Math.max(0.04, Math.min(0.96, (w.x || MAP_W / 2) / MAP_W)) * mapW;
+    const py = mapBottom - 8 - Math.max(0.04, Math.min(0.90, (Number(w.altitude) || 500) / 2457)) * (mapH * 0.88);
     const col = (w.status === "殿堂" || w.pinned) ? gold : (w.status === "踏破済" ? accent : seal);
-    ctx.globalAlpha = 0.32; ctx.fillStyle = col;
-    ctx.beginPath(); ctx.arc(px, py, w.pinned ? 8 : 5.5, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 0.95; ctx.fillStyle = col;
+    ctx.globalAlpha = 0.34; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(px, py, w.pinned ? 8.5 : 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.98; ctx.fillStyle = col;
     ctx.beginPath(); ctx.arc(px, py, w.pinned ? 3.2 : 2.3, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 
+  // Baseline rule under mountain panorama
+  ctx.strokeStyle = rgbaStr(goldRgb, 0.45);
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(mapX, mapBottom); ctx.lineTo(mapX + mapW, mapBottom); ctx.stroke();
+
   // 4. Typography & Stats
-  const doneCount = STATE.works.filter(w => w.status==="踏破済"||w.status==="殿堂").length;
-  const climbingCount = STATE.works.filter(w => w.status==="登攀中").length;
-  const pinnedCount = STATE.works.filter(w => w.pinned).length;
-  const maxAlt = Math.max(0, ...STATE.works.filter(w => w.status!=="未踏").map(w => Number(w.altitude)||0));
-  const quote = (customQuote || STATE.works.find(w => w.quote && (w.status==="殿堂"||w.status==="踏破済"))?.quote || "時は流転する出来事の河であり、激しい流れである。").trim();
   const brand = getStyleBrand(st), gGlyph = dividerGlyph();
 
   ctx.textAlign = "center";
-  ctx.fillStyle = gold; ctx.font = `600 ${isLand?15:17}px "IBM Plex Mono", monospace`;
-  ctx.fillText(`EX LIBRIS  ${gGlyph}  MONS PARNASSUS`, W/2, pad + (isLand?58:78));
+  ctx.fillStyle = gold; ctx.font = `600 ${isLand ? 15 : 17}px "IBM Plex Mono", monospace`;
+  ctx.fillText(`EX LIBRIS  ${gGlyph}  MONS PARNASSUS`, W / 2, pad + (isLand ? 54 : 74));
 
-  // Hellenic Tabula Ansata / Washi Title Slip / Lone Trail Jet-Black Band / SF Book Obi
   if (st === "hellenic") {
     ctx.strokeStyle = gold; ctx.lineWidth = 1.4;
-    ctx.strokeRect(W/2 - 230, pad + (isLand?74:98), 460, isLand?58:66);
+    ctx.strokeRect(W / 2 - 230, pad + (isLand ? 70 : 94), 460, isLand ? 56 : 64);
   } else if (st === "washi") {
-    ctx.fillStyle = desk; ctx.fillRect(W/2 - 210, pad + (isLand?74:98), 420, isLand?58:66);
-    ctx.strokeStyle = seal; ctx.lineWidth = 2; ctx.strokeRect(W/2 - 210, pad + (isLand?74:98), 420, isLand?58:66);
+    ctx.fillStyle = desk; ctx.fillRect(W / 2 - 210, pad + (isLand ? 70 : 94), 420, isLand ? 56 : 64);
+    ctx.strokeStyle = seal; ctx.lineWidth = 2; ctx.strokeRect(W / 2 - 210, pad + (isLand ? 70 : 94), 420, isLand ? 56 : 64);
   } else if (st === "lone-trail") {
-    const bw = Math.min(W - pad*2 - 120, 560), bh = isLand ? 62 : 70, by = pad + (isLand?72:96);
-    ctx.fillStyle = "#e5cf2c"; ctx.fillRect(W/2 - bw/2 + 6, by + 6, bw, bh);
-    ctx.fillStyle = ink; ctx.fillRect(W/2 - bw/2, by, bw, bh);
-    ctx.fillStyle = accent; ctx.fillRect(W/2 - bw/2, by, 10, bh);
+    const bw = Math.min(W - pad * 2 - 120, 560), bh = isLand ? 58 : 68, by = pad + (isLand ? 68 : 92);
+    ctx.fillStyle = "#e5cf2c"; ctx.fillRect(W / 2 - bw / 2 + 6, by + 6, bw, bh);
+    ctx.fillStyle = ink; ctx.fillRect(W / 2 - bw / 2, by, bw, bh);
+    ctx.fillStyle = accent; ctx.fillRect(W / 2 - bw / 2, by, 10, bh);
   } else if (st === "sf-edition") {
-    const by = pad + (isLand?134:166);
-    ctx.fillStyle = ink; ctx.fillRect(pad + 56, by, W - (pad + 56)*2, 30);
+    const by = pad + (isLand ? 130 : 162);
+    ctx.fillStyle = ink; ctx.fillRect(pad + 56, by, W - (pad + 56) * 2, 30);
     ctx.fillStyle = seal; ctx.fillRect(pad + 56, by, 9, 30);
   }
 
   ctx.save();
   ctx.direction = brand.dir || "ltr";
   ctx.fillStyle = st === "lone-trail" ? desk : ink;
-  let titleSize = isLand ? 48 : 54;
+  let titleSize = isLand ? 46 : 52;
   ctx.font = `${st === "lone-trail" ? "800" : "600"} ${titleSize}px ${brand.canvasFont}`;
-  while (ctx.measureText(brand.name).width > W - pad*2 - 120 && titleSize > 26) {
+  while (ctx.measureText(brand.name).width > W - pad * 2 - 120 && titleSize > 26) {
     titleSize -= 2; ctx.font = `${st === "lone-trail" ? "800" : "600"} ${titleSize}px ${brand.canvasFont}`;
   }
-  ctx.fillText(brand.name, W/2, pad + (isLand?118:148));
+  ctx.fillText(brand.name, W / 2, pad + (isLand ? 112 : 144));
   ctx.restore();
 
   ctx.fillStyle = st === "sf-edition" ? desk : inkSoft;
-  ctx.font = `${isLand?14.5:16}px "IBM Plex Mono", "Shippori Mincho", "Noto Serif JP", serif`;
-  ctx.fillText(`${st==="sf-edition"?"❶  ":""}ATHENAEUM  ·  ${STYLE_LABELS[st] || st}  ·  ${new Date().toISOString().slice(0,10)}`, W/2, pad + (isLand?154:186));
+  ctx.font = `${isLand ? 14 : 15.5}px "IBM Plex Mono", "Shippori Mincho", "Noto Serif JP", serif`;
+  ctx.fillText(`${st === "sf-edition" ? "❶  " : ""}ATHENAEUM  ·  ${STYLE_LABELS[st] || st}  ·  ${new Date().toISOString().slice(0, 10)}`, W / 2, pad + (isLand ? 149 : 182));
 
   // 4-Stat Ruled Bar
-  const statY = isLand ? 268 : 370;
+  const statY = isLand ? 252 : 344;
   const stats = [
     ["蔵書数", `${STATE.works.length} 冊`],
     ["到達標高", `${maxAlt.toLocaleString("en-US")} m`],
     ["踏破 / 登攀", `${doneCount} / ${climbingCount}`],
     ["重点書庫（栞）", `${pinnedCount} 冊`]
   ];
-  const statSpan = W - pad * 2 - (isLand ? 120 : 80);
+  const statSpan = W - pad * 2 - (isLand ? 120 : 88);
   const colW = statSpan / stats.length, startX = (W - statSpan) / 2;
   ctx.strokeStyle = rule; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(startX, statY - 48); ctx.lineTo(startX + statSpan, statY - 48);
-  ctx.moveTo(startX, statY + 34); ctx.lineTo(startX + statSpan, statY + 34); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(startX, statY - 44); ctx.lineTo(startX + statSpan, statY - 44);
+  ctx.moveTo(startX, statY + 32); ctx.lineTo(startX + statSpan, statY + 32); ctx.stroke();
 
   stats.forEach(([lbl, val], i) => {
     const cx = startX + colW * (i + 0.5);
-    if (i > 0) { ctx.strokeStyle = rule; ctx.beginPath(); ctx.moveTo(startX + colW * i, statY - 36); ctx.lineTo(startX + colW * i, statY + 24); ctx.stroke(); }
-    ctx.fillStyle = inkFaint; ctx.font = `500 ${isLand?13.5:14.5}px "Shippori Mincho", "Noto Serif JP", serif`; ctx.fillText(lbl, cx, statY - 18);
-    ctx.fillStyle = i === 3 ? gold : accent; ctx.font = `600 ${isLand?27:29}px "IBM Plex Mono", monospace`; ctx.fillText(val, cx, statY + 18);
+    if (i > 0) { ctx.strokeStyle = rule; ctx.beginPath(); ctx.moveTo(startX + colW * i, statY - 34); ctx.lineTo(startX + colW * i, statY + 22); ctx.stroke(); }
+    ctx.fillStyle = inkFaint; ctx.font = `500 ${isLand ? 13 : 14}px "Shippori Mincho", "Noto Serif JP", serif`; ctx.fillText(lbl, cx, statY - 16);
+    ctx.fillStyle = i === 3 ? gold : accent; ctx.font = `600 ${isLand ? 26 : 28}px "IBM Plex Mono", monospace`; ctx.fillText(val, cx, statY + 17);
   });
 
   // Divider with cultural glyph
-  const divY = statY + (isLand ? 62 : 76);
+  const divY = statY + (isLand ? 54 : 66);
   ctx.strokeStyle = gold; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(W/2 - 220, divY); ctx.lineTo(W/2 - 24, divY); ctx.moveTo(W/2 + 24, divY); ctx.lineTo(W/2 + 220, divY); ctx.stroke();
-  ctx.fillStyle = gold; ctx.font = `16px serif`; ctx.fillText(gGlyph, W/2, divY + 5);
+  ctx.beginPath(); ctx.moveTo(W / 2 - 220, divY); ctx.lineTo(W / 2 - 24, divY); ctx.moveTo(W / 2 + 24, divY); ctx.lineTo(W / 2 + 220, divY); ctx.stroke();
+  ctx.fillStyle = gold; ctx.font = "16px serif"; ctx.fillText(gGlyph, W / 2, divY + 5);
 
-  // Decorative Quote with oversized opening mark
-  const qFontSize = isLand ? 22 : 24, lineH = isLand ? 36 : 42;
-  ctx.fillStyle = gold; ctx.globalAlpha = 0.45; ctx.font = `600 ${isLand?54:62}px "Cormorant Garamond", serif`;
-  ctx.fillText("“", W/2 - (isLand?340:260), divY + (isLand?52:68));
+  // Decorative Quote + Source Attribution
+  const qFontSize = isLand ? 21 : 25, lineH = isLand ? 34 : 42;
+  ctx.fillStyle = gold; ctx.globalAlpha = 0.42; ctx.font = `600 ${isLand ? 52 : 64}px "Cormorant Garamond", serif`;
+  ctx.fillText("“", W / 2 - (isLand ? 350 : 270), divY + (isLand ? 46 : 62));
   ctx.globalAlpha = 1;
   ctx.fillStyle = ink; ctx.font = `italic ${qFontSize}px "Shippori Mincho", "Noto Serif JP", serif`;
-  const maxW = W - pad*2 - 160, chars = Array.from(`「${quote}」`), lines = [];
+  const maxW = W - pad * 2 - 168, chars = Array.from(`「${quote}」`), lines = [];
   let cur = "";
   for (const ch of chars) {
     if (ctx.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ch; } else cur += ch;
   }
   if (cur) lines.push(cur);
-  const qStartY = divY + (isLand ? 54 : 74);
-  lines.slice(0, isLand ? 3 : 5).forEach((ln, i) => ctx.fillText(ln, W/2, qStartY + i * lineH));
+  const visibleLines = lines.slice(0, isLand ? 2 : 4);
+  const qStartY = divY + (isLand ? 48 : 68);
+  visibleLines.forEach((ln, i) => ctx.fillText(ln, W / 2, qStartY + i * lineH));
+
+  let afterQuoteY = qStartY + visibleLines.length * lineH;
+  if (quoteSource) {
+    ctx.fillStyle = inkSoft;
+    ctx.font = `400 ${isLand ? 12.5 : 14}px "Shippori Mincho", "Noto Serif JP", serif`;
+    ctx.fillText(quoteSource.length > 52 ? quoteSource.slice(0, 51) + "…" : quoteSource, W / 2, afterQuoteY + 4);
+    afterQuoteY += 26;
+  }
+
+  // 5. Six-Peak Domain Survey Bars (Portrait: fills mid-section with crisp cartographic density)
+  if (!isLand && typeof PARNASSUS_PEAKS !== "undefined") {
+    const barTop = Math.min(mapTop - 138, Math.max(afterQuoteY + 26, 595));
+    const gridW = W - pad * 2 - 110;
+    const gridX = (W - gridW) / 2;
+    const cellW = (gridW - 36) / 2;
+    const maxPeakCount = Math.max(1, ...PARNASSUS_PEAKS.map(pk => STATE.works.filter(w => w.domain === pk.id).length));
+
+    ctx.save();
+    ctx.textAlign = "left";
+    ctx.fillStyle = inkFaint;
+    ctx.font = '600 11px "IBM Plex Mono", monospace';
+    ctx.fillText("RIDGE SURVEY // 6-PEAK DISTRIBUTION", gridX, barTop - 14);
+    ctx.strokeStyle = rgbaStr(toRgb(rule, [79, 109, 145]), 0.45);
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(gridX, barTop - 7); ctx.lineTo(gridX + gridW, barTop - 7); ctx.stroke();
+
+    PARNASSUS_PEAKS.forEach((pk, idx) => {
+      const col = idx % 2, row = Math.floor(idx / 2);
+      const bx = gridX + col * (cellW + 36);
+      const by = barTop + row * 38;
+      const worksIn = STATE.works.filter(w => w.domain === pk.id);
+      const doneIn = worksIn.filter(w => w.status === "踏破済" || w.status === "殿堂").length;
+      const ratio = worksIn.length / maxPeakCount;
+      const doneRatio = worksIn.length ? (doneIn / maxPeakCount) : 0;
+
+      ctx.fillStyle = inkSoft;
+      ctx.font = '500 12.5px "Shippori Mincho", "Noto Serif JP", serif';
+      ctx.textAlign = "left";
+      ctx.fillText(`△ ${pk.disc}`, bx, by + 12);
+
+      ctx.fillStyle = inkFaint;
+      ctx.font = '500 11px "IBM Plex Mono", monospace';
+      ctx.textAlign = "right";
+      ctx.fillText(`${doneIn}/${worksIn.length}`, bx + cellW, by + 12);
+
+      // Bar track
+      ctx.fillStyle = rgbaStr(inkRgb, 0.10);
+      ctx.fillRect(bx, by + 18, cellW, 5);
+      // Total collected bar
+      ctx.fillStyle = rgbaStr(goldRgb, 0.45);
+      ctx.fillRect(bx, by + 18, cellW * ratio, 5);
+      // Traversed bar
+      if (doneRatio > 0) {
+        ctx.fillStyle = accent;
+        ctx.fillRect(bx, by + 18, cellW * doneRatio, 5);
+      }
+    });
+    ctx.restore();
+  }
 
   // Subtle Vignette
-  const vig = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.36, W/2, H/2, Math.max(W,H)*0.72);
+  const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.36, W / 2, H / 2, Math.max(W, H) * 0.72);
   vig.addColorStop(0, "rgba(0,0,0,0)"); vig.addColorStop(1, "rgba(0,0,0,0.22)");
   ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
 
+  // 6. Ascent Seal Badges & Footer
   const earnedSeals = computeAscentSeals().filter(s => s.earned);
   if (earnedSeals.length) {
-    ctx.fillStyle = gold; ctx.font = `500 12.5px "Shippori Mincho", "Noto Serif JP", serif`;
-    ctx.fillText(`登攀印：${earnedSeals.map(s => `${s.glyph} ${s.name}`).join("  ·  ")}`, W/2, H - pad - 42);
+    ctx.save();
+    ctx.font = '500 12px "Shippori Mincho", "Noto Serif JP", serif';
+    const badges = earnedSeals.slice(0, isLand ? 5 : 4).map(s => `${s.glyph} ${s.name}`);
+    const padX = 12, gap = 8;
+    const widths = badges.map(b => ctx.measureText(b).width + padX * 2);
+    const totalW = widths.reduce((a, b) => a + b, 0) + gap * (badges.length - 1);
+    let curX = (W - totalW) / 2;
+    const by = H - pad - (isLand ? 54 : 66);
+    badges.forEach((b, i) => {
+      const bw = widths[i];
+      ctx.fillStyle = rgbaStr(folioRgb, 0.85);
+      ctx.strokeStyle = rgbaStr(goldRgb, 0.72);
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(curX, by, bw, 22, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = gold;
+      ctx.textAlign = "center";
+      ctx.fillText(b, curX + bw / 2, by + 15);
+      curX += bw + gap;
+    });
+    ctx.restore();
   }
+
   const solarStamp = STATE.appearanceMode === "solar" ? `  ·  節気：${getActiveSolarTerm().name}「${getActiveSolarTerm().kou}」（${getActiveSolarTerm().tone}）` : "";
   if (STATE.appearanceMode === "solar") {
     const actT = getActiveSolarTerm();
@@ -433,271 +647,8 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     ctx.fillText(`${actT.name} · ${actT.kou}`, W - pad - 84, pad + 58);
     ctx.restore();
   }
-  ctx.fillStyle = inkFaint; ctx.font = `13px "IBM Plex Mono", monospace`;
-  ctx.fillText(`ATHENAEUM — PARNASSUS CONTOUR ARCHIVE${solarStamp}`, W/2, H - pad - 20);
-  return cv;
-}
-
-async function drawQuoteCardCanvas(work, quoteText, locLabel = "") {
-  if (document.fonts?.ready) { try { await document.fonts.ready; } catch {} }
-  const cs = getComputedStyle(document.body);
-  const C = k => cs.getPropertyValue(k).trim();
-  const desk = C("--desk") || "#0e1726", deskDeep = C("--desk-deep") || "#080f1a";
-  const folio = C("--folio") || "#142136", folioAlt = C("--folio-alt") || "#1b2c46";
-  const gold = C("--gold") || "#d5b470", accent = C("--accent") || "#64b5ba";
-  const seal = C("--seal") || "#d47160", rule = C("--rule-strong") || "#4f6d91";
-  const ink = C("--ink") || "#ebe5d6", inkSoft = C("--ink-soft") || "#c3baa5", inkFaint = C("--ink-faint") || "#8595a9";
-  const W = 900, H = 1200, pad = 48, st = STATE.style, gGlyph = dividerGlyph(), brand = getStyleBrand(st);
-  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-  const ctx = cv.getContext("2d");
-
-  // Background + Folio gradient + subtle paper grain
-  const bg = ctx.createRadialGradient(W*0.5, H*0.3, 40, W*0.5, H*0.5, H*0.78);
-  bg.addColorStop(0, folioAlt); bg.addColorStop(0.6, desk); bg.addColorStop(1, deskDeep);
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-  const fg = ctx.createRadialGradient(W*0.5, H*0.35, 30, W*0.5, H*0.5, H*0.65);
-  fg.addColorStop(0, folioAlt); fg.addColorStop(0.5, folio); fg.addColorStop(1, desk);
-  ctx.fillStyle = fg; ctx.fillRect(pad, pad, W - pad*2, H - pad*2);
-
-  // Cultural frame
-  ctx.save();
-  if (st === "egypt") {
-    ctx.strokeStyle = gold; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.roundRect(pad, pad, W-pad*2, H-pad*2, 32); ctx.stroke();
-    ctx.strokeStyle = accent; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.roundRect(pad+12, pad+12, W-(pad+12)*2, H-(pad+12)*2, 24); ctx.stroke();
-  } else if (st === "mesopotamia") {
-    const cut = 26;
-    const oct = (m, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(m+cut,m); ctx.lineTo(W-m-cut,m); ctx.lineTo(W-m,m+cut); ctx.lineTo(W-m,H-m-cut); ctx.lineTo(W-m-cut,H-m); ctx.lineTo(m+cut,H-m); ctx.lineTo(m,H-m-cut); ctx.lineTo(m,m+cut); ctx.closePath(); ctx.stroke(); };
-    oct(pad, gold, 3); oct(pad+12, rule, 1.4);
-  } else if (st === "tibetan") {
-    ctx.strokeStyle = gold; ctx.lineWidth = 4.5;
-    ctx.beginPath(); ctx.moveTo(pad, pad); ctx.lineTo(W-pad, pad); ctx.moveTo(pad, H-pad); ctx.lineTo(W-pad, H-pad); ctx.stroke();
-    ctx.strokeStyle = seal; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(pad, pad+10); ctx.lineTo(W-pad, pad+10); ctx.moveTo(pad, H-pad-10); ctx.lineTo(W-pad, H-pad-10); ctx.stroke();
-    ctx.strokeStyle = rule; ctx.lineWidth = 1.2; ctx.strokeRect(pad+16, pad+16, W-(pad+16)*2, H-(pad+16)*2);
-  } else if (st === "lone-trail") {
-    ctx.strokeStyle = ink; ctx.lineWidth = 2.4; ctx.strokeRect(pad, pad, W - pad*2, H - pad*2);
-    ctx.fillStyle = ink; ctx.fillRect(pad, pad, (W - pad*2)*0.55, 16);
-    ctx.fillRect(pad + (W - pad*2)*0.58, pad, (W - pad*2)*0.20, 16);
-    ctx.fillStyle = accent; ctx.fillRect(pad + (W - pad*2)*0.81, pad, (W - pad*2)*0.12, 16);
-    ctx.fillStyle = "#e5cf2c"; ctx.fillRect(pad + (W - pad*2)*0.95, pad, (W - pad*2)*0.05, 16);
-    for (let y = pad + 40; y < H - pad - 40; y += 10) {
-      const m = (y - pad) % 40 === 0;
-      ctx.fillStyle = m ? "#f29100" : ink; ctx.fillRect(pad + 12, y, m ? 16 : 7, m ? 2.5 : 1.2);
-    }
-  } else if (st === "siracusa-carnival") {
-    ctx.strokeStyle = "#f5e625"; ctx.lineWidth = 2.6; ctx.strokeRect(pad, pad, W - pad*2, H - pad*2);
-    ctx.fillStyle = "#e5223c"; ctx.fillRect(pad, pad, W - pad*2, 16);
-    ctx.fillStyle = "#f5e625"; ctx.fillRect(pad + (W - pad*2)*0.72, pad, (W - pad*2)*0.28, 16);
-    ctx.fillStyle = "rgba(247,244,236,0.12)";
-    for (let y = pad + 26; y < pad + 140; y += 16) for (let x = pad + 20; x < pad + 140; x += 16) { ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = "#f5e625"; ctx.font = '700 13px "IBM Plex Mono", monospace'; ctx.textAlign = "left";
-    ctx.fillText("CASE // 00278 // CARNEVALE", pad + 18, pad + 42);
-  } else if (st === "kjerag") {
-    const hx = W / 2, hy = pad + 260, hr = 220;
-    const hg = ctx.createRadialGradient(hx, hy, hr * 0.48, hx, hy, hr);
-    hg.addColorStop(0, "rgba(255,255,255,0)"); hg.addColorStop(0.65, "rgba(232,111,92,0.15)");
-    hg.addColorStop(0.76, "rgba(245,217,142,0.24)"); hg.addColorStop(0.86, "rgba(127,214,245,0.24)");
-    hg.addColorStop(1, "rgba(28,63,149,0)");
-    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#c69f59"; ctx.lineWidth = 2.8; ctx.strokeRect(pad, pad, W - pad*2, H - pad*2);
-    ctx.strokeStyle = "#1c3f95"; ctx.lineWidth = 1.6; ctx.strokeRect(pad + 11, pad + 11, W - (pad+11)*2, H - (pad+11)*2);
-    ctx.fillStyle = "#1c3f95"; ctx.fillRect(pad + 26, pad + 20, W - (pad+26)*2, 20);
-    ctx.strokeStyle = "#c69f59"; ctx.lineWidth = 1;
-    for (let x = pad + 26; x < W - pad - 26; x += 26) {
-      ctx.beginPath(); ctx.moveTo(x, pad+30); ctx.lineTo(x+13, pad+21); ctx.lineTo(x+26, pad+30); ctx.lineTo(x+13, pad+39); ctx.closePath(); ctx.stroke();
-    }
-    ctx.fillStyle = "#e04826"; ctx.beginPath(); ctx.moveTo(W/2, pad+23); ctx.lineTo(W/2+6, pad+30); ctx.lineTo(W/2, pad+37); ctx.lineTo(W/2-6, pad+30); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = desk; ctx.strokeStyle = "#c69f59"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(pad, H / 2, 18, -Math.PI/2, Math.PI/2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(W - pad, H / 2, 18, Math.PI/2, -Math.PI/2); ctx.fill(); ctx.stroke();
-  } else if (st === "sf-edition") {
-    const sg = ctx.createLinearGradient(pad, 0, pad + 32, 0);
-    sg.addColorStop(0, "#b8bec8"); sg.addColorStop(0.45, "#e6eaf0"); sg.addColorStop(1, "#a2a9b5");
-    ctx.fillStyle = sg; ctx.fillRect(pad, pad, 32, H - pad*2);
-    ctx.fillStyle = "#8c5a32"; ctx.fillRect(pad, pad, W - pad*2, 3); ctx.fillRect(pad, H - pad - 3, W - pad*2, 3);
-    ctx.strokeStyle = accent; ctx.lineWidth = 1; ctx.globalAlpha = 0.34;
-    ctx.beginPath(); ctx.arc(W * 0.76, pad + 180, 340, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(W * 0.76, pad + 180, 230, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    ctx.beginPath(); ctx.moveTo(pad + 36, H - pad - 180); ctx.lineTo(W - pad, pad + 80); ctx.stroke();
-    ctx.strokeStyle = seal; ctx.globalAlpha = 0.75; ctx.lineWidth = 1.2;
-    [[pad+56,pad+44],[W-pad-28,H-pad-140]].forEach(([x,y]) => { ctx.beginPath(); ctx.moveTo(x-9,y); ctx.lineTo(x+9,y); ctx.moveTo(x,y-9); ctx.lineTo(x,y+9); ctx.stroke(); });
-    ctx.fillStyle = ink; ctx.globalAlpha = 0.07; ctx.font = '400 440px "Cormorant Garamond","Playfair Display",serif'; ctx.textAlign = "right";
-    ctx.fillText("E", W - pad - 10, H - pad - 40);
-    ctx.globalAlpha = 1;
-    const segs = [[0,.15,"#2846a8"],[.15,.24,"#47b5ff"],[.28,.34,"#e03e2d"],[.34,.39,"#f29100"],[.58,.62,"#e5cf2c"],[.62,.76,"#47b5ff"],[.76,.80,"#ff6b2b"],[.84,1,"#2846a8"]];
-    segs.forEach(([a,b,col]) => { ctx.fillStyle = col; ctx.fillRect(pad + 34 + (W-pad*2-34)*a, pad + 10, (W-pad*2-34)*(b-a), 4); });
-    ctx.fillStyle = ink; ctx.fillRect(pad + 44, pad + 62, W - (pad+44)*2, 36);
-    ctx.fillStyle = seal; ctx.fillRect(pad + 44, pad + 62, 9, 36);
-  } else if (["boreal-sami","leithanien","laterano"].includes(st)) {
-    const cut = 22;
-    const oct = (m, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(m+cut,m); ctx.lineTo(W-m-cut,m); ctx.lineTo(W-m,m+cut); ctx.lineTo(W-m,H-m-cut); ctx.lineTo(W-m-cut,H-m); ctx.lineTo(m+cut,H-m); ctx.lineTo(m,H-m-cut); ctx.lineTo(m,m+cut); ctx.closePath(); ctx.stroke(); };
-    oct(pad, gold, 3); oct(pad+11, accent, 1.3);
-  } else {
-    ctx.strokeStyle = gold; ctx.lineWidth = 3; ctx.strokeRect(pad, pad, W - pad*2, H - pad*2);
-    ctx.strokeStyle = rule; ctx.lineWidth = 1.2; ctx.strokeRect(pad + 12, pad + 12, W - (pad+12)*2, H - (pad+12)*2);
-  }
-  // Corner ornaments (skip for frameless sf-edition and lone-trail)
-  if (st !== "sf-edition" && st !== "lone-trail") {
-    ctx.strokeStyle = gold; ctx.lineWidth = 2; const cl = 28;
-    [[pad+24,pad+24,1,1],[W-pad-24,pad+24,-1,1],[pad+24,H-pad-24,1,-1],[W-pad-24,H-pad-24,-1,-1]].forEach(([x,y,dx,dy]) => {
-      ctx.beginPath(); ctx.moveTo(x, y+dy*cl); ctx.lineTo(x, y); ctx.lineTo(x+dx*cl, y); ctx.stroke();
-    });
-  }
-  if (STATE.appearanceMode === "solar") {
-    drawSolarEmblemCanvas(ctx, getActiveSolarTerm().id, W - pad - 54, pad + 62, 20, gold, accent, seal);
-  }
-  ctx.restore();
-
-  // Top Altitude Badge (syncs with SF book-obi and Lone Trail dark bar)
   ctx.textAlign = "center";
-  ctx.fillStyle = st === "sf-edition" ? desk : gold;
-  ctx.font = '600 15.5px "IBM Plex Mono", monospace';
-  const qPrefix = st === "sf-edition" ? "❶  EXCERPTUM" : `EXCERPTUM  ${gGlyph}`;
-  const qSolar = STATE.appearanceMode === "solar" ? `  ·  ${getActiveSolarTerm().name}（${getActiveSolarTerm().kou}）` : "";
-  ctx.fillText(`${qPrefix}  ·  ALT. ${fmtAlt(work.altitude)}${locLabel ? `  ·  ${locLabel}` : ""}${qSolar}`, W/2, pad + (st === "sf-edition" ? 86 : 88));
-
-  // Oversized ornamental quotation mark
-  ctx.save();
-  ctx.fillStyle = gold; ctx.globalAlpha = 0.38;
-  ctx.font = '600 120px "Cormorant Garamond", serif';
-  ctx.fillText("“", W/2, pad + 230);
-  ctx.restore();
-
-  // Auto-wrapped quote body (generous whitespace)
-  const cleanQ = stripCharCounts(String(quoteText || work.quote || work.title).trim());
-  const chars = Array.from(cleanQ);
-  const fontSize = chars.length > 130 ? 25 : chars.length > 70 ? 29 : 34;
-  const lineH = Math.round(fontSize * 1.72);
-  const maxW = W - pad * 2 - 148;
-  ctx.fillStyle = ink;
-  ctx.font = `500 ${fontSize}px "Shippori Mincho", "Zen Old Mincho", "Noto Serif JP", serif`;
-  const lines = []; let cur = "";
-  for (const ch of chars) {
-    if (ch === "\n") { if (cur) lines.push(cur); cur = ""; continue; }
-    if (ctx.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ch; } else cur += ch;
-  }
-  if (cur) lines.push(cur);
-  const capped = lines.slice(0, 10);
-  const blockH = capped.length * lineH;
-  const startY = Math.max(pad + 275, (H - 220 - blockH) / 2 + 40);
-  capped.forEach((ln, i) => {
-    if (i === 0 && ln.length > 1) {
-      const firstCh = Array.from(ln)[0], restStr = Array.from(ln).slice(1).join("");
-      ctx.font = `600 ${Math.round(fontSize * 1.48)}px "Shippori Mincho", "Zen Old Mincho", "Noto Serif JP", serif`;
-      const w1 = ctx.measureText(firstCh).width;
-      ctx.font = `500 ${fontSize}px "Shippori Mincho", "Zen Old Mincho", "Noto Serif JP", serif`;
-      const w2 = ctx.measureText(restStr).width;
-      const sx = W/2 - (w1 + w2 + 4) / 2;
-      ctx.textAlign = "left";
-      ctx.fillStyle = gold;
-      ctx.font = `600 ${Math.round(fontSize * 1.48)}px "Shippori Mincho", "Zen Old Mincho", "Noto Serif JP", serif`;
-      ctx.fillText(firstCh, sx, startY);
-      ctx.fillStyle = ink;
-      ctx.font = `500 ${fontSize}px "Shippori Mincho", "Zen Old Mincho", "Noto Serif JP", serif`;
-      ctx.fillText(restStr, sx + w1 + 4, startY);
-      ctx.textAlign = "center";
-    } else {
-      ctx.fillText(ln, W/2, startY + i * lineH);
-    }
-  });
-
-  // Divider + Book Metadata
-  const metaY = H - pad - 245;
-  ctx.strokeStyle = gold; ctx.lineWidth = 1.1;
-  ctx.beginPath(); ctx.moveTo(W/2 - 190, metaY); ctx.lineTo(W/2 - 22, metaY); ctx.moveTo(W/2 + 22, metaY); ctx.lineTo(W/2 + 190, metaY); ctx.stroke();
-  ctx.fillStyle = gold; ctx.font = "16px serif"; ctx.fillText(gGlyph, W/2, metaY + 5);
-
-  ctx.fillStyle = ink; ctx.font = '600 24px "Shippori Mincho", "Noto Serif JP", serif';
-  const titleTxt = `『${work.title}』`;
-  ctx.fillText(titleTxt.length > 28 ? titleTxt.slice(0, 27) + "…』" : titleTxt, W/2, metaY + 56);
-  ctx.fillStyle = inkSoft; ctx.font = '400 18px "Shippori Mincho", "Noto Serif JP", serif';
-  ctx.fillText(`${work.author || "著者不詳"}${work.year ? `（${work.year}）` : ""}  ·  ${peakInfo(work.domain).disc}`, W/2, metaY + 94);
-
-  // ATHENAEUM Ex-Libris Stamp at bottom
-  ctx.strokeStyle = seal; ctx.lineWidth = 1.6;
-  ctx.strokeRect(W/2 - 128, H - pad - 96, 256, 42);
-  ctx.fillStyle = gold; ctx.font = '600 14px "IBM Plex Mono", monospace';
-  ctx.fillText(`ATHENAEUM  ·  ${brand.dir === "ltr" && brand.name !== "ATHENAEUM" ? brand.name : "EX LIBRIS"}`, W/2, H - pad - 70);
-
-  // Subtle vignette
-  const vig = ctx.createRadialGradient(W/2, H/2, W*0.36, W/2, H/2, H*0.68);
-  vig.addColorStop(0, "rgba(0,0,0,0)"); vig.addColorStop(1, "rgba(0,0,0,0.22)");
-  ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = inkFaint; ctx.font = '12.5px "IBM Plex Mono", monospace';
+  ctx.fillText(`ATHENAEUM — PARNASSUS CONTOUR ARCHIVE${solarStamp}`, W / 2, H - pad - 18);
   return cv;
 }
-
-async function exportQuoteCardPng(work, quoteText, locLabel = "") {
-  try {
-    toast("装丁引用カードを生成しています……", 1600);
-    const cv = await drawQuoteCardCanvas(work, quoteText, locLabel);
-    const url = cv.toDataURL("image/png");
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `athenaeum-quote-${STATE.style}-${new Date().toISOString().slice(0, 10)}.png`;
-    a.click();
-    toast("引用カード（PNG）を生成して保存しました");
-  } catch {
-    toast("引用カードの生成に失敗しました");
-  }
-}
-
-const b64uEnc = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-const b64uDec = str => { const b = atob(str.replace(/-/g,"+").replace(/_/g,"/") + "=".repeat((4 - str.length%4)%4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
-
-async function encodeMiniRoute(title, works) {
-  const payload = { t:title || "推薦登攀ルート", w:works.map(x => ({ t:x.title, a:x.author, y:x.year||"", h:x.altitude||500, m:x.media||"文庫・一般書", i:x.imprint||"", d:x.domain||"phil", k:stripCharCounts(x.hook3||"").slice(0,140), u:x.url||"", o:x.oaUrl||"", doi:x.doi||"", yt:x.youtubeId||"" })) };
-  const raw = new TextEncoder().encode(JSON.stringify(payload));
-  if (typeof CompressionStream !== "undefined") {
-    try {
-      const cs = new CompressionStream("deflate-raw"), wr = cs.writable.getWriter();
-      wr.write(raw); wr.close();
-      const buf = new Uint8Array(await new Response(cs.readable).arrayBuffer());
-      return "z." + b64uEnc(buf);
-    } catch {}
-  }
-  return "r." + b64uEnc(raw);
-}
-async function decodeMiniRoute(token) {
-  const isZ = token.startsWith("z."), rawStr = (isZ || token.startsWith("r.")) ? token.slice(2) : token;
-  const bytes = b64uDec(rawStr);
-  if (isZ && typeof DecompressionStream !== "undefined") {
-    const ds = new DecompressionStream("deflate-raw"), wr = ds.writable.getWriter();
-    wr.write(bytes); wr.close();
-    return JSON.parse(await new Response(ds.readable).text());
-  }
-  return JSON.parse(new TextDecoder().decode(bytes));
-}
-async function checkIncomingRouteHash() {
-  const m = location.hash.match(/^#route=(.+)$/); if (!m) return;
-  try {
-    const data = await decodeMiniRoute(decodeURIComponent(m[1]));
-    if (!data?.w?.length) return;
-    $("routeImportBody").innerHTML = `
-      <div style="font-size:13.5px">推薦ルート <strong>「${esc(data.t)}」</strong>（${data.w.length} 文献）を受領しました。既存の蔵書台帳と問いの柱廊へ統合しますか？</div>
-      <div class="route-pick-list">${data.w.map(x => `<div class="route-pick-item"><span class="numeral" style="color:var(--gold);min-width:54px">${fmtAlt(x.h)}</span><span><strong>${esc(x.t)}</strong> <span style="color:var(--ink-soft)">（${esc(x.a)}）</span></span></div>`).join("")}</div>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn btn-sm btn-ghost" id="btnDeclineRoute" type="button">キャンセル</button>
-        <button class="btn btn-sm btn-accent" id="btnAcceptRoute" type="button">✦ 既存の蔵書へ統合する</button>
-      </div>`;
-    openModal("routeImportModal");
-    const clearHash = () => history.replaceState(null, "", location.pathname + location.search);
-    $("btnDeclineRoute").onclick = () => { clearHash(); closeModal("routeImportModal"); };
-    $("btnAcceptRoute").onclick = async () => {
-      const q = { id:"q-"+Date.now(), title:data.t, desc:`共有URLより受領した推薦ルート（${data.w.length} 文献）` };
-      await saveQuestion(q);
-      let added = 0, linked = 0;
-      for (const c of data.w) {
-        const ex = STATE.works.find(w => normKey(w.title, w.author) === normKey(c.t, c.a));
-        if (ex) { ex.questionIds = [...new Set([...(ex.questionIds||[]), q.id])]; await saveWork(ex, false); linked++; }
-        else {
-          await saveWork({ id:"w-"+Date.now()+"-"+Math.random().toString(36).slice(2,6), title:c.t, author:c.a||"著者不詳", year:c.y||"", altitude:c.h||550, media:c.m||"文庫・一般書", imprint:c.i||"推薦ルート", domain:c.d||"phil", hook3:c.k||`${data.t} より統合。`, url:c.u||"", oaUrl:c.o||"", doi:c.doi||"", youtubeId:c.yt||extractYouTubeId(c.u), status:"未踏", questionIds:[q.id], prereqs:[], checkedPrereqs:[], marginalia:[], aporias:[], progress:{chapter:"",cur:0,total:100,unit:"頁",pct:0,pauseNote:""} });
-          added++;
-        }
-      }
-      clearHash(); closeModal("routeImportModal");
-      STATE.selectedQId = q.id; switchRoom("quaestiones");
-      toast(`推薦ルートを統合しました（新規 +${added} / 既存連携 ${linked}）`, 4200);
-    };
-  } catch { toast("共有ルートURLの解析に失敗しました"); }
-}
-
