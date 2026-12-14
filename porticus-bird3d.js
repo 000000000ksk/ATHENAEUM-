@@ -40,7 +40,7 @@ function getBirdThemePalette() {
   // Carefully balanced alpine lighting palette for both light parchment and obsidian dark themes
   const hiBaseRgb = isLight ? mixRgb(bgRgb, accentRgb, 0.28) : mixRgb(folioRgb, goldRgb, 0.34);
   const loBaseRgb = isLight ? mixRgb(bgRgb, inkRgb, 0.08) : mixRgb(bgRgb, folioRgb, 0.72);
-  const shadowRgb = isLight ? mixRgb(bgRgb, inkRgb, 0.34) : mixRgb(bgRgb, [0, 0, 0], 0.62);
+  const shadowRgb = isLight ? mixRgb(bgRgb, inkRgb, 0.32) : mixRgb(bgRgb, [0, 0, 0], 0.56);
   const sunlitRgb = isLight ? mixRgb(bgRgb, [255, 255, 255], 0.68) : mixRgb(goldRgb, inkRgb, 0.45);
   const rockRgb = isLone3d
     ? [38, 42, 40]
@@ -67,12 +67,16 @@ function getBirdThemePalette() {
   return BIRD_THEME_CACHE;
 }
 
-/* === PRECOMPUTED 128x128 VBO GEOMETRY (POS + NORMAL + AO + SELF-SHADOW) === */
+function getBirdSurfaceAlt(nx, ny) {
+  return typeof sampleBirdElevation === "function" ? sampleBirdElevation(nx, ny) : getElevation(nx, ny);
+}
+
+/* === PRECOMPUTED HIGH-RES (224x224) VBO GEOMETRY (POS + NORMAL + AO + SELF-SHADOW) === */
 function getBirdMeshGeometry() {
   const ver = typeof BIRD_DEM_VERSION !== "undefined" ? BIRD_DEM_VERSION : 0;
   if (BIRD_GEO_CACHE && BIRD_GEO_CACHE.version === ver) return BIRD_GEO_CACHE;
 
-  const N = typeof BIRD_DEM_N !== "undefined" ? BIRD_DEM_N : 128;
+  const N = typeof BIRD_DEM_N !== "undefined" ? BIRD_DEM_N : 224;
   const stride = N + 1;
   const src = typeof BIRD_DEM_Z !== "undefined" ? BIRD_DEM_Z : null;
   const grid = new Float32Array(stride * stride);
@@ -87,7 +91,7 @@ function getBirdMeshGeometry() {
   const verts = new Float32Array(stride * stride * 8);
   const stepWorld = 2 / N;
   const lx = -0.66, ly = -0.44, lz = 0.60;
-  const sunStep = 0.013;
+  const sunStep = 0.011;
   const sunSlope = lz / Math.hypot(lx, ly);
 
   const sampleGrid = (fx, fy) => {
@@ -105,33 +109,33 @@ function getBirdMeshGeometry() {
   for (let j = 0; j <= N; j++) {
     const ny = (j / N) * 2 - 1;
     const jm = Math.max(0, j - 1), jp = Math.min(N, j + 1);
-    const jm3 = Math.max(0, j - 3), jp3 = Math.min(N, j + 3);
+    const jm4 = Math.max(0, j - 4), jp4 = Math.min(N, j + 4);
     for (let i = 0; i <= N; i++) {
       const nx = (i / N) * 2 - 1;
       const im = Math.max(0, i - 1), ip = Math.min(N, i + 1);
-      const im3 = Math.max(0, i - 3), ip3 = Math.min(N, i + 3);
+      const im4 = Math.max(0, i - 4), ip4 = Math.min(N, i + 4);
       const h = grid[j * stride + i];
       const nz = Math.max(0, h) / 2457;
 
-      // Central difference normal (exaggerated slightly for crisp alpine relief)
+      // Smooth central-difference normal
       const hL = grid[j * stride + im], hR = grid[j * stride + ip];
       const hD = grid[jm * stride + i], hU = grid[jp * stride + i];
-      const dzx = ((hR - hL) / (2457 * 2 * stepWorld)) * 1.18;
-      const dzy = ((hU - hD) / (2457 * 2 * stepWorld)) * 1.18;
+      const dzx = ((hR - hL) / (2457 * 2 * stepWorld)) * 1.04;
+      const dzy = ((hU - hD) / (2457 * 2 * stepWorld)) * 1.04;
       const invLen = 1 / Math.hypot(-dzx, -dzy, 1);
       const normX = -dzx * invLen, normY = -dzy * invLen, normZ = invLen;
 
       // Multi-scale valley ambient occlusion
       const avg1 = 0.25 * (hL + hR + hD + hU);
-      const avg3 = 0.25 * (grid[j * stride + im3] + grid[j * stride + ip3] + grid[jm3 * stride + i] + grid[jp3 * stride + i]);
-      const cavity = ((avg1 - h) * 0.55 + (avg3 - h) * 0.45) / 85;
-      const ao = Math.max(0.46, Math.min(1.16, 1 - cavity * 0.85));
+      const avg4 = 0.25 * (grid[j * stride + im4] + grid[j * stride + ip4] + grid[jm4 * stride + i] + grid[jp4 * stride + i]);
+      const cavity = ((avg1 - h) * 0.45 + (avg4 - h) * 0.55) / 110;
+      const ao = Math.max(0.56, Math.min(1.14, 1 - cavity * 0.72));
 
-      // Precomputed directional self-shadow raymarch (14 steps)
+      // Precomputed directional self-shadow raymarch (16 steps)
       let sunVis = 1.0;
       if (h > 25) {
-        const rayH0 = h + 16;
-        for (let s = 1; s <= 14; s++) {
+        const rayH0 = h + 18;
+        for (let s = 1; s <= 16; s++) {
           const d = s * sunStep;
           const sx = nx + lx * d, sy = ny + ly * d;
           if (sx < -0.98 || sx > 0.98 || sy < -0.98 || sy > 0.98) break;
@@ -139,7 +143,7 @@ function getBirdMeshGeometry() {
           if (targetH > 2465) break;
           const sh = sampleGrid(sx, sy);
           if (sh > targetH) {
-            const occ = 1 - Math.min(0.76, (sh - targetH) / 140);
+            const occ = 1 - Math.min(0.68, (sh - targetH) / 160);
             if (occ < sunVis) sunVis = occ;
           }
         }
@@ -156,7 +160,7 @@ function getBirdMeshGeometry() {
     }
   }
 
-  // Uint16Array indices (129*129 = 16641 <= 65535 -> 100% WebGL1 & WebGL2 compatible)
+  // Uint16Array indices (225*225 = 50625 <= 65535 -> 100% WebGL1 & WebGL2 compatible)
   const indices = new Uint16Array(N * N * 6);
   let ii = 0;
   for (let j = 0; j < N; j++) {
@@ -240,7 +244,7 @@ void main() {
     ? `#version 300 es\nprecision highp float;\nin vec2 vUv;\nin vec3 vNorm;\nin float vElev;\nin float vDist;\nin vec2 vShade;\nout vec4 fragColor;\n`
     : `${hasDeriv ? "#extension GL_OES_standard_derivatives : enable\n" : ""}precision highp float;\nvarying vec2 vUv;\nvarying vec3 vNorm;\nvarying float vElev;\nvarying float vDist;\nvarying vec2 vShade;\n`;
 
-  const fwExpr = (isGl2 || hasDeriv) ? "max(fwidth(h), 1.2)" : "11.0";
+  const fwExpr = (isGl2 || hasDeriv) ? "max(fwidth(h), 1.0)" : "9.0";
   const outExpr = isGl2 ? "fragColor" : "gl_FragColor";
 
   const fs = `${fsHead}
@@ -250,22 +254,23 @@ uniform vec3 uMinorCol, uMajorCol, uActiveCol, uViewDir;
 uniform float uIsLight, uSnapAlt, uLod, uShowContours;
 
 float rockGrain(vec2 p) {
-  float a = sin(p.x * 46.0 + cos(p.y * 39.0) * 1.5) * cos(p.y * 43.0 - sin(p.x * 35.0) * 1.4);
-  float b = sin(p.x * 92.0 - p.y * 81.0 + 1.1) * cos(p.x * 74.0 + p.y * 86.0 - 0.7);
-  return (1.0 - abs(a)) * 0.62 + (1.0 - abs(b)) * 0.38;
+  float a = sin(p.x * 58.0 + cos(p.y * 47.0) * 1.2) * cos(p.y * 53.0 - sin(p.x * 43.0) * 1.1);
+  float b = sin(p.x * 118.0 - p.y * 104.0 + 1.1) * cos(p.x * 96.0 + p.y * 112.0 - 0.7);
+  return (0.5 + 0.5 * a) * 0.60 + (0.5 + 0.5 * b) * 0.40;
 }
 
 void main() {
   float h = vElev;
-  if (h <= 2.5) discard;
+  if (h <= 3.0) discard;
 
   float g0 = rockGrain(vUv);
-  float gX = rockGrain(vUv + vec2(0.0025, 0.0)) - g0;
-  float gY = rockGrain(vUv + vec2(0.0, 0.0025)) - g0;
+  float gX = rockGrain(vUv + vec2(0.0022, 0.0)) - g0;
+  float gY = rockGrain(vUv + vec2(0.0, 0.0022)) - g0;
 
   vec3 baseN = normalize(vNorm);
   float slopeRaw = clamp(1.0 - baseN.z, 0.0, 1.0);
-  vec3 N = normalize(baseN + vec3(-gX, -gY, 0.0) * (1.8 + slopeRaw * 3.8));
+  // Subtle micro-relief keeps sculptural alpine surfaces free of coarse striation
+  vec3 N = normalize(baseN + vec3(-gX, -gY, 0.0) * (0.35 + slopeRaw * 0.72));
 
   vec3 L = normalize(vec3(-0.66, -0.44, 0.60));
   vec3 V = normalize(uViewDir);
@@ -276,47 +281,50 @@ void main() {
   // Slope x Elevation material blending (foothill -> alpine rock -> high sunlit crest)
   float elevT = clamp(h / 2457.0, 0.0, 1.0);
   float slope = clamp(1.0 - N.z, 0.0, 1.0);
-  vec3 matCol = mix(uLoCol, uMeadowCol, smoothstep(0.04, 0.40, elevT) * (1.0 - smoothstep(0.52, 0.84, elevT)));
+  vec3 matCol = mix(uLoCol, uMeadowCol, smoothstep(0.04, 0.42, elevT) * (1.0 - smoothstep(0.52, 0.84, elevT)));
   matCol = mix(matCol, uHiCol, smoothstep(0.28, 0.84, elevT));
-  float rockMask = smoothstep(0.11, 0.42, slope) * smoothstep(0.05, 0.22, elevT);
-  matCol = mix(matCol, uRockCol, rockMask * 0.76);
-  float crestMask = smoothstep(0.64, 0.96, elevT) * (1.0 - smoothstep(0.26, 0.60, slope));
-  matCol = mix(matCol, uSnowCol, crestMask * (uIsLight > 0.5 ? 0.56 : 0.44));
-  matCol *= (0.91 + 0.18 * g0);
+  float rockMask = smoothstep(0.14, 0.46, slope) * smoothstep(0.06, 0.24, elevT);
+  matCol = mix(matCol, uRockCol, rockMask * 0.66);
+  float crestMask = smoothstep(0.64, 0.96, elevT) * (1.0 - smoothstep(0.28, 0.62, slope));
+  matCol = mix(matCol, uSnowCol, crestMask * (uIsLight > 0.5 ? 0.54 : 0.42));
+  matCol *= (0.95 + 0.10 * g0);
 
   // 3-point alpine lighting: directional sun + sky hemisphere fill + grazing ridge rim light
   float hemi = 0.5 + 0.5 * N.z;
-  float lit = clamp((ndl * sunVis * 0.84 + hemi * 0.18) * ao, 0.0, 1.15);
-  vec3 col = mix(uShadowCol * 0.74 + matCol * 0.26, matCol, smoothstep(0.04, 0.54, lit));
-  col = mix(col, uSunCol, smoothstep(0.56, 1.08, lit) * (uIsLight > 0.5 ? 0.48 : 0.42));
+  float lit = clamp((ndl * sunVis * 0.80 + hemi * 0.22) * ao, 0.0, 1.15);
+  vec3 col = mix(uShadowCol * 0.70 + matCol * 0.30, matCol, smoothstep(0.06, 0.54, lit));
+  col = mix(col, uSunCol, smoothstep(0.56, 1.08, lit) * (uIsLight > 0.5 ? 0.46 : 0.38));
 
-  float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 2.5) * smoothstep(0.18, 0.85, elevT) * (0.45 + 0.55 * sunVis);
+  float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 2.6) * smoothstep(0.16, 0.85, elevT) * (0.45 + 0.55 * sunVis);
   col = mix(col, uRimCol, rim * (uIsLight > 0.5 ? 0.22 : 0.34));
 
-  // Crisp draped contour lines
+  // Crisp anti-aliased draped contour lines
   if (uShowContours > 0.5) {
     float fw = ${fwExpr};
     if (uLod < 0.5) {
       float cMin = abs(fract(h / 250.0 + 0.5) - 0.5) * 250.0;
-      float aMin = 1.0 - smoothstep(fw * 0.45, fw * 1.4, cMin);
-      col = mix(col, uMinorCol, aMin * (uIsLight > 0.5 ? 0.24 : 0.26));
+      float aMin = 1.0 - smoothstep(fw * 0.40, fw * 1.25, cMin);
+      col = mix(col, uMinorCol, aMin * (uIsLight > 0.5 ? 0.22 : 0.24));
     }
     float cMaj = abs(fract(h / 500.0 + 0.5) - 0.5) * 500.0;
-    float aMaj = 1.0 - smoothstep(fw * 0.6, fw * 1.75, cMaj);
-    col = mix(col, uMajorCol, aMaj * (uIsLight > 0.5 ? 0.58 : 0.62));
+    float aMaj = 1.0 - smoothstep(fw * 0.55, fw * 1.55, cMaj);
+    col = mix(col, uMajorCol, aMaj * (uIsLight > 0.5 ? 0.56 : 0.60));
     if (uSnapAlt >= 150.0) {
       float dAct = abs(h - uSnapAlt);
-      float aAct = 1.0 - smoothstep(fw * 1.1, fw * 2.6, dAct);
+      float aGlow = 1.0 - smoothstep(fw * 1.0, fw * 4.5, dAct);
+      float aAct = 1.0 - smoothstep(fw * 0.85, fw * 2.1, dAct);
+      col = mix(col, uActiveCol, aGlow * 0.26);
       col = mix(col, uActiveCol, aAct * 0.94);
     }
   }
 
   // Atmospheric perspective haze
-  float fog = smoothstep(0.14, 1.38, vDist) * (uIsLight > 0.5 ? 0.38 : 0.34);
-  col = mix(col, uBgCol, clamp(fog, 0.0, 0.48));
+  float fog = smoothstep(0.14, 1.38, vDist) * (uIsLight > 0.5 ? 0.36 : 0.32);
+  col = mix(col, uBgCol, clamp(fog, 0.0, 0.46));
 
-  // Seamless foothill skirt fade into background
-  float skirt = smoothstep(2.5, 185.0, h);
+  // Seamless foothill skirt fade into background (no hard cliff rim)
+  float skirt = smoothstep(3.0, 290.0, h);
+  skirt = skirt * skirt * (3.0 - 2.0 * skirt);
   col = mix(uBgCol, col, skirt);
   ${outExpr} = vec4(col, skirt);
 }`;
@@ -497,19 +505,20 @@ function drawBirdTerrainWebGL(glState, glCanvas, W, H, dpr, pal, projParams) {
 /* === SHARED 3D SNAPSHOT RENDERER (USED BY EX-LIBRIS PNG GENERATOR) === */
 function renderParnassusSnapshotCanvas(W, H, opts = {}) {
   const pal = Object.assign({}, getBirdThemePalette(), opts.palOverride || {});
-  const yawDeg = opts.yaw !== undefined ? opts.yaw : -24;
-  const pitchDeg = opts.pitch !== undefined ? opts.pitch : 24;
-  const zoom = opts.zoom !== undefined ? opts.zoom : 1.24;
-  const cyRatio = opts.cyRatio !== undefined ? opts.cyRatio : 0.74;
+  const yawDeg = opts.yaw !== undefined ? opts.yaw : -22;
+  const pitchDeg = opts.pitch !== undefined ? opts.pitch : 25;
+  const zoom = opts.zoom !== undefined ? opts.zoom : 0.72;
+  const cyRatio = opts.cyRatio !== undefined ? opts.cyRatio : 0.80;
   const snapAlt = opts.snapAlt !== undefined ? opts.snapAlt : -1;
   const showContours = opts.showContours !== false;
+  const dpr = Math.max(1, Math.min(2, opts.dpr !== undefined ? opts.dpr : 2));
 
   const yaw = (yawDeg * Math.PI) / 180;
   const pitch = (pitchDeg * Math.PI) / 180;
   const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
   const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
   const cx = W * 0.5, cy = H * cyRatio;
-  const baseScale = Math.min(W * 0.48, H * 0.88) * zoom;
+  const baseScale = Math.min(W * 0.48, H * 0.86) * zoom;
 
   const project = (nx, ny, alt) => {
     const nz = Math.max(0, alt) / 2457;
@@ -529,21 +538,24 @@ function renderParnassusSnapshotCanvas(W, H, opts = {}) {
   }
 
   const outCv = document.createElement("canvas");
-  outCv.width = W;
-  outCv.height = H;
+  outCv.width = Math.round(W * dpr);
+  outCv.height = Math.round(H * dpr);
   const octx = outCv.getContext("2d");
 
   if (BIRD_SNAP_GL) {
-    const ok = drawBirdTerrainWebGL(BIRD_SNAP_GL.state, BIRD_SNAP_GL.canvas, W, H, 1, pal, {
+    const ok = drawBirdTerrainWebGL(BIRD_SNAP_GL.state, BIRD_SNAP_GL.canvas, W, H, dpr, pal, {
       cosY, sinY, cosP, sinP, cx, cy, baseScale, snapAlt, lod: false, showContours
     });
     if (ok) {
-      octx.drawImage(BIRD_SNAP_GL.canvas, 0, 0, W, H);
+      octx.imageSmoothingEnabled = true;
+      octx.imageSmoothingQuality = "high";
+      octx.drawImage(BIRD_SNAP_GL.canvas, 0, 0, outCv.width, outCv.height);
       return { canvas: outCv, project, isWebGL: true };
     }
   }
 
   // High-quality Canvas 2D fallback if WebGL is disabled
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const N = BIRD_MESH_N, stride = N + 1;
   const P = new Array(stride * stride);
   for (let j = 0; j <= N; j++) {
@@ -575,7 +587,7 @@ function renderParnassusSnapshotCanvas(W, H, opts = {}) {
         const elevT = Math.pow(Math.max(0, Math.min(1, hTri / 2457)), 0.85);
         let fill = mixRgb(pal.loBaseRgb, pal.hiBaseRgb, elevT);
         fill = sh < 0.5 ? mixRgb(pal.shadowRgb, fill, sh * 2) : mixRgb(fill, pal.sunlitRgb, (sh - 0.5) * 0.75);
-        const alpha = hTri < 185 ? Math.max(0, Math.min(1, hTri / 185)) : 1;
+        const alpha = hTri < 240 ? Math.max(0, Math.min(1, hTri / 240)) : 1;
         return rgbCss(fill, alpha);
       };
       const cA = shade(h00, h10, h11, (h10 - h00) / (2457 * cellStep), (h11 - h10) / (2457 * cellStep));
@@ -717,7 +729,7 @@ function isBirdPinOccluded(nx, ny, alt, sinY, cosY, tanPitch) {
     if (sx < -0.98 || sx > 0.98 || sy < -0.98 || sy > 0.98) break;
     const rayAlt = z0 + d * tanPitch * 2457;
     if (rayAlt > 2465) break;
-    if (getElevation(sx, sy) > rayAlt + 28) return true;
+    if (getBirdSurfaceAlt(sx, sy) > rayAlt + 28) return true;
   }
   return false;
 }
@@ -766,7 +778,7 @@ function drawBird3dCanvas(ctrl) {
     return { x: cx + rx * baseScale * p, y: cy + sy * baseScale * p, z: dist, p };
   };
 
-  // LAYER 1: Render 128x128 WebGL terrain (auto fallback to Canvas 2D only if WebGL unavailable)
+  // LAYER 1: Render 224x224 WebGL terrain (auto fallback to Canvas 2D only if WebGL unavailable)
   const usedWebGL = drawBirdTerrainWebGL(ctrl.glState, ctrl.glCanvas, W, H, dpr, pal, {
     cosY, sinY, cosP, sinP, cx, cy, baseScale, snapAlt, lod, showContours: true
   });
@@ -823,8 +835,8 @@ function drawBird3dCanvas(ctrl) {
         const elevT = Math.pow(Math.max(0, Math.min(1, hTri / 2457)), 0.85);
         let fill = mixRgb(loBaseRgb, hiBaseRgb, elevT);
         fill = shade < 0.5 ? mixRgb(shadowRgb, fill, shade * 2) : mixRgb(fill, sunlitRgb, (shade - 0.5) * 0.72);
-        if (hTri < 190) {
-          const u = Math.max(0, Math.min(1, hTri / 190));
+        if (hTri < 240) {
+          const u = Math.max(0, Math.min(1, hTri / 240));
           fill = mixRgb(bgRgb, fill, u * u * (3 - 2 * u));
         }
         return rgbCss(fill, 1);
@@ -870,7 +882,7 @@ function drawBird3dCanvas(ctrl) {
   // Kjerag subtle sky halo overlay
   if (STATE.style === "kjerag") {
     const liak = PARNASSUS_PEAKS[0];
-    const lp = proj(liak.nx, liak.ny, getElevation(liak.nx, liak.ny) + 120);
+    const lp = proj(liak.nx, liak.ny, getBirdSurfaceAlt(liak.nx, liak.ny) + 120);
     const hx = lp.x, hy = Math.min(H * 0.42, lp.y + 4);
     const hr = Math.min(W, H) * 0.34;
     ctx.save();
@@ -888,10 +900,12 @@ function drawBird3dCanvas(ctrl) {
   for (let wi = 0; wi < STATE.works.length; wi++) {
     const w = STATE.works[wi];
     const nx = w.nx || 0, ny = w.ny || 0;
-    const alt = Math.max(getElevation(nx, ny), Number(w.z || w.altitude || 500));
-    const pt = proj(nx, ny, alt + 26);
+    const surfAlt = getBirdSurfaceAlt(nx, ny);
+    const alt = Math.max(surfAlt, Math.min(2457, Number(w.z || w.altitude || 500)));
+    const pt = proj(nx, ny, alt + 22);
+    const basePt = proj(nx, ny, surfAlt);
     const hidden = isBirdPinOccluded(nx, ny, alt, sinY, cosY, tanP);
-    pinList.push({ w, pt, hidden });
+    pinList.push({ w, pt, basePt, hidden });
   }
   pinList.sort((a, b) => b.pt.z - a.pt.z);
 
@@ -902,9 +916,9 @@ function drawBird3dCanvas(ctrl) {
     const isAct = activeWork?.id === w.id || STATE.loupeWorkId === w.id;
     ctrl.pts.push({ id: w.id, x: pt.x, y: pt.y, z: pt.z, hidden: true });
     ctx.save();
-    ctx.globalAlpha = isAct ? 0.52 : 0.22;
+    ctx.globalAlpha = isAct ? 0.52 : 0.20;
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, isAct ? 4.4 : 2.6, 0, Math.PI * 2);
+    ctx.arc(pt.x, pt.y, isAct ? 4.4 : 2.5, 0, Math.PI * 2);
     ctx.fillStyle = isAct ? seal : ruleStrong;
     ctx.fill();
     if (isAct) {
@@ -915,15 +929,25 @@ function drawBird3dCanvas(ctrl) {
   }
 
   for (let k = 0; k < pinList.length; k++) {
-    const { w, pt, hidden } = pinList[k];
+    const { w, pt, basePt, hidden } = pinList[k];
     if (hidden) continue;
     ctrl.pts.push({ id: w.id, x: pt.x, y: pt.y, z: pt.z, hidden: false });
     const isAct = activeWork?.id === w.id || STATE.loupeWorkId === w.id;
     const inPool = poolIds.has(w.id);
     const st = normalizeStatus(w.status);
     const r = (isAct ? 6.2 : (inPool ? 4.6 : 3.0)) * Math.max(0.84, Math.min(1.22, pt.p));
+    const depthAlpha = isAct ? 1 : Math.max(0.68, Math.min(1, 0.96 - pt.z * 0.22));
 
     ctx.save();
+    ctx.globalAlpha = depthAlpha;
+    // Subtle vertical survey stem for active or pinned works
+    if ((isAct || w.pinned) && Math.hypot(pt.x - basePt.x, pt.y - basePt.y) > 4) {
+      ctx.strokeStyle = isAct ? seal : gold;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = depthAlpha * 0.55;
+      ctx.beginPath(); ctx.moveTo(basePt.x, basePt.y); ctx.lineTo(pt.x, pt.y); ctx.stroke();
+      ctx.globalAlpha = depthAlpha;
+    }
     if (w.pinned) {
       ctx.strokeStyle = gold; ctx.lineWidth = 1.3; ctx.setLineDash([2.5, 2]);
       ctx.beginPath(); ctx.arc(pt.x, pt.y, r + 4.2, 0, Math.PI * 2); ctx.stroke();
@@ -953,7 +977,7 @@ function drawBird3dCanvas(ctrl) {
   // LAYER 4: Peak markers & wide-clearance 2D collision-avoided haloed labels
   const isCompact = W < 420;
   const peakItems = PARNASSUS_PEAKS.map(p => {
-    const pt = proj(p.nx, p.ny, getElevation(p.nx, p.ny) + 46);
+    const pt = proj(p.nx, p.ny, getBirdSurfaceAlt(p.nx, p.ny) + 42);
     return { p, pt };
   }).sort((a, b) => a.pt.z - b.pt.z);
 

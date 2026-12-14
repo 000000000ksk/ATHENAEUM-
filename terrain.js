@@ -2,7 +2,7 @@
  * @file js/core/terrain.js
  * @role パルナッソス統一標高モデル H(x,y)・衛星DEM取得/キャッシュ・等高線抽出・3D高解像度DEM生成・書籍座標配置
  * @depends なし（最先に読込）。非同期更新時のみ STATE / renderPorticus / renderExpandedMap を参照
- * @provides GRID_W, GRID_H, MAP_W, MAP_H, PARNASSUS_PEAKS, normToMap, getElevation, HEIGHT_GRID, PROFILE_MAX, PROFILE_FRONT, BIRD_MESH_N, BIRD_MESH_Z, BIRD_DEM_N, BIRD_DEM_Z, BIRD_DEM_VERSION, CONTOUR_LEVELS, HYPSO_BANDS, computeBookCoord, findContourCoord, loadParnassusDemAsync
+ * @provides GRID_W, GRID_H, MAP_W, MAP_H, PARNASSUS_PEAKS, normToMap, getElevation, sampleBirdElevation, HEIGHT_GRID, PROFILE_MAX, PROFILE_FRONT, BIRD_MESH_N, BIRD_MESH_Z, BIRD_DEM_N, BIRD_DEM_Z, BIRD_DEM_VERSION, CONTOUR_LEVELS, HYPSO_BANDS, computeBookCoord, findContourCoord, loadParnassusDemAsync
  * @do-not-break DEM_CACHE_KEY(athenaeum_parnassus_dem_v1)
  */
 "use strict";
@@ -38,6 +38,15 @@ function smoothEdgeMask(nx, ny) {
   return 1 - t * t * (3 - 2 * t);
 }
 
+// Gentle quintic radial taper for 3D terrain skirt (avoids vertical cliff-wall drop-off)
+function smoothBirdSkirtMask(nx, ny) {
+  const r = Math.hypot(nx * 0.96, ny * 0.96);
+  if (r <= 0.54) return 1;
+  if (r >= 0.98) return 0;
+  const t = (r - 0.54) / 0.44;
+  return 1 - t * t * t * (t * (t * 6 - 15) + 10);
+}
+
 function terrainFbm(x, y) {
   const n1 = Math.sin(x * 4.7 + y * 3.1 + 0.6) * Math.cos(y * 4.3 - x * 2.5 + 1.1);
   const n2 = Math.sin(x * 9.3 - y * 7.8 + 2.2) * Math.cos(x * 6.4 + y * 8.9 - 0.5);
@@ -47,18 +56,16 @@ function terrainFbm(x, y) {
 }
 
 function terrainRidgedMf(x, y) {
-  // Multi-octave domain-warped ridged noise for sharp alpine aretes and radiating gullies
-  const wx = x + 0.11 * Math.sin(y * 4.6 + 0.7);
-  const wy = y + 0.11 * Math.cos(x * 4.2 - 0.5);
-  const r1 = 1 - Math.abs(Math.sin(wx * 5.6 + Math.cos(wy * 4.9) * 1.2) * Math.cos(wy * 5.2 - Math.sin(wx * 4.3) * 1.15));
-  const r2 = 1 - Math.abs(Math.sin(wx * 12.4 - wy * 10.6 + 1.4) * Math.cos(wx * 9.5 + wy * 11.8 - 0.6));
-  const r3 = 1 - Math.abs(Math.sin(wx * 24.5 + wy * 21.2 - 0.9) * Math.cos(wy * 23.0 - wx * 19.4 + 0.5));
-  const r4 = 1 - Math.abs(Math.sin(wx * 44.0 - wy * 39.0 + 0.3));
+  // Band-limited multi-octave domain-warped ridged noise for crisp alpine aretes without aliasing
+  const wx = x + 0.10 * Math.sin(y * 4.4 + 0.7);
+  const wy = y + 0.10 * Math.cos(x * 4.0 - 0.5);
+  const r1 = 1 - Math.abs(Math.sin(wx * 5.2 + Math.cos(wy * 4.6) * 1.1) * Math.cos(wy * 4.9 - Math.sin(wx * 4.1) * 1.05));
+  const r2 = 1 - Math.abs(Math.sin(wx * 10.8 - wy * 9.4 + 1.4) * Math.cos(wx * 8.6 + wy * 10.2 - 0.6));
+  const r3 = 1 - Math.abs(Math.sin(wx * 19.5 + wy * 17.2 - 0.9) * Math.cos(wy * 18.4 - wx * 15.6 + 0.5));
   const s1 = r1 * r1 * r1;
   const s2 = r2 * r2 * (0.45 + 0.55 * s1);
   const s3 = r3 * r3;
-  const s4 = r4 * r4;
-  return (s1 * 0.48 + s2 * 0.28 + s3 * 0.16 + s4 * 0.08) * 2 - 1;
+  return (s1 * 0.54 + s2 * 0.32 + s3 * 0.14) * 2 - 1;
 }
 
 function evalSyntheticElevation(nx, ny) {
@@ -87,24 +94,42 @@ function evalSyntheticElevation(nx, ny) {
   const slopeMask = Math.min(1, rawH / 380) * (1 - 0.36 * Math.pow(Math.min(1, rawH / 2457), 3));
   const fbm = terrainFbm(nx, ny);
   const ridged = terrainRidgedMf(nx, ny);
-  const noise = (fbm * 0.06 + ridged * 0.115) * rawH * slopeMask;
+  const noise = (fbm * 0.055 + ridged * 0.095) * rawH * slopeMask;
   return Math.max(0, Math.min(2457, (rawH + noise) * mask));
+}
+
+function cubicCatmullRom(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  return 0.5 * (
+    (2 * p1) +
+    (-p0 + p2) * t +
+    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+  );
 }
 
 function getElevation(nx, ny) {
   if (ACTIVE_DEM_GRID) {
+    // Bicubic Catmull-Rom interpolation eliminates 88x88 bilinear facet creases
     const u = Math.max(0, Math.min(DEM_N, ((nx + 1) * 0.5) * DEM_N));
     const v = Math.max(0, Math.min(DEM_N, ((ny + 1) * 0.5) * DEM_N));
-    const x0 = Math.floor(u), y0 = Math.floor(v);
-    const x1 = Math.min(DEM_N, x0 + 1), y1 = Math.min(DEM_N, y0 + 1);
-    const tx = u - x0, ty = v - y0, stride = DEM_N + 1;
-    const h00 = ACTIVE_DEM_GRID[y0 * stride + x0];
-    const h10 = ACTIVE_DEM_GRID[y0 * stride + x1];
-    const h01 = ACTIVE_DEM_GRID[y1 * stride + x0];
-    const h11 = ACTIVE_DEM_GRID[y1 * stride + x1];
-    const h0 = h00 + (h10 - h00) * tx;
-    const h1 = h01 + (h11 - h01) * tx;
-    return h0 + (h1 - h0) * ty;
+    const x1 = Math.floor(u), y1 = Math.floor(v);
+    const tx = u - x1, ty = v - y1, stride = DEM_N + 1;
+    const clampIdx = k => (k < 0 ? 0 : (k > DEM_N ? DEM_N : k));
+    const ix0 = clampIdx(x1 - 1), ix1 = clampIdx(x1), ix2 = clampIdx(x1 + 1), ix3 = clampIdx(x1 + 2);
+    const iy0 = clampIdx(y1 - 1), iy1 = clampIdx(y1), iy2 = clampIdx(y1 + 1), iy3 = clampIdx(y1 + 2);
+    const row = iy => {
+      const off = iy * stride;
+      return cubicCatmullRom(
+        ACTIVE_DEM_GRID[off + ix0],
+        ACTIVE_DEM_GRID[off + ix1],
+        ACTIVE_DEM_GRID[off + ix2],
+        ACTIVE_DEM_GRID[off + ix3],
+        tx
+      );
+    };
+    const val = cubicCatmullRom(row(iy0), row(iy1), row(iy2), row(iy3), ty);
+    return Math.max(0, Math.min(2457, val));
   }
   return evalSyntheticElevation(nx, ny);
 }
@@ -112,15 +137,27 @@ function getElevation(nx, ny) {
 const HEIGHT_GRID = new Float32Array((GRID_W + 1) * (GRID_H + 1));
 const PROFILE_MAX = new Float32Array(GRID_W + 1);
 const PROFILE_FRONT = new Float32Array(GRID_W + 1);
-const BIRD_MESH_N = 40;
+const BIRD_MESH_N = 48;
 const BIRD_MESH_Z = new Float32Array((BIRD_MESH_N + 1) * (BIRD_MESH_N + 1));
-const BIRD_DEM_N = 128;
+// 224x224 = 225*225 = 50,625 vertices <= 65,535 (100% WebGL1/WebGL2 UNSIGNED_SHORT compatible)
+const BIRD_DEM_N = 224;
 const BIRD_DEM_Z = new Float32Array((BIRD_DEM_N + 1) * (BIRD_DEM_N + 1));
 let BIRD_DEM_VERSION = 0;
 let CONTOUR_LEVELS = [];
 let HYPSO_BANDS = [];
 const CONTOUR_3D_MAP = new Map();
 const getGridH = (gx, gy) => HEIGHT_GRID[gy * (GRID_W + 1) + gx];
+
+function sampleBirdElevation(nx, ny) {
+  const u = Math.max(0, Math.min(BIRD_DEM_N, ((nx + 1) * 0.5) * BIRD_DEM_N));
+  const v = Math.max(0, Math.min(BIRD_DEM_N, ((ny + 1) * 0.5) * BIRD_DEM_N));
+  const x0 = Math.floor(u), y0 = Math.floor(v);
+  const x1 = Math.min(BIRD_DEM_N, x0 + 1), y1 = Math.min(BIRD_DEM_N, y0 + 1);
+  const tx = u - x0, ty = v - y0, stride = BIRD_DEM_N + 1;
+  const h0 = BIRD_DEM_Z[y0 * stride + x0] + (BIRD_DEM_Z[y0 * stride + x1] - BIRD_DEM_Z[y0 * stride + x0]) * tx;
+  const h1 = BIRD_DEM_Z[y1 * stride + x0] + (BIRD_DEM_Z[y1 * stride + x1] - BIRD_DEM_Z[y1 * stride + x0]) * tx;
+  return h0 + (h1 - h0) * ty;
+}
 
 function extractContourData(level, traceLoops = false) {
   const segs3d = [];
@@ -272,28 +309,42 @@ function rebuildTerrainCaches() {
     const ny = (j / BIRD_MESH_N) * 2 - 1;
     for (let i = 0; i <= BIRD_MESH_N; i++) {
       const nx = (i / BIRD_MESH_N) * 2 - 1;
-      BIRD_MESH_Z[j * (BIRD_MESH_N + 1) + i] = getElevation(nx, ny);
+      BIRD_MESH_Z[j * (BIRD_MESH_N + 1) + i] = getElevation(nx, ny) * smoothBirdSkirtMask(nx, ny);
     }
   }
-  // High-resolution 128x128 sculpted heightmap for 3D WebGL renderer & Ex-Libris panorama
+  // High-resolution 224x224 smooth sculpted heightmap for 3D WebGL renderer & Ex-Libris panorama
+  const stride = BIRD_DEM_N + 1;
+  const rawDem = new Float32Array(stride * stride);
   for (let j = 0; j <= BIRD_DEM_N; j++) {
     const ny = (j / BIRD_DEM_N) * 2 - 1;
     for (let i = 0; i <= BIRD_DEM_N; i++) {
       const nx = (i / BIRD_DEM_N) * 2 - 1;
       let h = getElevation(nx, ny);
-      const mask = smoothEdgeMask(nx, ny);
-      if (h > 40 && mask > 0) {
-        const elevFactor = Math.min(1, h / 650);
-        // Sculpt crisp alpine ridges & gullies so 3D lighting catches dramatic facets
-        const ridgeDetail = terrainRidgedMf(nx * 1.65, ny * 1.65);
-        const fineCrag = terrainRidgedMf(nx * 3.1 + 1.2, ny * 3.1 - 0.8);
-        const sculpt = (ridgeDetail * (ACTIVE_DEM_GRID ? 115 : 75) + fineCrag * 34) * elevFactor * mask;
-        // Slightly sharpen upper peaks (mild power boost) while keeping foothills smooth
+      const skirt = smoothBirdSkirtMask(nx, ny);
+      if (h > 10 && skirt > 0) {
+        const elevFactor = Math.min(1, h / 720);
+        // Subtle band-limited alpine ridge detail (free of Nyquist aliasing)
+        const ridgeDetail = terrainRidgedMf(nx * 1.45, ny * 1.45);
+        const sculpt = ridgeDetail * (ACTIVE_DEM_GRID ? 68 : 46) * elevFactor * skirt;
         const norm = Math.max(0, Math.min(1, h / 2457));
-        const boosted = Math.pow(norm, 0.94) * 2457;
-        h = Math.max(0, Math.min(2457, (boosted + sculpt) * mask));
+        const boosted = Math.pow(norm, 0.96) * 2457;
+        h = Math.max(0, Math.min(2457, (boosted + sculpt) * skirt));
+      } else {
+        h = 0;
       }
-      BIRD_DEM_Z[j * (BIRD_DEM_N + 1) + i] = h;
+      rawDem[j * stride + i] = h;
+    }
+  }
+  // Gentle 1-pass 3x3 Gaussian polish to keep surface normals silky while preserving sharp ridges
+  for (let j = 0; j <= BIRD_DEM_N; j++) {
+    const jm = Math.max(0, j - 1), jp = Math.min(BIRD_DEM_N, j + 1);
+    for (let i = 0; i <= BIRD_DEM_N; i++) {
+      const im = Math.max(0, i - 1), ip = Math.min(BIRD_DEM_N, i + 1);
+      const c = rawDem[j * stride + i];
+      if (c <= 0.1) { BIRD_DEM_Z[j * stride + i] = 0; continue; }
+      const cross = rawDem[j * stride + im] + rawDem[j * stride + ip] + rawDem[jm * stride + i] + rawDem[jp * stride + i];
+      const diag = rawDem[jm * stride + im] + rawDem[jm * stride + ip] + rawDem[jp * stride + im] + rawDem[jp * stride + ip];
+      BIRD_DEM_Z[j * stride + i] = (c * 8 + cross * 2 + diag) * 0.05;
     }
   }
   BIRD_DEM_VERSION++;

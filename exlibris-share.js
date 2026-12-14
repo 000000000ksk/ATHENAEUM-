@@ -58,9 +58,9 @@ async function drawExLibrisCanvas(orientation, customQuote) {
 
   // Subtle cartographic compass/orbital watermark behind middle area
   ctx.save();
-  const wmX = W * 0.5, wmY = isLand ? H * 0.52 : H * 0.54;
-  const wmR = isLand ? 165 : 220;
-  ctx.strokeStyle = rgbaStr(goldRgb, isLightPaper ? 0.14 : 0.10);
+  const wmX = W * 0.5, wmY = isLand ? H * 0.52 : H * 0.52;
+  const wmR = isLand ? 165 : 215;
+  ctx.strokeStyle = rgbaStr(goldRgb, isLightPaper ? 0.14 : 0.11);
   ctx.lineWidth = 1;
   ctx.beginPath(); ctx.arc(wmX, wmY, wmR, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([4, 6]);
@@ -190,11 +190,30 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     ctx.beginPath(); ctx.arc(pad, H / 2, 16, -Math.PI/2, Math.PI/2); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.arc(W - pad, H / 2, 16, Math.PI/2, -Math.PI/2); ctx.fill(); ctx.stroke();
   } else if (st === "boreal-sami") {
-    const au = ctx.createLinearGradient(0, pad, W, pad + 260);
-    au.addColorStop(0, "rgba(62,240,180,0.20)"); au.addColorStop(0.5, "rgba(122,215,240,0.14)"); au.addColorStop(1, "rgba(139,92,246,0.12)");
-    ctx.fillStyle = au; ctx.fillRect(pad, pad, W - pad*2, 260);
     const cut = 20;
-    const drawBev = (m, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(m+cut,m); ctx.lineTo(W-m-cut,m); ctx.lineTo(W-m,m+cut); ctx.lineTo(W-m,H-m-cut); ctx.lineTo(W-m-cut,H-m); ctx.lineTo(m+cut,H-m); ctx.lineTo(m,H-m-cut); ctx.lineTo(m,m+cut); ctx.closePath(); ctx.stroke(); };
+    const bevPath = m => {
+      ctx.beginPath();
+      ctx.moveTo(m+cut,m); ctx.lineTo(W-m-cut,m); ctx.lineTo(W-m,m+cut); ctx.lineTo(W-m,H-m-cut);
+      ctx.lineTo(W-m-cut,H-m); ctx.lineTo(m+cut,H-m); ctx.lineTo(m,H-m-cut); ctx.lineTo(m,m+cut);
+      ctx.closePath();
+    };
+    // Soft vertical-fade aurora curtain clipped cleanly inside beveled frame (no hard horizontal seam)
+    ctx.save();
+    bevPath(pad); ctx.clip();
+    const auH = isLand ? 220 : 300;
+    const au1 = ctx.createRadialGradient(W * 0.24, pad + 30, 10, W * 0.24, pad + 60, W * 0.52);
+    au1.addColorStop(0, "rgba(62,240,180,0.22)");
+    au1.addColorStop(0.55, "rgba(122,215,240,0.09)");
+    au1.addColorStop(1, "rgba(62,240,180,0)");
+    ctx.fillStyle = au1; ctx.fillRect(pad, pad, W - pad*2, auH);
+    const au2 = ctx.createRadialGradient(W * 0.78, pad + 40, 10, W * 0.78, pad + 70, W * 0.48);
+    au2.addColorStop(0, "rgba(139,92,246,0.16)");
+    au2.addColorStop(0.55, "rgba(122,215,240,0.07)");
+    au2.addColorStop(1, "rgba(139,92,246,0)");
+    ctx.fillStyle = au2; ctx.fillRect(pad, pad, W - pad*2, auH);
+    ctx.restore();
+
+    const drawBev = (m, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; bevPath(m); ctx.stroke(); };
     drawBev(pad, "#3ef0b4", 2.2); drawBev(pad + 10, gold, 1.1);
     [[pad+34,pad+34],[W-pad-34,pad+34],[pad+34,H-pad-34],[W-pad-34,H-pad-34]].forEach(([x,y]) => {
       ctx.strokeStyle = "#3ef0b4"; ctx.lineWidth = 1.4;
@@ -293,27 +312,31 @@ async function drawExLibrisCanvas(orientation, customQuote) {
   }
   ctx.restore();
 
-  // Compute user stats & quote source
+  // Compute user stats & quote source (matches customQuote back to work if identical)
   const doneCount = STATE.works.filter(w => w.status === "踏破済" || w.status === "殿堂").length;
   const climbingCount = STATE.works.filter(w => w.status === "登攀中").length;
   const pinnedCount = STATE.works.filter(w => w.pinned).length;
   const maxAlt = Math.max(0, ...STATE.works.filter(w => w.status !== "未踏").map(w => Number(w.altitude) || 0));
   const autoQuoteWork = STATE.works.find(w => w.quote && (w.status === "殿堂" || w.status === "踏破済")) || STATE.works.find(w => w.quote);
-  const quote = (customQuote || autoQuoteWork?.quote || "時は流転する出来事の河であり、激しい流れである。").trim();
-  const quoteSource = !customQuote && autoQuoteWork
-    ? `— 『${autoQuoteWork.title}』 ${autoQuoteWork.author || ""} · ${fmtAlt(autoQuoteWork.altitude)}`
+  const trimmedCustom = String(customQuote || "").trim();
+  const matchedWork = trimmedCustom
+    ? STATE.works.find(w => w.quote && w.quote.trim() === trimmedCustom)
+    : autoQuoteWork;
+  const quote = (trimmedCustom || autoQuoteWork?.quote || "時は流転する出来事の河であり、激しい流れである。").trim();
+  const quoteSource = matchedWork
+    ? `— 『${matchedWork.title}』 ${matchedWork.author || ""} · ${fmtAlt(matchedWork.altitude)}`
     : "";
 
-  // 3. Realistic 3D Shaded Mount Parnassus Panorama (Same WebGL Engine as Bird3D!)
+  // 3. Realistic 3D Shaded Mount Parnassus Panorama (2x Supersampled, Full Summit Framing)
   const mapX = pad + (st === "lone-trail" || st === "sf-edition" ? 50 : 38);
   const mapW = W - mapX - (pad + 38);
-  const mapH = isLand ? 185 : 325;
+  const mapH = isLand ? 196 : 340;
   const mapBottom = H - pad - (isLand ? 68 : 96);
   const mapTop = mapBottom - mapH;
 
   ctx.save();
   ctx.beginPath();
-  ctx.rect(mapX, mapTop - 16, mapW, mapH + 20);
+  ctx.rect(mapX, mapTop - 10, mapW, mapH + 14);
   ctx.clip();
 
   if (st === "kjerag") {
@@ -328,14 +351,15 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Render 3D shaded mountain matching Bird3D quality
+  // Render 3D shaded mountain with full summit headroom (no top clipping) at 2x supersampling
   const snapAlt = maxAlt >= 150 ? Math.max(150, Math.min(2400, Math.round(maxAlt / 50) * 50)) : -1;
   const snap = typeof renderParnassusSnapshotCanvas === "function"
     ? renderParnassusSnapshotCanvas(Math.round(mapW), Math.round(mapH), {
-        yaw: -24,
-        pitch: 24,
-        zoom: isLand ? 1.24 : 1.18,
-        cyRatio: 0.72,
+        yaw: -22,
+        pitch: 25,
+        zoom: isLand ? 0.76 : 0.72,
+        cyRatio: isLand ? 0.80 : 0.81,
+        dpr: 2,
         snapAlt,
         showContours: true,
         palOverride: { bgRgb: folioRgb }
@@ -343,31 +367,45 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     : null;
 
   if (snap?.canvas) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(snap.canvas, mapX, mapTop, mapW, mapH);
     // Soft bottom atmospheric fade into paper baseline
-    const footFade = ctx.createLinearGradient(0, mapBottom - 36, 0, mapBottom + 4);
+    const footFade = ctx.createLinearGradient(0, mapBottom - 44, 0, mapBottom + 4);
     footFade.addColorStop(0, rgbaStr(folioRgb, 0));
-    footFade.addColorStop(1, rgbaStr(folioRgb, 0.82));
+    footFade.addColorStop(1, rgbaStr(folioRgb, 0.86));
     ctx.fillStyle = footFade;
-    ctx.fillRect(mapX, mapBottom - 36, mapW, 42);
+    ctx.fillRect(mapX, mapBottom - 44, mapW, 48);
   }
 
   // Exact 3D-projected ascent constellation pins directly on the mountain slopes
+  const surfElev = (nx, ny) => typeof sampleBirdElevation === "function" ? sampleBirdElevation(nx, ny) : getElevation(nx, ny);
   const plotted = STATE.works.filter(w => w.status !== "未踏" || w.pinned);
   for (const w of plotted) {
-    let px, py;
+    const nx = w.nx || 0, ny = w.ny || 0;
+    const sAlt = surfElev(nx, ny);
+    // Skip pins that fall outside the tapered mountain silhouette
+    if (sAlt <= 28) continue;
+    let px, py, basePx, basePy;
     if (snap?.project) {
-      const nx = w.nx || 0, ny = w.ny || 0;
-      const alt = Math.max(getElevation(nx, ny), Number(w.z || w.altitude || 500));
-      const pt = snap.project(nx, ny, alt + 28);
+      const alt = Math.max(sAlt, Math.min(2457, Number(w.z || w.altitude || 500)));
+      const pt = snap.project(nx, ny, alt + 22);
+      const bpt = snap.project(nx, ny, sAlt);
       px = mapX + pt.x;
       py = mapTop + pt.y;
+      basePx = mapX + bpt.x;
+      basePy = mapTop + bpt.y;
     } else {
       px = mapX + Math.max(0.04, Math.min(0.96, (w.x || MAP_W / 2) / MAP_W)) * mapW;
       py = mapBottom - 8 - Math.max(0.04, Math.min(0.90, (Number(w.altitude) || 500) / 2457)) * (mapH * 0.88);
+      basePx = px; basePy = py;
     }
     const col = (w.status === "殿堂" || w.pinned) ? gold : (w.status === "踏破済" ? accent : seal);
-    ctx.globalAlpha = 0.36; ctx.fillStyle = col;
+    if (w.pinned && Math.hypot(px - basePx, py - basePy) > 3) {
+      ctx.globalAlpha = 0.55; ctx.strokeStyle = col; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(basePx, basePy); ctx.lineTo(px, py); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.34; ctx.fillStyle = col;
     ctx.beginPath(); ctx.arc(px, py, w.pinned ? 9.5 : 6, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = 1; ctx.fillStyle = col;
     ctx.beginPath(); ctx.arc(px, py, w.pinned ? 3.5 : 2.5, 0, Math.PI * 2); ctx.fill();
@@ -376,17 +414,17 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     ctx.stroke();
   }
 
-  // Exact 3D-projected summit markers with collision avoidance & altitude readout
+  // Exact 3D-projected summit markers with collision avoidance
   if (typeof PARNASSUS_PEAKS !== "undefined" && snap?.project) {
     ctx.save();
-    const pkItems = PARNASSUS_PEAKS.slice(0, isLand ? 4 : 5).map(pk => {
-      const elev = Math.max(pk.maxAlt, getElevation(pk.nx, pk.ny));
-      const pt = snap.project(pk.nx, pk.ny, elev + 45);
+    const pkItems = PARNASSUS_PEAKS.slice(0, isLand ? 4 : 6).map(pk => {
+      const elev = Math.max(surfElev(pk.nx, pk.ny), pk.maxAlt * 0.92);
+      const pt = snap.project(pk.nx, pk.ny, elev + 38);
       return { pk, elev: Math.round(elev), x: mapX + pt.x, y: mapTop + pt.y, z: pt.z };
     }).sort((a, b) => a.z - b.z);
 
     const placed = [];
-    const offsets = [[0, -14], [0, -28], [-38, -16], [38, -16], [-52, -28], [52, -28], [0, -42]];
+    const offsets = [[0, -14], [0, -28], [-40, -16], [40, -16], [-56, -28], [56, -28], [0, -42], [-64, -10], [64, -10]];
     pkItems.forEach(item => {
       const lbl = `${item.pk.short}`;
       ctx.font = '600 10.5px "Shippori Mincho", "Noto Serif JP", serif';
@@ -394,7 +432,7 @@ async function drawExLibrisCanvas(orientation, customQuote) {
       let lx = item.x, ly = item.y - 14;
       for (const [ox, oy] of offsets) {
         const tx = Math.max(mapX + lw * 0.5 + 4, Math.min(mapX + mapW - lw * 0.5 - 4, item.x + ox));
-        const ty = Math.max(mapTop + 14, Math.min(mapBottom - 16, item.y + oy));
+        const ty = Math.max(mapTop + 14, Math.min(mapBottom - 20, item.y + oy));
         const rect = { x1: tx - lw * 0.5, x2: tx + lw * 0.5, y1: ty - 14, y2: ty + 6 };
         if (!placed.some(r => rect.x1 < r.x2 && rect.x2 > r.x1 && rect.y1 < r.y2 && rect.y2 > r.y1)) {
           lx = tx; ly = ty; placed.push(rect); break;
@@ -416,21 +454,22 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     ctx.restore();
   }
 
-  // Reached Altitude Pill Tag (cleanly framed on right edge so it never blurs into ridges)
+  // Reached Altitude Pill Tag (cleanly anchored on bottom-right above survey rule)
   if (maxAlt > 0) {
     ctx.save();
     const tagTxt = `REACHED  ${maxAlt.toLocaleString("en-US")} m`;
     ctx.font = '600 10.5px "IBM Plex Mono", monospace';
-    const tw = ctx.measureText(tagTxt).width + 16;
+    const tw = ctx.measureText(tagTxt).width + 24;
     const tx = mapX + mapW - tw - 4;
-    const ty = mapBottom - 30;
-    ctx.fillStyle = rgbaStr(folioRgb, 0.88);
+    const ty = mapBottom - 28;
+    ctx.fillStyle = rgbaStr(folioRgb, 0.90);
     ctx.strokeStyle = rgbaStr(accentRgb, 0.85);
     ctx.lineWidth = 1.1;
-    ctx.beginPath(); ctx.roundRect(tx, ty, tw, 20, 3); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(tx, ty, tw, 21, 3); ctx.fill(); ctx.stroke();
     ctx.fillStyle = accent;
-    ctx.textAlign = "center";
-    ctx.fillText(tagTxt, tx + tw / 2, ty + 13.5);
+    ctx.beginPath(); ctx.arc(tx + 9, ty + 10.5, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.textAlign = "left";
+    ctx.fillText(tagTxt, tx + 16, ty + 14);
     ctx.restore();
   }
   ctx.restore();
@@ -475,12 +514,14 @@ async function drawExLibrisCanvas(orientation, customQuote) {
   ctx.fillText(brand.name, W / 2, pad + (isLand ? 110 : 142));
   ctx.restore();
 
+  // Avoid duplicating "ATHENAEUM" when main title already reads "ATHENAEUM"
+  const subLeft = brand.name === "ATHENAEUM" ? "38°32'N 22°37'E" : "ATHENAEUM";
   ctx.fillStyle = st === "sf-edition" ? desk : inkSoft;
   ctx.font = `${isLand ? 14 : 15.5}px "IBM Plex Mono", "Shippori Mincho", "Noto Serif JP", serif`;
-  ctx.fillText(`${st === "sf-edition" ? "❶  " : ""}ATHENAEUM  ·  ${STYLE_LABELS[st] || st}  ·  ${new Date().toISOString().slice(0, 10)}`, W / 2, pad + (isLand ? 147 : 180));
+  ctx.fillText(`${st === "sf-edition" ? "❶  " : ""}${subLeft}  ·  ${STYLE_LABELS[st] || st}  ·  ${new Date().toISOString().slice(0, 10)}`, W / 2, pad + (isLand ? 147 : 180));
 
   // 4-Stat Ruled Bar
-  const statY = isLand ? 248 : 340;
+  const statY = isLand ? 248 : 334;
   const stats = [
     ["蔵書数", `${STATE.works.length} 冊`],
     ["到達標高", `${maxAlt.toLocaleString("en-US")} m`],
@@ -501,16 +542,13 @@ async function drawExLibrisCanvas(orientation, customQuote) {
   });
 
   // Divider with cultural glyph
-  const divY = statY + (isLand ? 52 : 64);
+  const divY = statY + (isLand ? 50 : 60);
   ctx.strokeStyle = gold; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(W / 2 - 220, divY); ctx.lineTo(W / 2 - 24, divY); ctx.moveTo(W / 2 + 24, divY); ctx.lineTo(W / 2 + 220, divY); ctx.stroke();
   ctx.fillStyle = gold; ctx.font = "16px serif"; ctx.fillText(gGlyph, W / 2, divY + 5);
 
-  // Decorative Quote with Japanese Kinsoku (prevents orphan closing brackets/punctuation)
-  const qFontSize = isLand ? 20.5 : 24, lineH = isLand ? 33 : 40;
-  ctx.fillStyle = gold; ctx.globalAlpha = 0.40; ctx.font = `600 ${isLand ? 50 : 60}px "Cormorant Garamond", serif`;
-  ctx.fillText("“", W / 2 - (isLand ? 350 : 280), divY + (isLand ? 44 : 58));
-  ctx.globalAlpha = 1;
+  // Decorative Quote with Japanese Kinsoku & dynamically aligned opening quotation mark
+  const qFontSize = isLand ? 20.5 : 23.5, lineH = isLand ? 32 : 38;
   ctx.fillStyle = ink; ctx.font = `italic ${qFontSize}px "Shippori Mincho", "Noto Serif JP", serif`;
 
   const maxW = W - pad * 2 - 156;
@@ -540,8 +578,19 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     lines[lines.length - 1] += tail;
   }
 
-  const visibleLines = lines.slice(0, isLand ? 2 : 4);
-  const qStartY = divY + (isLand ? 46 : 64);
+  const visibleLines = lines.slice(0, isLand ? 2 : 3);
+  const qStartY = divY + (isLand ? 44 : 58);
+  const firstLineW = visibleLines.length ? ctx.measureText(visibleLines[0]).width : 200;
+
+  ctx.save();
+  ctx.fillStyle = gold; ctx.globalAlpha = 0.36; ctx.font = `600 ${isLand ? 48 : 56}px "Cormorant Garamond", serif`;
+  ctx.textAlign = "right";
+  const qMarkX = Math.max(pad + 54, W / 2 - firstLineW * 0.5 - 6);
+  ctx.fillText("“", qMarkX, qStartY - 4);
+  ctx.restore();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = ink; ctx.font = `italic ${qFontSize}px "Shippori Mincho", "Noto Serif JP", serif`;
   visibleLines.forEach((ln, i) => ctx.fillText(ln, W / 2, qStartY + i * lineH));
 
   let afterQuoteY = qStartY + visibleLines.length * lineH;
@@ -554,7 +603,7 @@ async function drawExLibrisCanvas(orientation, customQuote) {
 
   // 5. Six-Peak Domain Survey Bars (Portrait)
   if (!isLand && typeof PARNASSUS_PEAKS !== "undefined") {
-    const barTop = Math.min(mapTop - 134, Math.max(afterQuoteY + 24, 578));
+    const barTop = Math.min(mapTop - 134, Math.max(afterQuoteY + 22, 562));
     const gridW = W - pad * 2 - 104;
     const gridX = (W - gridW) / 2;
     const cellW = (gridW - 36) / 2;
@@ -565,6 +614,19 @@ async function drawExLibrisCanvas(orientation, customQuote) {
     ctx.fillStyle = gold;
     ctx.font = '600 11px "IBM Plex Mono", monospace';
     ctx.fillText("RIDGE SURVEY // 6-PEAK DISTRIBUTION", gridX, barTop - 14);
+
+    // Compact legend on right side of survey header
+    ctx.font = '500 10px "Shippori Mincho", "Noto Serif JP", serif';
+    ctx.textAlign = "right";
+    ctx.fillStyle = inkFaint;
+    ctx.fillText("蔵書", gridX + gridW, barTop - 14);
+    ctx.fillStyle = rgbaStr(goldRgb, 0.58);
+    ctx.fillRect(gridX + gridW - 36, barTop - 21, 9, 5.5);
+    ctx.fillStyle = inkFaint;
+    ctx.fillText("踏破", gridX + gridW - 44, barTop - 14);
+    ctx.fillStyle = accent;
+    ctx.fillRect(gridX + gridW - 80, barTop - 21, 9, 5.5);
+
     ctx.strokeStyle = rgbaStr(ruleRgb, 0.55);
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(gridX, barTop - 7); ctx.lineTo(gridX + gridW, barTop - 7); ctx.stroke();
@@ -589,12 +651,14 @@ async function drawExLibrisCanvas(orientation, customQuote) {
       ctx.fillText(`${doneIn}/${worksIn.length}`, bx + cellW, by + 12);
 
       ctx.fillStyle = rgbaStr(inkRgb, 0.14);
-      ctx.fillRect(bx, by + 18, cellW, 5.5);
-      ctx.fillStyle = rgbaStr(goldRgb, 0.52);
-      ctx.fillRect(bx, by + 18, cellW * ratio, 5.5);
+      ctx.beginPath(); ctx.roundRect(bx, by + 18, cellW, 5.5, 2.5); ctx.fill();
+      if (ratio > 0) {
+        ctx.fillStyle = rgbaStr(goldRgb, 0.52);
+        ctx.beginPath(); ctx.roundRect(bx, by + 18, Math.max(4, cellW * ratio), 5.5, 2.5); ctx.fill();
+      }
       if (doneRatio > 0) {
         ctx.fillStyle = accent;
-        ctx.fillRect(bx, by + 18, cellW * doneRatio, 5.5);
+        ctx.beginPath(); ctx.roundRect(bx, by + 18, Math.max(4, cellW * doneRatio), 5.5, 2.5); ctx.fill();
       }
     });
     ctx.restore();
