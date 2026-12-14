@@ -851,3 +851,66 @@ body.view-sp[data-theme="three-body"] .folio-art-layer .art-math-plate,
 body.view-sp[data-theme="siracusa-masquerade"] .folio-art-layer .art-math-plate {
   opacity: 0.56 !important;
 }
+
+/* === V13 MATH PLATE CRISPNESS & INTENSITY 220% === */
+/* Prevent CSS opacity clamping at 1.0 so slider 100%~220% actively sharpens & deepens math plates */
+.folio-art-layer {
+  opacity: min(1, var(--ath-art-opacity, 1)) !important;
+}
+.folio-art-layer .art-tex-overlay {
+  opacity: clamp(0.14, calc(0.36 * var(--ath-intensity-scale, 1)), 0.72) !important;
+}
+.folio-art-layer .art-photo-wrap {
+  opacity: clamp(0.25, calc(0.86 * var(--ath-intensity-scale, 1)), 1) !important;
+}
+.folio-art-layer .art-math-plate {
+  opacity: clamp(0.30, calc(0.88 * var(--ath-intensity-scale, 1)), 1) !important;
+  filter:
+    contrast(calc(1.10 + max(0, var(--ath-intensity-scale, 1) - 0.75) * 0.34))
+    brightness(calc(1.0 - max(0, var(--ath-intensity-scale, 1) - 1.0) * 0.24))
+    saturate(calc(1.06 + max(0, var(--ath-intensity-scale, 1) - 1.0) * 0.24)) !important;
+}
+body[data-theme="midnight-indigo"] .folio-art-layer .art-math-plate,
+body[data-theme="tundra-aurora"] .folio-art-layer .art-math-plate,
+body[data-theme="aegir-abyss"] .folio-art-layer .art-math-plate,
+body[data-theme="three-body"] .folio-art-layer .art-math-plate,
+body[data-theme="siracusa-masquerade"] .folio-art-layer .art-math-plate {
+  mix-blend-mode: screen;
+  opacity: clamp(0.34, calc(0.86 * var(--ath-intensity-scale, 1)), 1) !important;
+  filter:
+    contrast(calc(1.10 + max(0, var(--ath-intensity-scale, 1) - 0.75) * 0.26))
+    brightness(calc(1.10 + max(0, var(--ath-intensity-scale, 1) - 1.0) * 0.34))
+    saturate(calc(1.08 + max(0, var(--ath-intensity-scale, 1) - 1.0) * 0.22)) !important;
+}
+/* Open up right side of readability veil so mathematical plates stay razor-sharp */
+.folio-art-layer .art-readability-veil {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--folio) 80%, transparent) 0%,
+    color-mix(in srgb, var(--folio) 50%, transparent) 44%,
+    color-mix(in srgb, var(--folio) 10%, transparent) 74%,
+    transparent 94%
+  ) !important;
+}
+@media (max-width: 780px) {
+  .folio-art-layer .art-math-plate {
+    opacity: clamp(0.34, calc(0.78 * var(--ath-intensity-scale, 1)), 0.98) !important;
+  }
+  body[data-theme="midnight-indigo"] .folio-art-layer .art-math-plate,
+  body[data-theme="tundra-aurora"] .folio-art-layer .art-math-plate,
+  body[data-theme="aegir-abyss"] .folio-art-layer .art-math-plate,
+  body[data-theme="three-body"] .folio-art-layer .art-math-plate,
+  body[data-theme="siracusa-masquerade"] .folio-art-layer .art-math-plate {
+    opacity: clamp(0.36, calc(0.82 * var(--ath-intensity-scale, 1)), 0.98) !important;
+  }
+}
+body.view-sp .folio-art-layer .art-math-plate {
+  opacity: clamp(0.34, calc(0.78 * var(--ath-intensity-scale, 1)), 0.98) !important;
+}
+body.view-sp[data-theme="midnight-indigo"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="tundra-aurora"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="aegir-abyss"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="three-body"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="siracusa-masquerade"] .folio-art-layer .art-math-plate {
+  opacity: clamp(0.36, calc(0.82 * var(--ath-intensity-scale, 1)), 0.98) !important;
+}

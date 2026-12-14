@@ -248,8 +248,12 @@ const STYLE_HEADER_MOTTO = {
   "siracusa-carnival": "CASE 00278 // CARNEVALE",
   astrolabe: "PLANISPHAERIUM · AZIMUTH"
 };
+function resolveStyleBrand(st) {
+  if (st === "sagrada-gaudi") return { name: "ATHENAEUM", dir: "ltr", showLatinTag: false };
+  return getStyleBrand(st);
+}
 function updateBrandHeader() {
-  const b = getStyleBrand(STATE.style);
+  const b = resolveStyleBrand(STATE.style);
   const nameEl = $("brandName"), subEl = $("brandSub"), tagEl = $("brandLatinTag"), mottoEl = $("brandMottoPill");
   if (nameEl) {
     nameEl.textContent = b.name;
@@ -266,9 +270,9 @@ function updateBrandHeader() {
 function renderAppearancePreview() {
   const slot = $("appearancePreviewSlot");
   if (!slot) return;
-  const b = getStyleBrand(STATE.style), g = dividerGlyph();
+  const b = resolveStyleBrand(STATE.style), g = dividerGlyph();
   const sfMark = STATE.arch === "drafting-sf" ? "A" : "";
-  const extraHint = STATE.style === "kjerag" ? " · HALO & BELL" : STATE.style === "lone-trail" ? " · ORBITAL ∞±" : STATE.style === "siracusa-carnival" ? " · CASE 00278" : "";
+  const extraHint = STATE.style === "kjerag" ? " · HALO & BELL" : STATE.style === "lone-trail" ? " · ORBITAL ∞±" : STATE.style === "siracusa-carnival" ? " · CASE 00278" : STATE.style === "sagrada-gaudi" ? " · SAGRADA" : "";
   slot.innerHTML = `<div class="arch-frieze" style="margin-bottom:6px" aria-hidden="true"></div>
   <div class="codex-folio preview-folio" data-watermark="${sfMark}">
     ${window.ATH_ART ? window.ATH_ART.buildFolioArtLayerHtml(STATE.style, { id: "preview-" + STATE.style, title: "ATHENAEUM", altitude: 500 }) : ""}

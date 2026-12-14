@@ -88,7 +88,7 @@ function loadVisCfg() {
       return {
         photoOverlay: raw.photoOverlay !== false,
         mathOverlay: raw.mathOverlay !== false,
-        intensity: Math.max(0.35, Math.min(1.5, Number(raw.intensity) || 1.0)),
+        intensity: Math.max(0.35, Math.min(2.2, Number(raw.intensity) || 1.0)),
         mathModel: m,
         mathFinish: f
       };
@@ -2056,6 +2056,17 @@ function renderMathPlateDataUrl(modelId, variant, pal, finish, seed) {
   try {
     drawer(ctx, pal, variant);
     applyPlatePrintFinish(ctx, pal, fin, seed);
+    /* V13_ALPHA_CRISP_BOOST */
+    const imgData = ctx.getImageData(0, 0, cv.width, cv.height);
+    const d = imgData.data;
+    for (let i = 3; i < d.length; i += 4) {
+      const a = d[i];
+      if (a > 0) {
+        const boosted = Math.pow(a / 255, 0.76) * 326;
+        d[i] = boosted > 255 ? 255 : (boosted | 0);
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
   } catch (err) {
     console.warn("[ATH_ART] math plate render error:", modelId, err);
   }
@@ -2325,7 +2336,7 @@ function renderVisualSettingsPanel(container, onChange) {
       </div>
       <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--ink-soft);">
         <span>質感・図版の濃さ：<strong data-vis-pct>${pct}%</strong></span>
-        <input type="range" data-vis="intensity" min="0.35" max="1.5" step="0.05" value="${VIS_CFG.intensity}">
+        <input type="range" data-vis="intensity" min="0.35" max="2.2" step="0.05" value="${VIS_CFG.intensity}">
       </label>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;">
         <label style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--rule-strong);background:var(--desk);color:var(--ink);font-size:11px;cursor:pointer;">
@@ -2366,7 +2377,7 @@ function renderVisualSettingsPanel(container, onChange) {
     notify("版画の質感仕上げを更新しました。");
   });
   el.querySelector('[data-vis="intensity"]')?.addEventListener("input", e => {
-    VIS_CFG.intensity = Math.max(0.35, Math.min(1.5, Number(e.target.value) || 1.0));
+    VIS_CFG.intensity = Math.max(0.35, Math.min(2.2, Number(e.target.value) || 1.0));
     const pEl = el.querySelector("[data-vis-pct]");
     if (pEl) pEl.textContent = `${Math.round(VIS_CFG.intensity * 100)}%`;
     saveVisCfg();
