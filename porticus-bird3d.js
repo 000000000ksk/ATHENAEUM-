@@ -294,27 +294,21 @@ uniform vec3 uRockCol, uMeadowCol, uSnowCol, uRimCol;
 uniform vec3 uMinorCol, uMajorCol, uActiveCol, uViewDir;
 uniform float uIsLight, uSnapAlt, uLod, uShowContours;
 
-// 3-octave ridged multifractal micro-relief for realistic alpine granite cliffs & snow couloirs
+// Fast 1-tap 2-octave ridged relief (9x lighter ALU for smooth 60fps rotation)
 float ridgedMicro(vec2 p) {
-  vec2 w = p + 0.018 * vec2(sin(p.y * 28.0), cos(p.x * 26.0));
-  float r1 = 1.0 - abs(sin(w.x * 38.0 + cos(w.y * 31.0) * 1.1) * cos(w.y * 35.0 - sin(w.x * 29.0) * 1.05));
-  float r2 = 1.0 - abs(sin(w.x * 86.0 - w.y * 74.0 + 1.3) * cos(w.x * 68.0 + w.y * 82.0 - 0.7));
-  float r3 = 1.0 - abs(sin(w.x * 168.0 + w.y * 144.0 - 0.8) * cos(w.y * 156.0 - w.x * 132.0 + 0.4));
-  return r1 * r1 * 0.52 + r2 * r2 * 0.32 + r3 * r3 * 0.16;
+  float r1 = 1.0 - abs(sin(p.x * 42.0 + p.y * 19.0) * cos(p.y * 39.0 - p.x * 17.0));
+  float r2 = 1.0 - abs(sin(p.x * 94.0 - p.y * 82.0 + 1.1) * cos(p.x * 76.0 + p.y * 88.0));
+  return r1 * r1 * 0.64 + r2 * r2 * 0.36;
 }
 
 void main() {
   float h = vElev;
   if (h <= 3.0) discard;
 
-  float g0 = ridgedMicro(vUv);
-  float gX = ridgedMicro(vUv + vec2(0.0018, 0.0)) - g0;
-  float gY = ridgedMicro(vUv + vec2(0.0, 0.0018)) - g0;
-
   vec3 baseN = normalize(vNorm);
   float slopeRaw = clamp(1.0 - baseN.z, 0.0, 1.0);
-  // Stronger micro-normal perturbation on steep rock cliffs, smoother on snowfields
-  vec3 N = normalize(baseN + vec3(-gX, -gY, 0.0) * (0.45 + slopeRaw * 1.45));
+  float g0 = ridgedMicro(vUv);
+  ${(isGl2 || hasDeriv) ? "vec2 dg = vec2(dFdx(g0), dFdy(g0)); vec3 N = uLod > 0.1 ? baseN : normalize(baseN + vec3(-dg.x, -dg.y, 0.0) * (1.8 + slopeRaw * 4.2));" : "vec3 N = baseN;"}
 
   vec3 L = normalize(vec3(-0.72, -0.38, 0.58));
   vec3 V = normalize(uViewDir);
@@ -854,8 +848,9 @@ function drawBird3dCanvas(ctrl) {
     kjeragHalo = { hx: lp.x, hy: Math.max(hr * 0.46, Math.min(H * 0.48, lp.y + hr * 0.16)), hr };
   }
 
-  // LAYER 1: Render 224x224 WebGL terrain (auto fallback to Canvas 2D only if WebGL unavailable)
-  const usedWebGL = drawBirdTerrainWebGL(ctrl.glState, ctrl.glCanvas, W, H, dpr, pal, {
+  // LAYER 1: Render 160x160 WebGL terrain (adaptive drag DPR for silky 60fps rotation)
+  const glDpr = lod ? Math.min(dpr, 1.25) : dpr;
+  const usedWebGL = drawBirdTerrainWebGL(ctrl.glState, ctrl.glCanvas, W, H, glDpr, pal, {
     cosY, sinY, cosP, sinP, cx, cy, baseScale, snapAlt, lod, showContours: true
   });
 
@@ -967,11 +962,20 @@ function drawBird3dCanvas(ctrl) {
   const pinList = [];
   for (let wi = 0; wi < STATE.works.length; wi++) {
     const w = STATE.works[wi];
-    const nx = w.nx || 0, ny = w.ny || 0;
-    const surfAlt = getBirdSurfaceAlt(nx, ny);
-    const alt = Math.max(surfAlt, Math.min(2457, Number(w.z || w.altitude || 500)));
-    const pt = proj(nx, ny, alt + 22);
-    const basePt = proj(nx, ny, surfAlt);
+    let nx = w.nx || 0, ny = w.ny || 0;
+    let surfAlt = getBirdSurfaceAlt(nx, ny);
+    // If a cached coordinate sits outside the tapered foothill rim, gently nudge inward onto solid terrain
+    if (surfAlt < 16) {
+      for (let step = 1; step <= 8 && surfAlt < 18; step++) {
+        const shrink = 1 - step * 0.045;
+        const tx = nx * shrink, ty = ny * shrink;
+        const th = getBirdSurfaceAlt(tx, ty);
+        if (th > surfAlt) { nx = tx; ny = ty; surfAlt = th; }
+      }
+    }
+    const alt = Math.max(12, surfAlt);
+    const pt = proj(nx, ny, alt + 16);
+    const basePt = proj(nx, ny, alt);
     const hidden = isBirdPinOccluded(nx, ny, alt, sinY, cosY, tanP);
     const isAct = activeWork?.id === w.id || STATE.loupeWorkId === w.id;
     const ridgeMatch = !focusRidge || w.domain === focusRidge;
