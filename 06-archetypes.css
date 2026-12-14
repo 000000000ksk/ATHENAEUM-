@@ -226,16 +226,17 @@ body[data-theme="siracusa-masquerade"] .codex-folio::after {
 }
 
 /* ============================================================================
-   LATERANO REFINEMENT (『命ある者の旅』PV: Sunlit Alabaster x Gilded Halo x Prism Lapis)
-   No busy frieze band; gilded cathedral splendor & copperplate-unified rose-window mark
+   LATERANO REFINEMENT (『命ある者の旅』PV: Opalescent Pearl-Silver x Cathedral Ultramarine x Prism)
+   A 70% (Stained-Glass Prism Crown & Diagonal Light) + B 30% (PCS Optical Reticles & Top-Left Rose Astrolabe)
    ============================================================================ */
 html[data-arch="sacred-geo"] body[data-style="laterano"],
 body[data-style="laterano"] {
+  background-color: #eef2f8 !important;
   background-image:
-    radial-gradient(ellipse 68% 42% at 14% 0%, rgba(212,160,44,.14) 0%, transparent 62%),
-    radial-gradient(ellipse 64% 46% at 88% 6%, rgba(29,78,216,.11) 0%, transparent 60%),
-    radial-gradient(ellipse 52% 38% at 50% 100%, rgba(214,54,38,.05) 0%, transparent 65%),
-    linear-gradient(125deg, rgba(255,254,250,.72) 0%, transparent 38%, rgba(212,160,44,.06) 64%, transparent 100%) !important;
+    linear-gradient(128deg, transparent 36%, rgba(94,194,242,.11) 48%, rgba(167,139,250,.09) 55%, rgba(240,194,75,.09) 61%, rgba(229,86,103,.08) 67%, transparent 79%),
+    radial-gradient(ellipse 64% 46% at 10% 4%, rgba(45,70,184,.12) 0%, transparent 60%),
+    radial-gradient(ellipse 58% 42% at 92% 8%, rgba(94,194,242,.11) 0%, transparent 58%),
+    radial-gradient(ellipse 68% 36% at 50% 100%, rgba(229,86,103,.075) 0%, transparent 64%) !important;
   background-attachment: fixed !important;
 }
 body[data-style="laterano"].is-quiet {
@@ -243,23 +244,23 @@ body[data-style="laterano"].is-quiet {
 }
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .arch-frieze,
-body[data-style="laterano"] .arch-frieze {
+body[data-style="laterano"] .arch-frieze,
+html[data-arch="sacred-geo"] body[data-style="laterano"] .rosette,
+body[data-style="laterano"] .rosette {
   display: none !important;
   height: 0 !important;
-  min-height: 0 !important;
   border: none !important;
   background: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
 }
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .site-header,
 body[data-style="laterano"] .site-header {
-  background: linear-gradient(180deg, #ffffff 0%, #fdfbf5 100%) !important;
-  border-bottom: 1.5px solid #151822 !important;
-  box-shadow: 0 2px 0 #fffefa, 0 4px 0 #d4a02c, 0 8px 24px rgba(212,160,44,.10) !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f5f8fd 100%) !important;
+  border-bottom: 1.5px solid #151926 !important;
+  box-shadow: 0 2px 0 #fcfdff, 0 4px 0 #cfa034, 0 10px 26px rgba(45,70,184,.08) !important;
 }
 
+/* Keep the beloved obsidian -> cobalt -> sacred gold ATHENAEUM logo */
 html[data-arch="sacred-geo"] body[data-style="laterano"] .brand-name,
 body[data-style="laterano"] .brand-name {
   background: linear-gradient(115deg, #141722 0%, #1d4ed8 46%, #b68318 76%, #141722 100%);
@@ -270,14 +271,14 @@ body[data-style="laterano"] .brand-name {
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .motto-chip,
 body[data-style="laterano"] .motto-chip {
-  border: 1px solid #d4a02c !important;
-  border-left: 3px solid #1d4ed8 !important;
-  background: linear-gradient(90deg, rgba(212,160,44,.12) 0%, #fffefa 52%, rgba(29,78,216,.07) 100%) !important;
-  color: #141722 !important;
+  border: 1px solid #151926 !important;
+  border-left: 3px solid #2d46b8 !important;
+  background: linear-gradient(90deg, rgba(45,70,184,.08) 0%, #fcfdff 54%, rgba(207,160,52,.11) 100%) !important;
+  color: #141824 !important;
   letter-spacing: 0.14em !important;
 }
 
-/* Gilded Cathedral Alabaster Frame: Stained-glass Prism Crown + Double Gold Filigree Corners */
+/* A70% Opalescent Stained-Glass Prism Crown + Diagonal Light Shaft & B30% Hairline Optical '+' Crosshairs */
 html[data-arch="sacred-geo"] body[data-style="laterano"] .codex-folio,
 html[data-arch="sacred-geo"] body[data-style="laterano"] .atlas-frame,
 html[data-arch="sacred-geo"] body[data-style="laterano"] .iwan-plaque,
@@ -286,54 +287,67 @@ body[data-style="laterano"] .atlas-frame,
 body[data-style="laterano"] .iwan-plaque {
   clip-path: none !important;
   border-radius: 0 !important;
-  border: 1px solid #151822 !important;
-  border-top: 3.5px solid #1d4ed8 !important;
-  border-image: linear-gradient(90deg, #d4a02c 0%, #1d4ed8 22%, #60a5fa 44%, #f0c24b 50%, #e05668 56%, #1d4ed8 78%, #d4a02c 100%) 1 0 0 0 !important;
-  background-color: #fffefa !important;
+  border: 1px solid #151926 !important;
+  border-top: 3.5px solid #2d46b8 !important;
+  border-image: linear-gradient(90deg, #cfa034 0%, #2d46b8 20%, #5ec2f2 40%, #a78bfa 55%, #e55667 72%, #cfa034 100%) 1 0 0 0 !important;
+  background-color: #fcfdff !important;
   background-image:
-    linear-gradient(#d4a02c, #d4a02c), linear-gradient(#d4a02c, #d4a02c),
-    linear-gradient(#d4a02c, #d4a02c), linear-gradient(#d4a02c, #d4a02c),
-    linear-gradient(#d4a02c, #d4a02c), linear-gradient(#d4a02c, #d4a02c),
-    linear-gradient(#d4a02c, #d4a02c), linear-gradient(#d4a02c, #d4a02c),
-    radial-gradient(ellipse 56% 40% at 90% 8%, rgba(212,160,44,.12) 0%, transparent 56%),
-    radial-gradient(ellipse 52% 40% at 10% 92%, rgba(29,78,216,.075) 0%, transparent 54%),
-    radial-gradient(ellipse 40% 30% at 50% 0%, rgba(240,194,75,.09) 0%, transparent 58%) !important;
+    /* 4-corner hairline optical '+' crosshairs (B 30%) */
+    linear-gradient(#cfa034, #cfa034), linear-gradient(#cfa034, #cfa034),
+    linear-gradient(#2d46b8, #2d46b8), linear-gradient(#2d46b8, #2d46b8),
+    linear-gradient(#2d46b8, #2d46b8), linear-gradient(#2d46b8, #2d46b8),
+    linear-gradient(#cfa034, #cfa034), linear-gradient(#cfa034, #cfa034),
+    /* Diagonal stained-glass opalescent prism light beam across card (A 70%) */
+    linear-gradient(132deg, transparent 42%, rgba(94,194,242,.065) 54%, rgba(167,139,250,.055) 61%, rgba(240,194,75,.065) 67%, rgba(229,86,103,.05) 73%, transparent 86%),
+    radial-gradient(ellipse 50% 38% at 92% 6%, rgba(45,70,184,.065) 0%, transparent 56%) !important;
   background-repeat: no-repeat !important;
   background-size:
-    18px 2px, 2px 18px,
-    18px 2px, 2px 18px,
-    18px 2px, 2px 18px,
-    18px 2px, 2px 18px,
-    100% 100%, 100% 100%, 100% 100% !important;
+    11px 1px, 1px 11px,
+    11px 1px, 1px 11px,
+    11px 1px, 1px 11px,
+    11px 1px, 1px 11px,
+    100% 100%, 100% 100% !important;
   background-position:
-    6px 6px, 6px 6px,
-    calc(100% - 6px) 6px, calc(100% - 6px) 6px,
-    6px calc(100% - 6px), 6px calc(100% - 6px),
-    calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) calc(100% - 6px),
-    0 0, 0 0, 0 0 !important;
+    8px 13px, 13px 8px,
+    calc(100% - 8px) 13px, calc(100% - 13px) 8px,
+    8px calc(100% - 13px), 13px calc(100% - 8px),
+    calc(100% - 8px) calc(100% - 13px), calc(100% - 13px) calc(100% - 8px),
+    0 0, 0 0 !important;
   box-shadow:
-    inset 0 0 0 4px #fffefa,
-    inset 0 0 0 5px rgba(212,160,44,.42),
-    inset 0 0 0 7px #fffefa,
-    inset 0 0 0 8px rgba(20,23,34,.10),
-    0 12px 30px rgba(180,136,42,.09),
-    0 4px 14px rgba(29,78,216,.06) !important;
+    inset 0 0 0 4px #fcfdff,
+    inset 0 0 0 5px rgba(207,160,52,.44),
+    inset 0 0 0 7px #fcfdff,
+    inset 0 0 0 8px rgba(45,70,184,.10),
+    0 12px 30px rgba(45,70,184,.08),
+    0 4px 12px rgba(207,160,52,.07) !important;
+}
+body[data-style="laterano"].is-quiet .codex-folio,
+body[data-style="laterano"].is-quiet .atlas-frame,
+body[data-style="laterano"].is-quiet .iwan-plaque {
+  background-image: none !important;
 }
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .work-card,
 body[data-style="laterano"] .work-card {
   clip-path: none !important;
   border-radius: 0 !important;
-  border: 1px solid rgba(212,160,44,.52) !important;
-  border-top: 2.5px solid #1d4ed8 !important;
-  background: linear-gradient(180deg, #fffefa 0%, #fcf9f0 100%) !important;
-  box-shadow: inset 0 0 0 3px #fffefa, inset 0 0 0 4px rgba(20,23,34,.08) !important;
+  border: 1px solid rgba(45,70,184,.26) !important;
+  border-top: 2.5px solid #2d46b8 !important;
+  background: linear-gradient(180deg, #fcfdff 0%, #f5f8fd 100%) !important;
+  box-shadow: inset 0 0 0 3px #fcfdff, inset 0 0 0 4px rgba(207,160,52,.22) !important;
+  transition: border-color .18s ease, box-shadow .18s ease !important;
 }
 html[data-arch="sacred-geo"] body[data-style="laterano"] .work-card:hover,
 body[data-style="laterano"] .work-card:hover {
-  border-color: #d4a02c !important;
-  border-top-color: #d4a02c !important;
-  box-shadow: inset 0 0 0 3px #fffefa, 0 8px 22px rgba(212,160,44,.16) !important;
+  border-color: #2d46b8 !important;
+  border-top-color: #cfa034 !important;
+  box-shadow: inset 0 0 0 3px #fcfdff, 0 8px 22px rgba(45,70,184,.13), 0 0 0 1px rgba(229,86,103,.22) !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="laterano"] .btn:hover,
+body[data-style="laterano"] .btn:hover {
+  border-color: #2d46b8 !important;
+  box-shadow: 0 0 0 1px rgba(94,194,242,.45), 0 4px 12px rgba(45,70,184,.12) !important;
 }
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .codex-folio::before,
@@ -341,42 +355,49 @@ body[data-style="laterano"] .codex-folio::before {
   left: 13px !important;
   width: 2px !important;
   background:
-    repeating-linear-gradient(180deg, #d4a02c 0 16px, transparent 16px 21px, #1d4ed8 21px 33px, transparent 33px 44px, rgba(214,54,38,.55) 44px 46px, transparent 46px 56px) !important;
-  opacity: .78 !important;
+    repeating-linear-gradient(180deg, #2d46b8 0 18px, transparent 18px 23px, #cfa034 23px 34px, transparent 34px 44px, rgba(229,86,103,.65) 44px 46px, transparent 46px 56px) !important;
+  opacity: .72 !important;
 }
 
-/* Copperplate-Unified Cathedral Rose-Window & Halo Astrolabe Engraving (soft radial mask, multiply blend) */
+/* High-Density Copperplate Rose-Window & Hex-Prism Astrolabe Engraving in TOP-LEFT corner (never collides with bottom-right math plate or buttons!) */
 html[data-arch="sacred-geo"] body[data-style="laterano"] .codex-folio::after,
 body[data-style="laterano"] .codex-folio::after {
   content: "" !important;
   position: absolute !important;
-  right: 12px !important;
-  bottom: 10px !important;
-  width: 132px !important;
-  height: 132px !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 224px !important;
+  height: 224px !important;
   pointer-events: none !important;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 140'%3E%3Cg fill='none'%3E%3Ccircle cx='70' cy='70' r='58' stroke='%23b68318' stroke-width='.75' stroke-opacity='.65'/%3E%3Ccircle cx='70' cy='70' r='53' stroke='%231d4ed8' stroke-width='.55' stroke-dasharray='1.5 2.5' stroke-opacity='.58'/%3E%3Ccircle cx='70' cy='70' r='44' stroke='%23b68318' stroke-width='.7' stroke-opacity='.55'/%3E%3Ccircle cx='70' cy='70' r='28' stroke='%23141722' stroke-width='.55' stroke-opacity='.40'/%3E%3Ccircle cx='70' cy='70' r='12' stroke='%23b68318' stroke-width='.75' stroke-opacity='.62'/%3E%3Cpath d='M70 12L78 58L124 70L78 82L70 128L62 82L16 70L62 58Z' stroke='%23b68318' stroke-width='.6' stroke-opacity='.48'/%3E%3Cpath d='M29 29L111 111M111 29L29 111M70 6V134M6 70H134' stroke='%231d4ed8' stroke-width='.45' stroke-opacity='.34'/%3E%3Ccircle cx='70' cy='12' r='2.4' fill='%23fffefa' stroke='%231d4ed8' stroke-width='.8'/%3E%3Ccircle cx='128' cy='70' r='2.4' fill='%23fffefa' stroke='%23b68318' stroke-width='.8'/%3E%3Ccircle cx='70' cy='128' r='2.4' fill='%23fffefa' stroke='%23141722' stroke-width='.75'/%3E%3Ccircle cx='12' cy='70' r='2.4' fill='%23fffefa' stroke='%23d63626' stroke-width='.8'/%3E%3Cpath d='M48 76 Q59 54 70 63 Q81 54 92 76 Q81 69 70 76 Q59 69 48 76 Z' stroke='%23b68318' stroke-width='.8' stroke-opacity='.68'/%3E%3Ctext x='70' y='51' text-anchor='middle' font-family='Cinzel,Georgia,serif' font-size='7.8' letter-spacing='3.4' fill='%23141722' fill-opacity='.52'%3ELEX%3C/text%3E%3Ctext x='70' y='96' text-anchor='middle' font-family='IBM Plex Mono,monospace' font-size='5.6' letter-spacing='1.8' fill='%231d4ed8' fill-opacity='.56'%3EORDO · LUX%3C/text%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat !important;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http://www.w3.org/2000/svg'%20viewBox%3D'0%200%20240%20240'%3E%3Cg%20fill%3D'none'%3E%3Ccircle%20cx%3D'10.0'%20cy%3D'10.0'%20r%3D'34'%20stroke%3D'%23b68318'%20stroke-width%3D'0.7'%20stroke-opacity%3D'0.58'/%3E%3Ccircle%20cx%3D'10.0'%20cy%3D'10.0'%20r%3D'46'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.45'%20stroke-dasharray%3D'2%202.5'/%3E%3Ccircle%20cx%3D'10.0'%20cy%3D'10.0'%20r%3D'66'%20stroke%3D'%23b68318'%20stroke-width%3D'0.65'%20stroke-opacity%3D'0.55'/%3E%3Ccircle%20cx%3D'10.0'%20cy%3D'10.0'%20r%3D'92'%20stroke%3D'%23181c2c'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.36'/%3E%3Ccircle%20cx%3D'10.0'%20cy%3D'10.0'%20r%3D'118'%20stroke%3D'%23b68318'%20stroke-width%3D'0.75'%20stroke-opacity%3D'0.62'/%3E%3Ccircle%20cx%3D'10.0'%20cy%3D'10.0'%20r%3D'124'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.5'%20stroke-opacity%3D'0.5'%20stroke-dasharray%3D'1.5%202'/%3E%3Ccircle%20cx%3D'10.0'%20cy%3D'10.0'%20r%3D'150'%20stroke%3D'%23b68318'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.46'/%3E%3Ccircle%20cx%3D'10.0'%20cy%3D'10.0'%20r%3D'178'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.38'%20stroke-dasharray%3D'3%203'/%3E%3Ccircle%20cx%3D'10.0'%20cy%3D'10.0'%20r%3D'204'%20stroke%3D'%23181c2c'%20stroke-width%3D'0.38'%20stroke-opacity%3D'0.26'/%3E%3Cline%20x1%3D'128.0'%20y1%3D'10.0'%20x2%3D'137.5'%20y2%3D'10.0'%20stroke%3D'%23181c2c'%20stroke-width%3D'0.65'%20stroke-opacity%3D'0.55'/%3E%3Cline%20x1%3D'127.9'%20y1%3D'15.1'%20x2%3D'130.9'%20y2%3D'15.3'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'127.6'%20y1%3D'20.3'%20x2%3D'133.0'%20y2%3D'20.8'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'127.0'%20y1%3D'25.4'%20x2%3D'130.0'%20y2%3D'25.8'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'126.2'%20y1%3D'30.5'%20x2%3D'131.6'%20y2%3D'31.4'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'125.2'%20y1%3D'35.5'%20x2%3D'128.1'%20y2%3D'36.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'124.0'%20y1%3D'40.5'%20x2%3D'133.2'%20y2%3D'43.0'%20stroke%3D'%23181c2c'%20stroke-width%3D'0.65'%20stroke-opacity%3D'0.55'/%3E%3Cline%20x1%3D'122.5'%20y1%3D'45.5'%20x2%3D'125.4'%20y2%3D'46.4'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'120.9'%20y1%3D'50.4'%20x2%3D'126.1'%20y2%3D'52.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'119.0'%20y1%3D'55.2'%20x2%3D'121.8'%20y2%3D'56.3'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'116.9'%20y1%3D'59.9'%20x2%3D'121.9'%20y2%3D'62.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'114.7'%20y1%3D'64.5'%20x2%3D'117.3'%20y2%3D'65.9'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'112.2'%20y1%3D'69.0'%20x2%3D'120.4'%20y2%3D'73.8'%20stroke%3D'%23181c2c'%20stroke-width%3D'0.65'%20stroke-opacity%3D'0.55'/%3E%3Cline%20x1%3D'109.5'%20y1%3D'73.4'%20x2%3D'112.1'%20y2%3D'75.0'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'106.7'%20y1%3D'77.7'%20x2%3D'111.2'%20y2%3D'80.8'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'103.6'%20y1%3D'81.8'%20x2%3D'106.0'%20y2%3D'83.7'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'100.4'%20y1%3D'85.8'%20x2%3D'104.6'%20y2%3D'89.4'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'97.0'%20y1%3D'89.7'%20x2%3D'99.2'%20y2%3D'91.7'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'93.4'%20y1%3D'93.4'%20x2%3D'100.2'%20y2%3D'100.2'%20stroke%3D'%23181c2c'%20stroke-width%3D'0.65'%20stroke-opacity%3D'0.55'/%3E%3Cline%20x1%3D'89.7'%20y1%3D'97.0'%20x2%3D'91.7'%20y2%3D'99.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'85.8'%20y1%3D'100.4'%20x2%3D'89.4'%20y2%3D'104.6'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'81.8'%20y1%3D'103.6'%20x2%3D'83.7'%20y2%3D'106.0'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'77.7'%20y1%3D'106.7'%20x2%3D'80.8'%20y2%3D'111.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'73.4'%20y1%3D'109.5'%20x2%3D'75.0'%20y2%3D'112.1'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'69.0'%20y1%3D'112.2'%20x2%3D'73.8'%20y2%3D'120.4'%20stroke%3D'%23181c2c'%20stroke-width%3D'0.65'%20stroke-opacity%3D'0.55'/%3E%3Cline%20x1%3D'64.5'%20y1%3D'114.7'%20x2%3D'65.9'%20y2%3D'117.3'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'59.9'%20y1%3D'116.9'%20x2%3D'62.2'%20y2%3D'121.9'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'55.2'%20y1%3D'119.0'%20x2%3D'56.3'%20y2%3D'121.8'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'50.4'%20y1%3D'120.9'%20x2%3D'52.2'%20y2%3D'126.1'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'45.5'%20y1%3D'122.5'%20x2%3D'46.4'%20y2%3D'125.4'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'40.5'%20y1%3D'124.0'%20x2%3D'43.0'%20y2%3D'133.2'%20stroke%3D'%23181c2c'%20stroke-width%3D'0.65'%20stroke-opacity%3D'0.55'/%3E%3Cline%20x1%3D'35.5'%20y1%3D'125.2'%20x2%3D'36.2'%20y2%3D'128.1'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'30.5'%20y1%3D'126.2'%20x2%3D'31.4'%20y2%3D'131.6'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'25.4'%20y1%3D'127.0'%20x2%3D'25.8'%20y2%3D'130.0'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'20.3'%20y1%3D'127.6'%20x2%3D'20.8'%20y2%3D'133.0'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'15.1'%20y1%3D'127.9'%20x2%3D'15.3'%20y2%3D'130.9'%20stroke%3D'%23b68318'%20stroke-width%3D'0.4'%20stroke-opacity%3D'0.42'/%3E%3Cline%20x1%3D'10.0'%20y1%3D'128.0'%20x2%3D'10.0'%20y2%3D'137.5'%20stroke%3D'%23181c2c'%20stroke-width%3D'0.65'%20stroke-opacity%3D'0.55'/%3E%3Cline%20x1%3D'44.0'%20y1%3D'10.0'%20x2%3D'222.0'%20y2%3D'10.0'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.36'/%3E%3Cpath%20d%3D'M76.0,10.0%20Q105.9,13.8%20125.0,25.1%20Q103.6,31.1%2073.8,27.1'%20stroke%3D'%23b68318'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.52'/%3E%3Ccircle%20cx%3D'97.2'%20cy%3D'21.5'%20r%3D'5.8'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.50'%20stroke-opacity%3D'0.44'/%3E%3Ccircle%20cx%3D'97.2'%20cy%3D'21.5'%20r%3D'2.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.50'/%3E%3Cline%20x1%3D'42.8'%20y1%3D'18.8'%20x2%3D'214.8'%20y2%3D'64.9'%20stroke%3D'%23b68318'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.42'/%3E%3Cpath%20d%3D'M73.8,27.1%20Q101.7,38.5%20117.2,54.4%20Q95.0,54.6%2067.2,43.0'%20stroke%3D'%23b68318'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.52'/%3E%3Ccircle%20cx%3D'91.3'%20cy%3D'43.7'%20r%3D'5.8'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.50'%20stroke-opacity%3D'0.44'/%3E%3Ccircle%20cx%3D'91.3'%20cy%3D'43.7'%20r%3D'2.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.50'/%3E%3Cline%20x1%3D'39.4'%20y1%3D'27.0'%20x2%3D'193.6'%20y2%3D'116.0'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.36'/%3E%3Cpath%20d%3D'M67.2,43.0%20Q91.2,61.3%20102.0,80.6%20Q80.5,75.1%2056.7,56.7'%20stroke%3D'%23b68318'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.52'/%3E%3Ccircle%20cx%3D'79.8'%20cy%3D'63.6'%20r%3D'5.8'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.50'%20stroke-opacity%3D'0.44'/%3E%3Ccircle%20cx%3D'79.8'%20cy%3D'63.6'%20r%3D'2.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.50'/%3E%3Cline%20x1%3D'34.0'%20y1%3D'34.0'%20x2%3D'159.9'%20y2%3D'159.9'%20stroke%3D'%23b68318'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.42'/%3E%3Cpath%20d%3D'M56.7,56.7%20Q75.1,80.5%2080.6,102.0%20Q61.3,91.2%2043.0,67.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.52'/%3E%3Ccircle%20cx%3D'63.6'%20cy%3D'79.8'%20r%3D'5.8'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.50'%20stroke-opacity%3D'0.44'/%3E%3Ccircle%20cx%3D'63.6'%20cy%3D'79.8'%20r%3D'2.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.50'/%3E%3Cline%20x1%3D'27.0'%20y1%3D'39.4'%20x2%3D'116.0'%20y2%3D'193.6'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.36'/%3E%3Cpath%20d%3D'M43.0,67.2%20Q54.6,95.0%2054.4,117.2%20Q38.5,101.7%2027.1,73.8'%20stroke%3D'%23b68318'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.52'/%3E%3Ccircle%20cx%3D'43.7'%20cy%3D'91.3'%20r%3D'5.8'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.50'%20stroke-opacity%3D'0.44'/%3E%3Ccircle%20cx%3D'43.7'%20cy%3D'91.3'%20r%3D'2.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.50'/%3E%3Cline%20x1%3D'18.8'%20y1%3D'42.8'%20x2%3D'64.9'%20y2%3D'214.8'%20stroke%3D'%23b68318'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.42'/%3E%3Cpath%20d%3D'M27.1,73.8%20Q31.1,103.6%2025.1,125.0%20Q13.8,105.9%2010.0,76.0'%20stroke%3D'%23b68318'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.52'/%3E%3Ccircle%20cx%3D'21.5'%20cy%3D'97.2'%20r%3D'5.8'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.50'%20stroke-opacity%3D'0.44'/%3E%3Ccircle%20cx%3D'21.5'%20cy%3D'97.2'%20r%3D'2.2'%20stroke%3D'%23b68318'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.50'/%3E%3Cline%20x1%3D'10.0'%20y1%3D'44.0'%20x2%3D'10.0'%20y2%3D'222.0'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.36'/%3E%3Cpolygon%20points%3D'179.5,55.7%20169.1,61.7%20158.7,55.7%20158.7,43.7%20169.1,37.7%20179.5,43.7'%20fill%3D'%235ec2f2'%20fill-opacity%3D'0.14'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.48'/%3E%3Cpath%20d%3D'M179.5,55.7L158.7,43.7M169.1,61.7L169.1,37.7'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.35'%20stroke-opacity%3D'0.30'/%3E%3Cpolygon%20points%3D'158.5,109.0%20146.0,116.2%20133.4,109.0%20133.4,94.5%20146.0,87.2%20158.5,94.5'%20fill%3D'%23a78bfa'%20fill-opacity%3D'0.12'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.48'/%3E%3Cpath%20d%3D'M158.5,109.0L133.4,94.5M146.0,116.2L146.0,87.2'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.35'%20stroke-opacity%3D'0.30'/%3E%3Cpolygon%20points%3D'113.0,152.5%20101.7,159.0%2090.4,152.5%2090.4,139.5%20101.7,133.0%20113.0,139.5'%20fill%3D'%23f47288'%20fill-opacity%3D'0.12'%20stroke%3D'%23e55667'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.48'/%3E%3Cpath%20d%3D'M113.0,152.5L90.4,139.5M101.7,159.0L101.7,133.0'%20stroke%3D'%23e55667'%20stroke-width%3D'0.35'%20stroke-opacity%3D'0.30'/%3E%3Cpolygon%20points%3D'59.6,174.9%2049.7,180.6%2039.7,174.9%2039.7,163.4%2049.7,157.6%2059.6,163.4'%20fill%3D'%23f0c24b'%20fill-opacity%3D'0.14'%20stroke%3D'%23b68318'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.48'/%3E%3Cpath%20d%3D'M59.6,174.9L39.7,163.4M49.7,180.6L49.7,157.6'%20stroke%3D'%23b68318'%20stroke-width%3D'0.35'%20stroke-opacity%3D'0.30'/%3E%3Cpolygon%20points%3D'195.0,93.4%20187.2,97.9%20179.4,93.4%20179.4,84.4%20187.2,79.9%20195.0,84.4'%20fill%3D'%232d46b8'%20fill-opacity%3D'0.09'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.48'/%3E%3Cpath%20d%3D'M195.0,93.4L179.4,84.4M187.2,97.9L187.2,79.9'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.35'%20stroke-opacity%3D'0.30'/%3E%3Cpolygon%20points%3D'153.9,154.8%20144.8,160.1%20135.7,154.8%20135.7,144.3%20144.8,139.1%20153.9,144.3'%20fill%3D'%235ec2f2'%20fill-opacity%3D'0.1'%20stroke%3D'%23b68318'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.48'/%3E%3Cpath%20d%3D'M153.9,154.8L135.7,144.3M144.8,160.1L144.8,139.1'%20stroke%3D'%23b68318'%20stroke-width%3D'0.35'%20stroke-opacity%3D'0.30'/%3E%3Cpolygon%20points%3D'93.2,192.8%2085.8,197.1%2078.4,192.8%2078.4,184.3%2085.8,180.1%2093.2,184.3'%20fill%3D'%23e87285'%20fill-opacity%3D'0.09'%20stroke%3D'%23e55667'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.48'/%3E%3Cpath%20d%3D'M93.2,192.8L78.4,184.3M85.8,197.1L85.8,180.1'%20stroke%3D'%23e55667'%20stroke-width%3D'0.35'%20stroke-opacity%3D'0.30'/%3E%3Ccircle%20cx%3D'124.0'%20cy%3D'40.5'%20r%3D'2.1'%20fill%3D'%23fcfdff'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.75'%20stroke-opacity%3D'0.72'/%3E%3Cpath%20d%3D'M118.5,40.5H129.5M124.0,35.0V46.0'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.40'%20stroke-opacity%3D'0.48'/%3E%3Ccircle%20cx%3D'93.4'%20cy%3D'93.4'%20r%3D'2.1'%20fill%3D'%23fcfdff'%20stroke%3D'%23e55667'%20stroke-width%3D'0.75'%20stroke-opacity%3D'0.72'/%3E%3Cpath%20d%3D'M87.9,93.4H98.9M93.4,87.9V98.9'%20stroke%3D'%23e55667'%20stroke-width%3D'0.40'%20stroke-opacity%3D'0.48'/%3E%3Ccircle%20cx%3D'40.5'%20cy%3D'124.0'%20r%3D'2.1'%20fill%3D'%23fcfdff'%20stroke%3D'%23b68318'%20stroke-width%3D'0.75'%20stroke-opacity%3D'0.72'/%3E%3Cpath%20d%3D'M35.0,124.0H46.0M40.5,118.5V129.5'%20stroke%3D'%23b68318'%20stroke-width%3D'0.40'%20stroke-opacity%3D'0.48'/%3E%3Ccircle%20cx%3D'139.9'%20cy%3D'85.0'%20r%3D'2.1'%20fill%3D'%23fcfdff'%20stroke%3D'%23181c2c'%20stroke-width%3D'0.75'%20stroke-opacity%3D'0.72'/%3E%3Cpath%20d%3D'M134.4,85.0H145.4M139.9,79.5V90.5'%20stroke%3D'%23181c2c'%20stroke-width%3D'0.40'%20stroke-opacity%3D'0.48'/%3E%3Ccircle%20cx%3D'85.0'%20cy%3D'139.9'%20r%3D'2.1'%20fill%3D'%23fcfdff'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.75'%20stroke-opacity%3D'0.72'/%3E%3Cpath%20d%3D'M79.5,139.9H90.5M85.0,134.4V145.4'%20stroke%3D'%232d46b8'%20stroke-width%3D'0.40'%20stroke-opacity%3D'0.48'/%3E%3C/g%3E%3C/svg%3E") left top/contain no-repeat !important;
   mix-blend-mode: multiply !important;
-  opacity: .46 !important;
+  -webkit-mask-image: radial-gradient(circle at 10% 10%, #000 0%, rgba(0,0,0,.80) 44%, rgba(0,0,0,.22) 70%, transparent 88%) !important;
+  mask-image: radial-gradient(circle at 10% 10%, #000 0%, rgba(0,0,0,.80) 44%, rgba(0,0,0,.22) 70%, transparent 88%) !important;
+  opacity: .56 !important;
   z-index: 1 !important;
+}
+body[data-style="laterano"].is-quiet .codex-folio::after {
+  opacity: .20 !important;
 }
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .arch-divider::before,
 html[data-arch="sacred-geo"] body[data-style="laterano"] .arch-divider::after,
 body[data-style="laterano"] .arch-divider::before,
 body[data-style="laterano"] .arch-divider::after {
-  background: linear-gradient(90deg, transparent, #d4a02c 22%, #1d4ed8 50%, #d4a02c 78%, transparent) !important;
+  background: linear-gradient(90deg, transparent, #cfa034 18%, #2d46b8 46%, #e55667 66%, #cfa034 86%, transparent) !important;
   opacity: .80 !important;
 }
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .running-head,
 body[data-style="laterano"] .running-head {
-  border-bottom: 1px solid rgba(212,160,44,.45) !important;
+  border-bottom: 1px solid rgba(45,70,184,.24) !important;
 }
 html[data-arch="sacred-geo"] body[data-style="laterano"] .running-head::before,
 body[data-style="laterano"] .running-head::before {
   content: "✦ LEX // ";
-  color: #1d4ed8;
+  color: #2d46b8;
   font-weight: 600;
   letter-spacing: 0.14em;
 }
@@ -384,8 +405,8 @@ body[data-style="laterano"] .running-head::before {
 html[data-arch="sacred-geo"] body[data-style="laterano"] .wax-seal,
 body[data-style="laterano"] .wax-seal {
   border-radius: 999px !important;
-  border: 3px double #d63626 !important;
-  box-shadow: 0 0 0 1px rgba(212,160,44,.55) !important;
+  border: 3px double #e55667 !important;
+  box-shadow: 0 0 0 1px rgba(207,160,52,.55) !important;
   padding: 1px 11px !important;
   font-family: var(--font-mono) !important;
   font-weight: 600 !important;
