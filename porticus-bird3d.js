@@ -294,50 +294,64 @@ uniform vec3 uRockCol, uMeadowCol, uSnowCol, uRimCol;
 uniform vec3 uMinorCol, uMajorCol, uActiveCol, uViewDir;
 uniform float uIsLight, uSnapAlt, uLod, uShowContours;
 
-float rockGrain(vec2 p) {
-  float a = sin(p.x * 58.0 + cos(p.y * 47.0) * 1.2) * cos(p.y * 53.0 - sin(p.x * 43.0) * 1.1);
-  float b = sin(p.x * 118.0 - p.y * 104.0 + 1.1) * cos(p.x * 96.0 + p.y * 112.0 - 0.7);
-  return (0.5 + 0.5 * a) * 0.60 + (0.5 + 0.5 * b) * 0.40;
+// 3-octave ridged multifractal micro-relief for realistic alpine granite cliffs & snow couloirs
+float ridgedMicro(vec2 p) {
+  vec2 w = p + 0.018 * vec2(sin(p.y * 28.0), cos(p.x * 26.0));
+  float r1 = 1.0 - abs(sin(w.x * 38.0 + cos(w.y * 31.0) * 1.1) * cos(w.y * 35.0 - sin(w.x * 29.0) * 1.05));
+  float r2 = 1.0 - abs(sin(w.x * 86.0 - w.y * 74.0 + 1.3) * cos(w.x * 68.0 + w.y * 82.0 - 0.7));
+  float r3 = 1.0 - abs(sin(w.x * 168.0 + w.y * 144.0 - 0.8) * cos(w.y * 156.0 - w.x * 132.0 + 0.4));
+  return r1 * r1 * 0.52 + r2 * r2 * 0.32 + r3 * r3 * 0.16;
 }
 
 void main() {
   float h = vElev;
   if (h <= 3.0) discard;
 
-  float g0 = rockGrain(vUv);
-  float gX = rockGrain(vUv + vec2(0.0022, 0.0)) - g0;
-  float gY = rockGrain(vUv + vec2(0.0, 0.0022)) - g0;
+  float g0 = ridgedMicro(vUv);
+  float gX = ridgedMicro(vUv + vec2(0.0018, 0.0)) - g0;
+  float gY = ridgedMicro(vUv + vec2(0.0, 0.0018)) - g0;
 
   vec3 baseN = normalize(vNorm);
   float slopeRaw = clamp(1.0 - baseN.z, 0.0, 1.0);
-  // Subtle micro-relief keeps sculptural alpine surfaces free of coarse striation
-  vec3 N = normalize(baseN + vec3(-gX, -gY, 0.0) * (0.35 + slopeRaw * 0.72));
+  // Stronger micro-normal perturbation on steep rock cliffs, smoother on snowfields
+  vec3 N = normalize(baseN + vec3(-gX, -gY, 0.0) * (0.45 + slopeRaw * 1.45));
 
-  vec3 L = normalize(vec3(-0.66, -0.44, 0.60));
+  vec3 L = normalize(vec3(-0.72, -0.38, 0.58));
   vec3 V = normalize(uViewDir);
   float ndl = max(dot(N, L), 0.0);
   float ao = vShade.x;
   float sunVis = vShade.y;
 
-  // Slope x Elevation material blending (foothill -> alpine rock -> high sunlit crest)
+  // Everest-style high-contrast Slope x Elevation material stratification
   float elevT = clamp(h / 2457.0, 0.0, 1.0);
   float slope = clamp(1.0 - N.z, 0.0, 1.0);
-  vec3 matCol = mix(uLoCol, uMeadowCol, smoothstep(0.04, 0.42, elevT) * (1.0 - smoothstep(0.52, 0.84, elevT)));
-  matCol = mix(matCol, uHiCol, smoothstep(0.28, 0.84, elevT));
-  float rockMask = smoothstep(0.14, 0.46, slope) * smoothstep(0.06, 0.24, elevT);
-  matCol = mix(matCol, uRockCol, rockMask * 0.66);
-  float crestMask = smoothstep(0.64, 0.96, elevT) * (1.0 - smoothstep(0.28, 0.62, slope));
-  matCol = mix(matCol, uSnowCol, crestMask * (uIsLight > 0.5 ? 0.54 : 0.42));
-  matCol *= (0.95 + 0.10 * g0);
+  // Subtle diagonal rock strata lines on exposed cliffs
+  float strata = 0.5 + 0.5 * sin(h * 0.045 + vUv.x * 22.0 + g0 * 3.2);
+  vec3 cliffRock = mix(uRockCol * 0.76, uRockCol * 1.12, strata * 0.65 + g0 * 0.35);
 
-  // 3-point alpine lighting: directional sun + sky hemisphere fill + grazing ridge rim light
+  vec3 matCol = mix(uLoCol, uMeadowCol, smoothstep(0.03, 0.34, elevT) * (1.0 - smoothstep(0.42, 0.74, elevT)));
+  matCol = mix(matCol, uHiCol, smoothstep(0.22, 0.76, elevT));
+
+  // Exposed steep slate/granite faces break sharply through snowpack
+  float rockMask = smoothstep(0.11, 0.36, slope + (g0 - 0.5) * 0.14) * smoothstep(0.05, 0.20, elevT);
+  matCol = mix(matCol, cliffRock, rockMask * 0.84);
+
+  // Crisp alpine snow accumulation on ledges, sunlit ridges & high cirques
+  float snowLine = smoothstep(0.24, 0.62, elevT + (g0 - 0.45) * 0.18);
+  float snowSlope = 1.0 - smoothstep(0.18, 0.44, slope - (g0 - 0.5) * 0.16);
+  float snowMask = snowLine * snowSlope;
+  matCol = mix(matCol, uSnowCol, snowMask * (uIsLight > 0.5 ? 0.82 : 0.62));
+  matCol *= (0.92 + 0.16 * g0);
+
+  // High-impact Alpine 3-point lighting: crisp sun + cool sky ambient in shadow troughs + ridge rim
   float hemi = 0.5 + 0.5 * N.z;
-  float lit = clamp((ndl * sunVis * 0.80 + hemi * 0.22) * ao, 0.0, 1.15);
-  vec3 col = mix(uShadowCol * 0.70 + matCol * 0.30, matCol, smoothstep(0.06, 0.54, lit));
-  col = mix(col, uSunCol, smoothstep(0.56, 1.08, lit) * (uIsLight > 0.5 ? 0.46 : 0.38));
+  float lit = clamp((ndl * sunVis * 0.90 + hemi * 0.18) * (0.28 + 0.72 * ao), 0.0, 1.22);
+  vec3 deepShadow = mix(uShadowCol * 0.58 + matCol * 0.42, uShadowCol * 0.82 + uRimCol * 0.18, snowMask * 0.45);
+  vec3 col = mix(deepShadow, matCol, smoothstep(0.05, 0.52, lit));
+  col = mix(col, uSunCol, smoothstep(0.52, 1.06, lit) * (uIsLight > 0.5 ? (0.46 + snowMask * 0.24) : 0.42));
 
-  float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 2.6) * smoothstep(0.16, 0.85, elevT) * (0.45 + 0.55 * sunVis);
-  col = mix(col, uRimCol, rim * (uIsLight > 0.5 ? 0.22 : 0.34));
+  float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 2.4) * smoothstep(0.14, 0.88, elevT) * (0.42 + 0.58 * sunVis);
+  col = mix(col, uRimCol, rim * (uIsLight > 0.5 ? 0.26 : 0.38));
 
   // Crisp anti-aliased draped contour lines
   if (uShowContours > 0.5) {

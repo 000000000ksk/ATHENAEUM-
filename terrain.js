@@ -38,13 +38,17 @@ function smoothEdgeMask(nx, ny) {
   return 1 - t * t * (3 - 2 * t);
 }
 
-// Gentle quintic radial taper for 3D terrain skirt (avoids vertical cliff-wall drop-off)
+// Organic flaring foothill apron (eliminates circular cylinder cliff-wall drop-off)
 function smoothBirdSkirtMask(nx, ny) {
-  const r = Math.hypot(nx * 0.96, ny * 0.96);
-  if (r <= 0.54) return 1;
+  const ang = Math.atan2(ny, nx);
+  const spur = 0.055 * Math.cos(ang * 3 + 0.5) + 0.038 * Math.sin(ang * 5 - 0.9) + 0.022 * Math.cos(ang * 7 + 1.4);
+  const r = Math.hypot(nx * 0.98, ny * 0.98) - spur;
+  if (r <= 0.36) return 1;
   if (r >= 0.98) return 0;
-  const t = (r - 0.54) / 0.44;
-  return 1 - t * t * t * (t * (t * 6 - 15) + 10);
+  const t = (r - 0.36) / 0.62;
+  // Soft concave-flaring cosine-quintic tail so foothills spread gracefully
+  const q = 1 - t * t * t * (t * (t * 6 - 15) + 10);
+  return Math.pow(Math.max(0, q), 1.18);
 }
 
 function terrainFbm(x, y) {
@@ -312,30 +316,37 @@ function rebuildTerrainCaches() {
       BIRD_MESH_Z[j * (BIRD_MESH_N + 1) + i] = getElevation(nx, ny) * smoothBirdSkirtMask(nx, ny);
     }
   }
-  // High-resolution 224x224 smooth sculpted heightmap for 3D WebGL renderer & Ex-Libris panorama
+  // High-resolution 224x224 realistic Alpine massif heightmap (sharp pyramidal aretes + carved glacial cirques + flaring foothills)
   const stride = BIRD_DEM_N + 1;
   const rawDem = new Float32Array(stride * stride);
+  let maxRaw = 1;
   for (let j = 0; j <= BIRD_DEM_N; j++) {
     const ny = (j / BIRD_DEM_N) * 2 - 1;
     for (let i = 0; i <= BIRD_DEM_N; i++) {
       const nx = (i / BIRD_DEM_N) * 2 - 1;
       let h = getElevation(nx, ny);
       const skirt = smoothBirdSkirtMask(nx, ny);
-      if (h > 10 && skirt > 0) {
-        const elevFactor = Math.min(1, h / 720);
-        // Subtle band-limited alpine ridge detail (free of Nyquist aliasing)
-        const ridgeDetail = terrainRidgedMf(nx * 1.45, ny * 1.45);
-        const sculpt = ridgeDetail * (ACTIVE_DEM_GRID ? 68 : 46) * elevFactor * skirt;
+      if (h > 8 && skirt > 0.002) {
         const norm = Math.max(0, Math.min(1, h / 2457));
-        const boosted = Math.pow(norm, 0.96) * 2457;
-        h = Math.max(0, Math.min(2457, (boosted + sculpt) * skirt));
+        // Concave alpine profile: deeper glacial valleys, dramatic soaring pyramid summits
+        const alpineProfile = Math.pow(norm, 1.18) * 2457;
+        const elevFactor = Math.pow(norm, 0.72);
+        // Multi-scale domain-warped knife-edge aretes & couloir ridges
+        const ridgePrimary = terrainRidgedMf(nx * 1.25, ny * 1.25);
+        const ridgeFine = terrainRidgedMf(nx * 2.65 + 0.4, ny * 2.65 - 0.3);
+        const sculpt = (ridgePrimary * 115 + ridgeFine * 42) * elevFactor * (0.35 + 0.65 * skirt);
+        // Gentle foreground foothill ribs so perimeter merges naturally
+        const foothill = (1 - skirt) * skirt * 220 * (0.5 + 0.5 * ridgePrimary);
+        h = Math.max(0, (alpineProfile + sculpt) * skirt + foothill);
+        if (h > maxRaw) maxRaw = h;
       } else {
         h = 0;
       }
       rawDem[j * stride + i] = h;
     }
   }
-  // Gentle 1-pass 3x3 Gaussian polish to keep surface normals silky while preserving sharp ridges
+  const normScale = maxRaw > 200 ? (2457 / maxRaw) : 1;
+  // Crisp ridge-preserving 3x3 polish (weighted heavily on center so knife-edge aretes stay sharp)
   for (let j = 0; j <= BIRD_DEM_N; j++) {
     const jm = Math.max(0, j - 1), jp = Math.min(BIRD_DEM_N, j + 1);
     for (let i = 0; i <= BIRD_DEM_N; i++) {
@@ -344,7 +355,7 @@ function rebuildTerrainCaches() {
       if (c <= 0.1) { BIRD_DEM_Z[j * stride + i] = 0; continue; }
       const cross = rawDem[j * stride + im] + rawDem[j * stride + ip] + rawDem[jm * stride + i] + rawDem[jp * stride + i];
       const diag = rawDem[jm * stride + im] + rawDem[jm * stride + ip] + rawDem[jp * stride + im] + rawDem[jp * stride + ip];
-      BIRD_DEM_Z[j * stride + i] = (c * 8 + cross * 2 + diag) * 0.05;
+      BIRD_DEM_Z[j * stride + i] = Math.min(2457, ((c * 12 + cross * 2 + diag) / 24) * normScale);
     }
   }
   BIRD_DEM_VERSION++;
