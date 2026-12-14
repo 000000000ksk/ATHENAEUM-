@@ -775,17 +775,21 @@ body::before {
     font-size: 10.5px !important;
     opacity: 0.86;
   }
-  /* Make mathematical copperplate engravings larger & clearer on mobile */
+  /* Crisp, uncropped lower-right framing for mathematical/natural plates on mobile */
   .folio-art-layer .art-math-plate {
     inset: auto !important;
-    right: -6% !important;
-    bottom: 0 !important;
-    width: 108% !important;
-    height: 100% !important;
-    min-height: 240px !important;
-    object-fit: cover !important;
-    object-position: right center !important;
-    opacity: 0.62 !important;
+    right: 4px !important;
+    left: auto !important;
+    bottom: 8px !important;
+    top: auto !important;
+    width: 116% !important;
+    max-width: 420px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 680 / 420 !important;
+    object-fit: contain !important;
+    object-position: right bottom !important;
+    opacity: 0.48 !important;
   }
   .folio-art-layer .art-readability-veil {
     background: linear-gradient(
@@ -816,14 +820,18 @@ body.view-sp .bird-canvas-wrap {
 }
 body.view-sp .folio-art-layer .art-math-plate {
   inset: auto !important;
-  right: -6% !important;
-  bottom: 0 !important;
-  width: 108% !important;
-  height: 100% !important;
-  min-height: 240px !important;
-  object-fit: cover !important;
-  object-position: right center !important;
-  opacity: 0.62 !important;
+  right: 4px !important;
+  left: auto !important;
+  bottom: 8px !important;
+  top: auto !important;
+  width: 116% !important;
+  max-width: 420px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: 680 / 420 !important;
+  object-fit: contain !important;
+  object-position: right bottom !important;
+  opacity: 0.48 !important;
 }
 body.view-sp[data-theme="nox-persica"] .folio-art-layer .art-math-plate,
 body.view-sp[data-theme="ishtar-lapis"] .folio-art-layer .art-math-plate,

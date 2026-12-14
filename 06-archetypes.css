@@ -140,7 +140,7 @@ html[data-arch="drafting-sf"] .arch-divider::before,html[data-arch="drafting-sf"
 html[data-arch="drafting-sf"] .subtabs{border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#2846a8 0 18%,#47b5ff 18% 28%,var(--rule) 28% 58%,#e03e2d 58% 64%,var(--rule) 64% 100%) 1}
 html[data-arch="drafting-sf"] .rosette{opacity:.58}
 
-/* --- ARCH 5: SACRED-GEO (45° Bevel for Sami/Persian/Byzantine + Ticket-Notch Kjerag + Music Leithanien + Prism Laterano) --- */
+/* --- ARCH 5: SACRED-GEO (45° Bevel for Sami/Persian/Byzantine + Refined Kjerag Karlan 1101 + Music Leithanien + Prism Laterano) --- */
 html[data-arch="sacred-geo"] .arch-frieze{height:12px;border-top:1px solid var(--gold);border-bottom:1px solid var(--rule-strong);background-color:var(--folio-alt);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='12' viewBox='0 0 32 12'%3E%3Cpath d='M0 6L8 1L16 6L24 11L32 6M0 6L8 11L16 6L24 1L32 6' fill='none' stroke='%23c69f59' stroke-width='0.82' opacity='0.86'/%3E%3Cpolygon points='16,3.5 18.5,6 16,8.5 13.5,6' fill='%23e04826' opacity='0.88'/%3E%3C/svg%3E");background-repeat:repeat-x}
 html[data-arch="sacred-geo"] .codex-folio,html[data-arch="sacred-geo"] .atlas-frame,html[data-arch="sacred-geo"] .iwan-plaque{clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px)!important;border-radius:0!important;border:1.5px solid var(--gold)!important;box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 5px var(--rule-strong)!important}
 html[data-arch="sacred-geo"] .work-card{clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);border-radius:0;border:1px solid var(--gold)}
@@ -148,20 +148,22 @@ html[data-arch="sacred-geo"] .excerpt-title,html[data-arch="sacred-geo"] .sectio
 html[data-arch="sacred-geo"] .excerpt-title::before,html[data-arch="sacred-geo"] .section-title::before{content:"◆ ";color:var(--seal);font-size:.65em;vertical-align:.15em;margin-right:4px}
 html[data-arch="sacred-geo"] .codex-folio::after{content:"";position:absolute;right:18px;bottom:14px;width:74px;height:74px;opacity:.08;pointer-events:none;background-repeat:no-repeat;background-size:contain;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cpolygon points='40,4 76,40 40,76 4,40' fill='none' stroke='%23d5b470' stroke-width='2'/%3E%3Cpolygon points='40,14 66,40 40,66 14,40' fill='none' stroke='%233ef0b4' stroke-width='1.5'/%3E%3Ccircle cx='40' cy='40' r='10' fill='none' stroke='%23d5b470' stroke-width='1.5'/%3E%3C/svg%3E")}
 
-/* Kjerag (Karlan Sanctuary): Vivid Royal Blue #1c3f95 x Snow White x Sacred Gold + Silverheart Train Ticket Punch Notches */
-html[data-arch="sacred-geo"] body[data-style="kjerag"] .codex-folio,html[data-arch="sacred-geo"] body[data-style="kjerag"] .atlas-frame,html[data-arch="sacred-geo"] body[data-style="kjerag"] .iwan-plaque{clip-path:none!important;border:1.5px solid #c69f59!important;box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 5.5px #1c3f95!important}
-html[data-arch="sacred-geo"] body[data-style="kjerag"] .work-card{clip-path:none;border:1px solid #c69f59;box-shadow:inset 0 0 0 3px var(--folio),inset 0 0 0 4px rgba(28,63,149,.35)}
-html[data-arch="sacred-geo"] body[data-style="kjerag"] .kjerag-notch{display:block;position:absolute;top:50%;width:14px;height:28px;margin-top:-14px;background:var(--desk);border:1.5px solid #c69f59;pointer-events:none;z-index:4}
+/* Kjerag (Karlan Sanctuary 1101 / Pramanix the Prerita): Deep Lapis #163278-#244db2 x Snow White x Antique Gold Knotwork & Sacred Bell + Vermilion Diamond Cross + Prismatic Halo */
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .codex-folio,html[data-arch="sacred-geo"] body[data-style="kjerag"] .atlas-frame,html[data-arch="sacred-geo"] body[data-style="kjerag"] .iwan-plaque{clip-path:none!important;border:1.5px solid #c69f59!important;box-shadow:inset 0 0 0 4px var(--folio),inset 0 0 0 5px rgba(28,63,149,.62),0 6px 24px rgba(16,36,84,.08)!important;background-image:linear-gradient(180deg,rgba(28,63,149,.05) 0%,rgba(122,188,242,.02) 72px,transparent 120px)!important}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .work-card{clip-path:none;border:1px solid rgba(198,159,89,.78);box-shadow:inset 0 0 0 3px var(--folio),inset 0 0 0 4px rgba(28,63,149,.28)}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .work-card:hover{border-color:#1c3f95;box-shadow:inset 0 0 0 3px var(--folio),inset 0 0 0 4px rgba(198,159,89,.75)}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .kjerag-notch{display:block;position:absolute;top:50%;width:14px;height:28px;margin-top:-14px;background:var(--desk);border:1.5px solid #c69f59;box-shadow:inset 0 0 0 2px var(--desk),inset 0 0 0 3px rgba(28,63,149,.45);pointer-events:none;z-index:4}
 html[data-arch="sacred-geo"] body[data-style="kjerag"] .kjerag-notch.nl{left:-8px;border-radius:0 14px 14px 0;border-left:0}
 html[data-arch="sacred-geo"] body[data-style="kjerag"] .kjerag-notch.nr{right:-8px;border-radius:14px 0 0 14px;border-right:0}
-html[data-arch="sacred-geo"] body[data-style="kjerag"] .arch-frieze{height:18px;border-top:1.5px solid #c69f59;border-bottom:2px solid #1c3f95;background-color:#1c3f95;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='18' viewBox='0 0 56 18'%3E%3Cpath d='M0 9L14 1L28 9L42 17L56 9M0 9L14 17L28 9L42 1L56 9M14 1V17M42 1V17' fill='none' stroke='%23c69f59' stroke-width='0.9' opacity='0.92'/%3E%3Cpath d='M28 3.5C25.6 3.5 24.4 5.5 24 9.5L22.5 12.2H33.5L32 9.5C31.6 5.5 30.4 3.5 28 3.5ZM28 12.2V14.8' fill='none' stroke='%23f7f9fc' stroke-width='0.95' opacity='0.92'/%3E%3Cpolygon points='14,6.4 16.6,9 14,11.6 11.4,9' fill='%23e04826'/%3E%3Cpolygon points='42,7 44,9 42,11 40,9' fill='%23f7f9fc' opacity='0.9'/%3E%3C/svg%3E")}
-html[data-arch="sacred-geo"] body[data-style="kjerag"] .brand-name{font-family:"Cormorant Garamond","Cinzel",serif;font-weight:600;letter-spacing:.22em;transform:scaleY(1.14);transform-origin:left center;color:#1c3f95;border-left:2px solid #e04826;padding-left:9px}
-html[data-arch="sacred-geo"] body[data-style="kjerag"] .excerpt-title,html[data-arch="sacred-geo"] body[data-style="kjerag"] .section-title{font-family:"Cormorant Garamond","Shippori Mincho",serif;font-weight:600;letter-spacing:.14em;line-height:1.38;display:inline-flex;align-items:center;gap:8px;padding:2px 10px;border-left:1.5px solid #c69f59;border-right:1.5px solid #c69f59}
-html[data-arch="sacred-geo"] body[data-style="kjerag"] .excerpt-title::before,html[data-arch="sacred-geo"] body[data-style="kjerag"] .section-title::before{content:"◆";color:#e04826;font-size:.55em;margin-right:0}
-html[data-arch="sacred-geo"] body[data-style="kjerag"] .excerpt-title::after,html[data-arch="sacred-geo"] body[data-style="kjerag"] .section-title::after{content:"◆";color:#c69f59;font-size:.55em}
-html[data-arch="sacred-geo"] body[data-style="kjerag"] .codex-folio::before{left:12px;width:4px;background:repeating-linear-gradient(180deg,#1c3f95 0 1px,transparent 1px 5px,#c69f59 5px 6px,transparent 6px 14px);opacity:.72}
-html[data-arch="sacred-geo"] body[data-style="kjerag"] .codex-folio::after{width:84px;height:84px;opacity:.11;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 84'%3E%3Cpolygon points='42,4 80,42 42,80 4,42' fill='none' stroke='%231c3f95' stroke-width='1.8'/%3E%3Ccircle cx='42' cy='42' r='26' fill='none' stroke='%23c69f59' stroke-width='1.2'/%3E%3Cpath d='M42 22C36 22 33 27 32 38L28 48H56L52 38C51 27 48 22 42 22ZM42 48V56' fill='none' stroke='%231c3f95' stroke-width='1.5'/%3E%3Cpolygon points='42,10 45,14 42,18 39,14' fill='%23e04826'/%3E%3C/svg%3E")}
-html[data-arch="sacred-geo"] body[data-style="kjerag"] .wax-seal{border-radius:999px;border-style:double;border-width:3px;padding:1px 11px;letter-spacing:.08em}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .arch-frieze{height:24px;border-top:1.5px solid #c69f59;border-bottom:2px solid #132c6b;background-color:#163278;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='24' viewBox='0 0 96 24'%3E%3Cpath d='M0 12L12 2L24 12L36 22L48 12L60 2L72 12L84 22L96 12M0 12L12 22L24 12L36 2L48 12L60 22L72 12L84 2L96 12' fill='none' stroke='%234c78db' stroke-width='1.15' opacity='0.58'/%3E%3Cpath d='M6 12L18 3L30 12L18 21ZM66 12L78 3L90 12L78 21Z' fill='none' stroke='%23c69f59' stroke-width='0.9' opacity='0.88'/%3E%3Cpath d='M0 12H36M60 12H96' stroke='%23c69f59' stroke-width='0.55' opacity='0.45'/%3E%3Cpath d='M48 4.2C45.3 4.2 44 6.6 43.4 11.4L41.4 15.2H54.6L52.6 11.4C52 6.6 50.7 4.2 48 4.2Z' fill='none' stroke='%23e8cb82' stroke-width='1.15'/%3E%3Ccircle cx='48' cy='17.6' r='1.35' fill='%23e8cb82'/%3E%3Ccircle cx='48' cy='2.4' r='1.1' fill='%23f7f9fc'/%3E%3Cpolygon points='18,9.2 20.8,12 18,14.8 15.2,12' fill='%23e04826'/%3E%3Cpolygon points='78,9.2 80.8,12 78,14.8 75.2,12' fill='%23e04826'/%3E%3Ccircle cx='28' cy='12' r='1.1' fill='%232ec4b6'/%3E%3Ccircle cx='68' cy='12' r='1.1' fill='%232ec4b6'/%3E%3Ccircle cx='35' cy='9.5' r='0.85' fill='%23e8cb82'/%3E%3Ccircle cx='35' cy='14.5' r='0.85' fill='%23e8cb82'/%3E%3Ccircle cx='61' cy='9.5' r='0.85' fill='%23e8cb82'/%3E%3Ccircle cx='61' cy='14.5' r='0.85' fill='%23e8cb82'/%3E%3C/svg%3E"),linear-gradient(90deg,#102454 0%,#1c3f95 30%,#244db2 50%,#1c3f95 70%,#102454 100%);background-repeat:repeat-x,no-repeat;background-position:center,center}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .brand-name{font-family:"Cormorant Garamond","Cinzel",serif;font-weight:600;letter-spacing:.22em;transform:scaleY(1.12);transform-origin:left center;color:#1c3f95;border-left:2.5px solid #e04826;padding-left:10px}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .excerpt-title,html[data-arch="sacred-geo"] body[data-style="kjerag"] .section-title{font-family:"Cormorant Garamond","Shippori Mincho",serif;font-weight:600;letter-spacing:.14em;line-height:1.38;display:inline-flex;align-items:center;gap:9px;padding:3px 12px;border-left:1.5px solid #c69f59;border-right:1.5px solid #c69f59;border-bottom:1px solid rgba(28,63,149,.28)}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .excerpt-title::before,html[data-arch="sacred-geo"] body[data-style="kjerag"] .section-title::before{content:"◆";color:#e04826;font-size:.52em;margin-right:0}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .excerpt-title::after,html[data-arch="sacred-geo"] body[data-style="kjerag"] .section-title::after{content:"◆";color:#c69f59;font-size:.52em}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .arch-divider::before,html[data-arch="sacred-geo"] body[data-style="kjerag"] .arch-divider::after{height:9px;opacity:.85;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='9' viewBox='0 0 64 9'%3E%3Cline x1='0' y1='4.5' x2='64' y2='4.5' stroke='%23c69f59' stroke-width='0.8'/%3E%3Cpolygon points='16,1.8 19,4.5 16,7.2 13,4.5' fill='none' stroke='%231c3f95' stroke-width='0.9'/%3E%3Cpolygon points='48,2.2 50.5,4.5 48,6.8 45.5,4.5' fill='%23c69f59'/%3E%3C/svg%3E") repeat-x center}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .codex-folio::before{left:12px;width:5px;background:repeating-linear-gradient(180deg,#1c3f95 0 1px,transparent 1px 5px,#c69f59 5px 6px,transparent 6px 14px,#e04826 14px 15.5px,transparent 15.5px 28px);opacity:.72}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .codex-folio::after{right:16px;bottom:14px;width:104px;height:104px;opacity:.12;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 104'%3E%3Ccircle cx='52' cy='52' r='44' fill='none' stroke='%231c3f95' stroke-width='1.1' stroke-dasharray='2,4'/%3E%3Ccircle cx='52' cy='52' r='34' fill='none' stroke='%23c69f59' stroke-width='1.1'/%3E%3Cpolygon points='52,6 98,52 52,98 6,52' fill='none' stroke='%231c3f95' stroke-width='1.4'/%3E%3Cpolygon points='52,18 86,52 52,86 18,52' fill='none' stroke='%23c69f59' stroke-width='0.9'/%3E%3Cpath d='M52 28C46 28 43 33 42 44L38 56H66L62 44C61 33 58 28 52 28ZM52 56V65' fill='none' stroke='%231c3f95' stroke-width='1.6'/%3E%3Ccircle cx='52' cy='67' r='2.4' fill='%23c69f59'/%3E%3Cpolygon points='52,10 55.5,14 52,18 48.5,14' fill='%23e04826'/%3E%3Cpolygon points='52,86 55.5,90 52,94 48.5,90' fill='%23e04826'/%3E%3Ccircle cx='14' cy='52' r='2' fill='%232ec4b6'/%3E%3Ccircle cx='90' cy='52' r='2' fill='%232ec4b6'/%3E%3C/svg%3E")}
+html[data-arch="sacred-geo"] body[data-style="kjerag"] .wax-seal{border-radius:999px;border-style:double;border-width:3px;border-color:#c69f59;padding:1px 11px;letter-spacing:.08em}
 
 /* Boreal Sami: Vivid Mint Aurora Curtain + 45° Bevel + Foldartal Rune Pair */
 html[data-arch="sacred-geo"] body[data-style="boreal-sami"] .arch-frieze{height:15px;background:linear-gradient(90deg,rgba(62,240,180,.22),rgba(122,215,240,.20),rgba(139,92,246,.18),rgba(62,240,180,.22));background-size:200% 100%;animation:samiAuroraDrift 12s ease-in-out infinite;border-top:1px solid #3ef0b4;border-bottom:1px solid var(--rule-strong)}
@@ -173,10 +175,7 @@ html[data-arch="sacred-geo"] body[data-style="leithanien"] .arch-frieze{height:1
 html[data-arch="sacred-geo"] body[data-style="leithanien"] .arch-divider::before,html[data-arch="sacred-geo"] body[data-style="leithanien"] .arch-divider::after{height:10px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='10' viewBox='0 0 52 10'%3E%3Cline x1='0' y1='5' x2='52' y2='5' stroke='%237d5ba6' stroke-width='0.6' opacity='0.65'/%3E%3Cpath d='M6 5V2M10 5V8M14 5V1M18 5V9M22 5V3M26 5V7M30 5V1.5M34 5V8.5M38 5V3M42 5V7M46 5V2' stroke='%23e5be5e' stroke-width='0.9' opacity='0.9'/%3E%3C/svg%3E") repeat-x center;transform-origin:center;animation:leithWaveOpen .24s cubic-bezier(.22,1,.36,1)}
 html[data-arch="sacred-geo"] body[data-style="leithanien"] .codex-folio::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cpath d='M40 4L58 40L40 76L22 40ZM40 12L40 68M12 32H68M12 40H68M12 48H68' fill='none' stroke='%23e5be5e' stroke-width='1.4'/%3E%3Ccircle cx='40' cy='40' r='5' fill='%23c42b40'/%3E%3Ccircle cx='40' cy='40' r='11' fill='none' stroke='%237d5ba6' stroke-width='1.2'/%3E%3C/svg%3E")}
 
-/* Laterano: Pure White Sanctuary x Halo Gold x Cobalt x Notary Red + Stained-Glass Prism Shards */
-html[data-arch="sacred-geo"] body[data-style="laterano"] .arch-frieze{height:16px;background-color:#fafbfe;border-top:1.5px solid #d4a438;border-bottom:1.5px solid #181b24;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='16' viewBox='0 0 64 16'%3E%3Cpolygon points='8,2 14,8 8,14 2,8' fill='%2338bdf8' opacity='0.28'/%3E%3Cpolygon points='56,2 62,8 56,14 50,8' fill='%238b5cf6' opacity='0.24'/%3E%3Cpolygon points='20,4 24,8 20,12 16,8' fill='%23f59e0b' opacity='0.34'/%3E%3Ccircle cx='32' cy='8' r='5.8' fill='none' stroke='%23d4a438' stroke-width='1.15'/%3E%3Cpath d='M0 8H24M40 8H64M32 1V15' fill='none' stroke='%232484f0' stroke-width='0.85' opacity='0.9'/%3E%3Ccircle cx='32' cy='8' r='1.8' fill='%23d93d2b'/%3E%3C/svg%3E")}
-html[data-arch="sacred-geo"] body[data-style="laterano"] .codex-folio::after{opacity:.12;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Ccircle cx='40' cy='40' r='30' fill='none' stroke='%23d4a438' stroke-width='1.8'/%3E%3Ccircle cx='40' cy='40' r='22' fill='none' stroke='%232484f0' stroke-width='1' stroke-dasharray='3,3'/%3E%3Cpath d='M40 4V76M4 40H76M40 40L56 26' stroke='%23d4a438' stroke-width='1.2'/%3E%3Ccircle cx='40' cy='40' r='2.5' fill='%23d93d2b'/%3E%3C/svg%3E")}
-html[data-arch="sacred-geo"] body[data-style="laterano"] .wax-seal{border-radius:999px;border-style:double;border-width:3px;border-color:#d93d2b;padding:1px 11px;font-family:var(--font-mono);font-weight:600}
+/* Laterano styles consolidated in LATERANO REFINEMENT section below */
 
 /* Persian (Zar-afshan Gold Leaf Speckles) & Byzantine (Tessera Mosaic Grid + Emerald 4th color) */
 html[data-arch="sacred-geo"] body[data-style="persian"] .codex-folio{background-image:radial-gradient(circle at 8% 12%,rgba(213,180,112,.38) 1.2px,transparent 1.4px),radial-gradient(circle at 92% 18%,rgba(100,181,186,.34) 1.1px,transparent 1.3px),radial-gradient(circle at 14% 88%,rgba(213,180,112,.32) 1px,transparent 1.2px),radial-gradient(circle at 86% 82%,rgba(212,113,96,.30) 1.2px,transparent 1.4px),radial-gradient(circle at 48% 6%,rgba(213,180,112,.28) 1px,transparent 1.2px)}
@@ -197,4 +196,138 @@ body[data-solar-palette] .arch-frieze{border-top:2px solid var(--accent)!importa
 .revisit-box{content-visibility:auto;contain-intrinsic-size:auto 210px;contain:layout style}
 .band-strip-row{contain:layout style}
 
+/* ============================================================================
+   LATERANO REFINEMENT (『命ある者の旅』PV: Pure Alabaster x Obsidian x Cobalt LEX)
+   No busy frieze band; crisp sanctuary architecture, cobalt top rules & gold ticks
+   ============================================================================ */
+html[data-arch="sacred-geo"] body[data-style="laterano"] .arch-frieze,
+body[data-style="laterano"] .arch-frieze {
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  border: none !important;
+  background: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
 
+html[data-arch="sacred-geo"] body[data-style="laterano"] .site-header,
+body[data-style="laterano"] .site-header {
+  background: #ffffff !important;
+  border-bottom: 1.5px solid #12151e !important;
+  box-shadow: 0 2px 0 #ffffff, 0 3.5px 0 #c8a24a !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="laterano"] .motto-chip,
+body[data-style="laterano"] .motto-chip {
+  border: 1px solid #12151e !important;
+  border-left: 3px solid #2152d6 !important;
+  background: #f8faff !important;
+  color: #12151e !important;
+  letter-spacing: 0.14em !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="laterano"] .codex-folio,
+html[data-arch="sacred-geo"] body[data-style="laterano"] .atlas-frame,
+html[data-arch="sacred-geo"] body[data-style="laterano"] .iwan-plaque,
+body[data-style="laterano"] .codex-folio,
+body[data-style="laterano"] .atlas-frame,
+body[data-style="laterano"] .iwan-plaque {
+  clip-path: none !important;
+  border-radius: 0 !important;
+  border: 1px solid #12151e !important;
+  border-top: 3px solid #2152d6 !important;
+  background-color: #ffffff !important;
+  background-image:
+    linear-gradient(#c8a24a, #c8a24a), linear-gradient(#c8a24a, #c8a24a),
+    linear-gradient(#c8a24a, #c8a24a), linear-gradient(#c8a24a, #c8a24a),
+    linear-gradient(#c8a24a, #c8a24a), linear-gradient(#c8a24a, #c8a24a),
+    linear-gradient(#c8a24a, #c8a24a), linear-gradient(#c8a24a, #c8a24a),
+    radial-gradient(ellipse at 88% 10%, rgba(33,82,214,.055) 0%, transparent 46%),
+    radial-gradient(ellipse at 12% 90%, rgba(200,162,74,.055) 0%, transparent 44%) !important;
+  background-repeat: no-repeat !important;
+  background-size:
+    14px 1.5px, 1.5px 14px,
+    14px 1.5px, 1.5px 14px,
+    14px 1.5px, 1.5px 14px,
+    14px 1.5px, 1.5px 14px,
+    100% 100%, 100% 100% !important;
+  background-position:
+    6px 6px, 6px 6px,
+    calc(100% - 6px) 6px, calc(100% - 6px) 6px,
+    6px calc(100% - 6px), 6px calc(100% - 6px),
+    calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) calc(100% - 6px),
+    0 0, 0 0 !important;
+  box-shadow:
+    inset 0 0 0 4px #ffffff,
+    inset 0 0 0 5px rgba(18,21,30,.14),
+    0 10px 26px rgba(18,28,58,.07) !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="laterano"] .work-card,
+body[data-style="laterano"] .work-card {
+  clip-path: none !important;
+  border-radius: 0 !important;
+  border: 1px solid rgba(18,21,30,.28) !important;
+  border-top: 2px solid #2152d6 !important;
+  background: #ffffff !important;
+}
+html[data-arch="sacred-geo"] body[data-style="laterano"] .work-card:hover,
+body[data-style="laterano"] .work-card:hover {
+  border-color: #12151e !important;
+  border-top-color: #c8a24a !important;
+  box-shadow: 0 6px 18px rgba(33,82,214,.09) !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="laterano"] .codex-folio::before,
+body[data-style="laterano"] .codex-folio::before {
+  left: 12px !important;
+  width: 2px !important;
+  background:
+    repeating-linear-gradient(180deg, #2152d6 0 18px, transparent 18px 24px, #c8a24a 24px 32px, transparent 32px 46px, rgba(18,21,30,.32) 46px 47px, transparent 47px 56px) !important;
+  opacity: .75 !important;
+}
+
+/* Sacred LEX Halo + Wireframe Reticle + Dove-Wing Watermark (bottom-right) */
+html[data-arch="sacred-geo"] body[data-style="laterano"] .codex-folio::after,
+body[data-style="laterano"] .codex-folio::after {
+  content: "" !important;
+  position: absolute !important;
+  right: 14px !important;
+  bottom: 12px !important;
+  width: 112px !important;
+  height: 112px !important;
+  pointer-events: none !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cg fill='none'%3E%3Ccircle cx='60' cy='60' r='48' stroke='%23c8a24a' stroke-width='.95' stroke-opacity='.58'/%3E%3Ccircle cx='60' cy='60' r='41' stroke='%232152d6' stroke-width='.85' stroke-dasharray='2 3' stroke-opacity='.62'/%3E%3Ccircle cx='60' cy='60' r='26' stroke='%2312151e' stroke-width='.65' stroke-opacity='.36'/%3E%3Cline x1='6' y1='60' x2='114' y2='60' stroke='%2312151e' stroke-width='.55' stroke-opacity='.28'/%3E%3Cline x1='60' y1='6' x2='60' y2='114' stroke='%2312151e' stroke-width='.55' stroke-opacity='.28'/%3E%3Cpath d='M18 18 L102 102 M102 18 L18 102' stroke='%232152d6' stroke-width='.5' stroke-opacity='.24'/%3E%3Ccircle cx='60' cy='12' r='2.5' fill='%23ffffff' stroke='%232152d6' stroke-width='.9'/%3E%3Ccircle cx='108' cy='60' r='2.5' fill='%23ffffff' stroke='%23c8a24a' stroke-width='.9'/%3E%3Ccircle cx='60' cy='108' r='2.5' fill='%23ffffff' stroke='%2312151e' stroke-width='.8'/%3E%3Ccircle cx='12' cy='60' r='2.5' fill='%23ffffff' stroke='%23d63626' stroke-width='.9'/%3E%3Cpath d='M42 66 Q52 46 60 54 Q68 46 78 66 Q68 60 60 66 Q52 60 42 66 Z' stroke='%23c8a24a' stroke-width='.85' stroke-opacity='.62'/%3E%3Ctext x='60' y='44' text-anchor='middle' font-family='Cinzel,Georgia,serif' font-size='8.5' letter-spacing='3.2' fill='%2312151e' fill-opacity='.48'%3ELEX%3C/text%3E%3Ctext x='60' y='83' text-anchor='middle' font-family='IBM Plex Mono,monospace' font-size='6.2' letter-spacing='1.8' fill='%232152d6' fill-opacity='.54'%3EPRAY // 01%3C/text%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat !important;
+  opacity: .56 !important;
+  z-index: 1 !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="laterano"] .arch-divider::before,
+html[data-arch="sacred-geo"] body[data-style="laterano"] .arch-divider::after,
+body[data-style="laterano"] .arch-divider::before,
+body[data-style="laterano"] .arch-divider::after {
+  background: linear-gradient(90deg, transparent, #2152d6 25%, #c8a24a 50%, #2152d6 75%, transparent) !important;
+  opacity: .75 !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="laterano"] .running-head,
+body[data-style="laterano"] .running-head {
+  border-bottom: 1px solid rgba(18,21,30,.24) !important;
+}
+html[data-arch="sacred-geo"] body[data-style="laterano"] .running-head::before,
+body[data-style="laterano"] .running-head::before {
+  content: "LEX // ";
+  color: #2152d6;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+html[data-arch="sacred-geo"] body[data-style="laterano"] .wax-seal,
+body[data-style="laterano"] .wax-seal {
+  border-radius: 999px !important;
+  border: 3px double #d63626 !important;
+  padding: 1px 11px !important;
+  font-family: var(--font-mono) !important;
+  font-weight: 600 !important;
+}
