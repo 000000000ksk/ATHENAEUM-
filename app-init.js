@@ -8,12 +8,24 @@
 "use strict";
 
 /* === 15. GLOBAL EVENTS & INIT === */
+function syncTopQuietBtnLabel() {
+  const b = $("btnTopQuiet");
+  if (!b) return;
+  const on = Boolean(STATE.quietStudy);
+  b.textContent = on ? "✦ 彩飾へ" : "☾ 素描";
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.title = on ? "彩飾（本来の意匠表示）へ戻す" : "素描モード（装飾を抑えた集中表示）へ切替";
+}
+
 function bindGlobalEvents() {
   $("brandHome").onclick = () => switchRoom("porticus");
   document.querySelectorAll("[data-room]").forEach(b => { b.onclick = () => switchRoom(b.dataset.room); });
   $("btnViewPc").onclick = () => applyViewMode("pc"); $("btnViewSp").onclick = () => applyViewMode("sp");
   $("btnGuide").onclick = openFirstAscentGuide;
-  if ($("btnTopQuiet")) $("btnTopQuiet").onclick = toggleQuietStudy;
+  if ($("btnTopQuiet")) $("btnTopQuiet").onclick = () => {
+    toggleQuietStudy();
+    syncTopQuietBtnLabel();
+  };
   $("btnGuidePrev").onclick = () => { if (STATE.guideStep > 0) { STATE.guideStep--; renderGuideStep(); } };
   $("btnGuideNext").onclick = () => { if (STATE.guideStep < GUIDE_STEPS.length - 1) { STATE.guideStep++; renderGuideStep(); } else closeModal("firstAscentModal"); };
   $("chkHideGuide").onchange = e => localStorage.setItem("athenaeum_hide_guide_v1", e.target.checked ? "1" : "0");
@@ -294,6 +306,7 @@ async function init() {
   applyViewMode(savedView || (window.innerWidth <= 768 ? "sp" : "pc"), false);
   STATE.quietStudy = localStorage.getItem("athenaeum_quiet_v6") === "1";
   syncQuietStudyUI();
+  syncTopQuietBtnLabel();
   document.documentElement.style.setProperty("--astro-deg", `${((STATE.altitude / 2450) * 180).toFixed(1)}deg`);
   STATE.verticalText = localStorage.getItem("athenaeum_vertical_v6") === "1";
   try {

@@ -14,14 +14,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@400;600;700&family=Cinzel+Decorative:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=IM+Fell+English:ital@0;1&family=Klee+One:wght@400;600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+Devanagari:wght@400;600;700&family=Noto+Serif+Hebrew:wght@400;600;700&family=Noto+Serif+JP:wght@400;500;600;700&family=Noto+Serif+Tibetan:wght@400;600;700&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Shippori+Mincho:wght@400;500;600;700&family=Uncial+Antiqua&family=UnifrakturMaguntia&family=Yuji+Syuku&family=Zen+Old+Mincho:wght@400;700&display=swap" rel="stylesheet">
-<!-- CSS: ルート直下フラット配置・読み込み順（01 → 07）を変えないこと -->
-<link rel="stylesheet" href="./01-themes.css">
-<link rel="stylesheet" href="./02-typography-styles.css">
-<link rel="stylesheet" href="./03-header-nav.css">
-<link rel="stylesheet" href="./04-folio-frames.css">
-<link rel="stylesheet" href="./05-components-rooms.css">
-<link rel="stylesheet" href="./06-archetypes.css">
-<link rel="stylesheet" href="./07-visuals-responsive.css">
+<!-- CSS: 読み込み順（01 → 07）を変えないこと -->
+<link rel="stylesheet" href="./css/01-themes.css">
+<link rel="stylesheet" href="./css/02-typography-styles.css">
+<link rel="stylesheet" href="./css/03-header-nav.css">
+<link rel="stylesheet" href="./css/04-folio-frames.css">
+<link rel="stylesheet" href="./css/05-components-rooms.css">
+<link rel="stylesheet" href="./css/06-archetypes.css">
+<link rel="stylesheet" href="./css/07-visuals-responsive.css">
 </head>
 <body data-style="persian" data-theme="nox-persica" class="view-pc">
 
@@ -42,9 +42,9 @@
       <button class="nav-btn" data-room="tabularium" type="button"><span class="n-lat">V. TABULARIUM</span><span class="n-jp">書庫・探索</span></button>
     </nav>
     <div class="top-tools">
-      <button class="util-btn" id="btnTopQuiet" type="button" aria-pressed="false" title="静音書斎（集中モード）を切替">☾ 静音</button>
+      <button class="util-btn" id="btnTopQuiet" type="button" aria-pressed="false" title="素描モード（装飾を抑えた集中表示）へ切替">☾ 素描</button>
       <button class="util-btn" id="btnAppearance" type="button">✦ 意匠</button>
-      <button class="util-btn" id="btnGuide" type="button">? 導き</button>
+      <button class="util-btn" id="btnGuide" type="button" title="初登攀の栞（使い方案内）">? 栞</button>
     </div>
   </div>
   <div class="arch-frieze" aria-hidden="true"></div>
@@ -182,7 +182,7 @@
 <!-- MODAL: FIRST ASCENT GUIDE -->
 <div class="modal" id="firstAscentModal">
   <div class="modal-box">
-    <div class="modal-head"><span>PRIMUS ASCENSUS — 初登攀の導き</span><button class="btn btn-sm btn-ghost" data-close="firstAscentModal" type="button">スキップ</button></div>
+    <div class="modal-head"><span>PRIMUS ASCENSUS — 初登攀の栞</span><button class="btn btn-sm btn-ghost" data-close="firstAscentModal" type="button">スキップ</button></div>
     <div class="modal-body">
       <div class="guide-step-dots" id="guideDots"></div>
       <div id="guideStepBody"></div>
@@ -252,7 +252,7 @@
         <div class="style-grid" style="margin-top:6px">
           <button class="swatch-btn" data-style="lone-trail" type="button"><span class="swatch-glyph">∞</span><div><strong>孤星・軌道測量</strong><div style="font-size:10.5px;color:var(--ink-faint)">生成り×漆黒×軌道オレンジ×信号黄・∞±計器と成層圏</div></div></button>
           <button class="swatch-btn" data-style="siracusa-carnival" type="button"><span class="swatch-glyph">♦</span><div><strong>シラクーザ・カルネヴァーレ</strong><div style="font-size:10.5px;color:var(--ink-faint)">深紫×真紅×蛍光黄・網点ハーフトーンと仮面劇調書</div></div></button>
-          <button class="swatch-btn" data-style="kjerag" type="button"><span class="swatch-glyph">◈</span><div><strong>聖山イェラグ・カランド</strong><div style="font-size:10.5px;color:var(--ink-faint)">ロイヤルブルー×純白×聖金＋鉄道切符ノッチ＆虹色日暈</div></div></button>
+          <button class="swatch-btn" data-style="kjerag" type="button"><span class="swatch-glyph">◈</span><div><strong>聖山イェラグ・カランド</strong><div style="font-size:10.5px;color:var(--ink-faint)">深群青×雪白×聖金・菱形組紐と聖鈴・虹色日暈＆切符ノッチ</div></div></button>
           <button class="swatch-btn" data-style="sf-edition" type="button"><span class="swatch-glyph">◎</span><div><strong>ハヤカワSF装丁・相変臨界</strong><div style="font-size:10.5px;color:var(--ink-faint)">伝統の銀背×茶染め小口・5色走査線・本の帯・解体文字</div></div></button>
           <button class="swatch-btn" data-style="boreal-sami" type="button"><span class="swatch-glyph">✧</span><div><strong>極北・サーミ</strong><div style="font-size:10.5px;color:var(--ink-faint)">45°角切ベベル・多色オーロラカーテン・2枚組密文板</div></div></button>
           <button class="swatch-btn" data-style="leithanien" type="button"><span class="swatch-glyph">⚜</span><div><strong>高塔・リターニア</strong><div style="font-size:10.5px;color:var(--ink-faint)">黒曜×宮廷金×深紅×残響紫・五線譜＆音声波形・強弱記号</div></div></button>
@@ -374,29 +374,29 @@
 
 <!-- JS: defer は記述順に実行される。依存順を変えないこと -->
 <!-- 独立エンジン（window.ATH_AI / window.ATH_ART） -->
-<script defer src="./ai-engine.js"></script>
-<script defer src="./art-engine.js"></script>
+<script defer src="./js/engines/ai-engine.js"></script>
+<script defer src="./js/engines/art-engine.js"></script>
 <!-- コア（データ・地形・永続化・状態・紋章） -->
-<script defer src="./terrain.js"></script>
-<script defer src="./data-starter.js"></script>
-<script defer src="./storage.js"></script>
-<script defer src="./state-utils.js"></script>
-<script defer src="./ornaments.js"></script>
+<script defer src="./js/core/terrain.js"></script>
+<script defer src="./js/core/data-starter.js"></script>
+<script defer src="./js/core/storage.js"></script>
+<script defer src="./js/core/state-utils.js"></script>
+<script defer src="./js/core/ornaments.js"></script>
 <!-- サービス（学術探索・AIルーター・自律探索） -->
-<script defer src="./search.js"></script>
-<script defer src="./ai-router.js"></script>
-<script defer src="./discovery.js"></script>
+<script defer src="./js/services/search.js"></script>
+<script defer src="./js/services/ai-router.js"></script>
+<script defer src="./js/services/discovery.js"></script>
 <!-- UIモジュール（外観・5部屋・共有・起動） -->
-<script defer src="./appearance.js"></script>
-<script defer src="./porticus-map.js"></script>
-<script defer src="./porticus-bird3d.js"></script>
-<script defer src="./porticus-folio.js"></script>
-<script defer src="./quaestiones.js"></script>
-<script defer src="./scriptorium.js"></script>
-<script defer src="./itinerarium.js"></script>
-<script defer src="./exlibris-share.js"></script>
-<script defer src="./tabularium.js"></script>
+<script defer src="./js/ui/appearance.js"></script>
+<script defer src="./js/ui/porticus-map.js"></script>
+<script defer src="./js/ui/porticus-bird3d.js"></script>
+<script defer src="./js/ui/porticus-folio.js"></script>
+<script defer src="./js/ui/quaestiones.js"></script>
+<script defer src="./js/ui/scriptorium.js"></script>
+<script defer src="./js/ui/itinerarium.js"></script>
+<script defer src="./js/ui/exlibris-share.js"></script>
+<script defer src="./js/ui/tabularium.js"></script>
 <!-- 起動・イベント結線（必ず最後） -->
-<script defer src="./app-init.js"></script>
+<script defer src="./js/app-init.js"></script>
 </body>
 </html>

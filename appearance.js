@@ -241,7 +241,7 @@ const STYLE_HEADER_MOTTO = {
   incunabula: "EX LIBRIS ATHENAEI · MMXXVI",
   persian: "BAYT AL-HIKMA · ギリー幾何",
   byzantine: "ΣΟΦΙΑ ΘΕΟΥ · SCRIPTORIUM",
-  kjerag: "SANCTUM KJERAG · SILVERHEART",
+  kjerag: "SANCTUM KJERAG · KARLAN 1101",
   "aegir-iberia": "BATHYMETRY // ABYSSAL SONAR",
   "boreal-sami": "SUB AURORA BOREALI",
   "siracusa-carnival": "CASE 00278 // CARNEVALE",
@@ -267,7 +267,7 @@ function renderAppearancePreview() {
   if (!slot) return;
   const b = getStyleBrand(STATE.style), g = dividerGlyph();
   const sfMark = STATE.arch === "drafting-sf" ? "A" : "";
-  const extraHint = STATE.style === "kjerag" ? " · HALO & TICKET" : STATE.style === "lone-trail" ? " · ORBITAL ∞±" : STATE.style === "siracusa-carnival" ? " · CASE 00278" : "";
+  const extraHint = STATE.style === "kjerag" ? " · HALO & BELL" : STATE.style === "lone-trail" ? " · ORBITAL ∞±" : STATE.style === "siracusa-carnival" ? " · CASE 00278" : "";
   slot.innerHTML = `<div class="arch-frieze" style="margin-bottom:6px" aria-hidden="true"></div>
   <div class="codex-folio preview-folio" data-watermark="${sfMark}">
     ${window.ATH_ART ? window.ATH_ART.buildFolioArtLayerHtml(STATE.style, { id: "preview-" + STATE.style, title: "ATHENAEUM", altitude: 500 }) : ""}
@@ -361,4 +361,3 @@ function renderGuideStep() {
   $("chkHideGuide").checked = localStorage.getItem("athenaeum_hide_guide_v1") === "1";
 }
 function openFirstAscentGuide() { STATE.guideStep = 0; renderGuideStep(); openModal("firstAscentModal"); }
-

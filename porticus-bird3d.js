@@ -1,6 +1,6 @@
 /**
  * @file js/ui/porticus-bird3d.js
- * @role 鳥瞰360° VBO直焼きWebGL2/WebGL1高精度3D地形レンダラー・蔵書票3Dスナップショット・拡大モーダル制御
+ * @role 鳥瞰360° VBO直焼きWebGL2/WebGL1高精度3D地形レンダラー・イェラグ虹色日暈・蔵書票3Dスナップショット・拡大モーダル制御
  * @depends terrain.js, state-utils.js, porticus-map.js
  * @provides BIRD_CONTROLLERS, invalidateBirdThemeCache, getBirdThemePalette, renderBird3dMap, scheduleBirdDraw, drawBird3dCanvas, renderParnassusSnapshotCanvas, openMapExpand, closeMapExpand, renderExpandedMap
  * @do-not-break #birdSvgWrap, #mapExpandModal, #expCanvasWrap, #expLoupeSlot
@@ -69,6 +69,47 @@ function getBirdThemePalette() {
 
 function getBirdSurfaceAlt(nx, ny) {
   return typeof sampleBirdElevation === "function" ? sampleBirdElevation(nx, ny) : getElevation(nx, ny);
+}
+
+/* === KJERAG PRISMATIC SOLAR HALO (RISES BEHIND SUMMIT LIKE PV KEY VISUAL) === */
+function buildKjeragSkyBackdropCss(hx, hy, hr, mapBg, bgRgb, accentRgb) {
+  const xPx = Math.round(hx), yPx = Math.round(hy), rPx = Math.max(70, Math.round(hr));
+  const skyTop = rgbCss(mixRgb(bgRgb, accentRgb, 0.24), 1);
+  const skyMid = rgbCss(mixRgb(bgRgb, accentRgb, 0.10), 1);
+  const haloRing = `radial-gradient(circle ${rPx}px at ${xPx}px ${yPx}px,` +
+    ` rgba(255,252,244,0.34) 0%,` +
+    ` rgba(255,252,244,0.06) 56%,` +
+    ` rgba(232,118,84,0.34) 71%,` +
+    ` rgba(246,216,138,0.52) 76%,` +
+    ` rgba(255,255,255,0.68) 80%,` +
+    ` rgba(114,206,248,0.52) 85%,` +
+    ` rgba(52,96,210,0.28) 90%,` +
+    ` rgba(52,96,210,0) 97%)`;
+  const outerGold = `radial-gradient(circle ${Math.round(rPx * 1.12)}px at ${xPx}px ${yPx}px,` +
+    ` rgba(198,159,89,0) 86%,` +
+    ` rgba(198,159,89,0.28) 89%,` +
+    ` rgba(198,159,89,0) 92%)`;
+  return `${outerGold}, ${haloRing}, linear-gradient(180deg, ${skyTop} 0%, ${skyMid} 46%, ${mapBg} 82%, ${mapBg} 100%)`;
+}
+
+function drawKjeragHaloOnCtx(ctx, hx, hy, hr) {
+  ctx.save();
+  const hg = ctx.createRadialGradient(hx, hy, hr * 0.42, hx, hy, hr);
+  hg.addColorStop(0, "rgba(255,252,244,0.16)");
+  hg.addColorStop(0.58, "rgba(255,252,244,0.02)");
+  hg.addColorStop(0.71, "rgba(232,118,84,0.34)");
+  hg.addColorStop(0.76, "rgba(246,216,138,0.50)");
+  hg.addColorStop(0.80, "rgba(255,255,255,0.64)");
+  hg.addColorStop(0.85, "rgba(114,206,248,0.48)");
+  hg.addColorStop(0.90, "rgba(52,96,210,0.24)");
+  hg.addColorStop(1, "rgba(52,96,210,0)");
+  ctx.fillStyle = hg;
+  ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
+
+  ctx.strokeStyle = "rgba(198,159,89,0.34)";
+  ctx.lineWidth = 1.05;
+  ctx.beginPath(); ctx.arc(hx, hy, hr * 0.99, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
 }
 
 /* === PRECOMPUTED HIGH-RES (224x224) VBO GEOMETRY (POS + NORMAL + AO + SELF-SHADOW) === */
@@ -542,6 +583,17 @@ function renderParnassusSnapshotCanvas(W, H, opts = {}) {
   outCv.height = Math.round(H * dpr);
   const octx = outCv.getContext("2d");
 
+  // Paint Kjerag prismatic halo BEHIND the mountain silhouette when active
+  if (STATE.style === "kjerag") {
+    octx.save();
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const liak = PARNASSUS_PEAKS[0];
+    const lp = project(liak.nx, liak.ny, getBirdSurfaceAlt(liak.nx, liak.ny));
+    const hr = Math.min(W * 0.34, H * 0.62);
+    drawKjeragHaloOnCtx(octx, lp.x, Math.min(H * 0.52, lp.y + hr * 0.28), hr);
+    octx.restore();
+  }
+
   if (BIRD_SNAP_GL) {
     const ok = drawBirdTerrainWebGL(BIRD_SNAP_GL.state, BIRD_SNAP_GL.canvas, W, H, dpr, pal, {
       cosY, sinY, cosP, sinP, cx, cy, baseScale, snapAlt, lod: false, showContours
@@ -778,6 +830,15 @@ function drawBird3dCanvas(ctrl) {
     return { x: cx + rx * baseScale * p, y: cy + sy * baseScale * p, z: dist, p };
   };
 
+  // Compute Kjerag halo center anchored behind the highest visible crest
+  let kjeragHalo = null;
+  if (STATE.style === "kjerag") {
+    const liak = PARNASSUS_PEAKS[0];
+    const lp = proj(liak.nx, liak.ny, getBirdSurfaceAlt(liak.nx, liak.ny));
+    const hr = Math.min(W * 0.36, H * 0.52);
+    kjeragHalo = { hx: lp.x, hy: Math.max(hr * 0.46, Math.min(H * 0.48, lp.y + hr * 0.16)), hr };
+  }
+
   // LAYER 1: Render 224x224 WebGL terrain (auto fallback to Canvas 2D only if WebGL unavailable)
   const usedWebGL = drawBirdTerrainWebGL(ctrl.glState, ctrl.glCanvas, W, H, dpr, pal, {
     cosY, sinY, cosP, sinP, cx, cy, baseScale, snapAlt, lod, showContours: true
@@ -787,14 +848,20 @@ function drawBird3dCanvas(ctrl) {
     ctx.clearRect(0, 0, W, H);
     if (ctrl.glCanvas) {
       ctrl.glCanvas.style.display = "block";
-      ctrl.glCanvas.style.background = isLight
-        ? `linear-gradient(180deg, ${rgbCss(mixRgb(bgRgb, pal.accentRgb, 0.16), 1)} 0%, ${mapBg} 56%, ${mapBg} 100%)`
-        : `linear-gradient(180deg, ${rgbCss(mixRgb(bgRgb, pal.folioRgb, 0.65), 1)} 0%, ${mapBg} 54%, ${mapBg} 100%)`;
+      if (kjeragHalo) {
+        // Luminous prismatic halo painted on the sky backdrop BEHIND the WebGL mountain
+        ctrl.glCanvas.style.background = buildKjeragSkyBackdropCss(kjeragHalo.hx, kjeragHalo.hy, kjeragHalo.hr, mapBg, bgRgb, pal.accentRgb);
+      } else {
+        ctrl.glCanvas.style.background = isLight
+          ? `linear-gradient(180deg, ${rgbCss(mixRgb(bgRgb, pal.accentRgb, 0.16), 1)} 0%, ${mapBg} 56%, ${mapBg} 100%)`
+          : `linear-gradient(180deg, ${rgbCss(mixRgb(bgRgb, pal.folioRgb, 0.65), 1)} 0%, ${mapBg} 54%, ${mapBg} 100%)`;
+      }
     }
   } else {
     if (ctrl.glCanvas) ctrl.glCanvas.style.display = "none";
     ctx.fillStyle = mapBg;
     ctx.fillRect(0, 0, W, H);
+    if (kjeragHalo) drawKjeragHaloOnCtx(ctx, kjeragHalo.hx, kjeragHalo.hy, kjeragHalo.hr);
 
     const N = BIRD_MESH_N, stride = N + 1;
     const P = new Array(stride * stride);
@@ -877,21 +944,6 @@ function drawBird3dCanvas(ctrl) {
     } else {
       for (let i = iStart; i !== iEnd; i += iStep) for (let j = jStart; j !== jEnd; j += jStep) renderCell(i, j);
     }
-  }
-
-  // Kjerag subtle sky halo overlay
-  if (STATE.style === "kjerag") {
-    const liak = PARNASSUS_PEAKS[0];
-    const lp = proj(liak.nx, liak.ny, getBirdSurfaceAlt(liak.nx, liak.ny) + 120);
-    const hx = lp.x, hy = Math.min(H * 0.42, lp.y + 4);
-    const hr = Math.min(W, H) * 0.34;
-    ctx.save();
-    ctx.globalAlpha = 0.55;
-    ctx.strokeStyle = "rgba(198,159,89,0.45)"; ctx.lineWidth = 1.1;
-    ctx.beginPath(); ctx.arc(hx, hy, hr * 0.78, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = "rgba(127,214,245,0.36)"; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(hx, hy, hr * 0.83, 0, Math.PI * 2); ctx.stroke();
-    ctx.restore();
   }
 
   // LAYER 2 & 3: Book pins completely decoupled from terrain cells
