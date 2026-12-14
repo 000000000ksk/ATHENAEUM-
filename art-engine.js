@@ -39,24 +39,25 @@ const VIS_CFG_KEY = "athenaeum_visual_cfg_v1";
 const CUSTOM_IMG_KEY = "athenaeum_custom_art_v1";
 
 const MATH_MODEL_CATALOG = [
-  { id: "auto",         label: "意匠・分野に調和（自動・全16種）" },
-  { id: "all-cycle",    label: "全16種を多様に巡回" },
+  { id: "auto",         label: "意匠・分野に調和（自動・全17種）" },
+  { id: "all-cycle",    label: "全17種を多様に巡回" },
   { id: "lorenz",       label: "カオス理論：ローレンツ・アトラクタと時系列乖離" },
   { id: "blackhole",    label: "相対論：カー・ブラックホールと重力レンズ" },
   { id: "flamm",        label: "一般相対論：フラムの回転放物面（時空曲率）" },
   { id: "bifurcation",  label: "カオス分岐：ファイゲンバウム分岐図とリアプノフ指数" },
   { id: "clifford",     label: "カオス点描：クリフォード不変測度と周辺分布" },
-  { id: "phase",        label: "非線形力学：位相空間・ベクトル場・ヌルクライン" },
+  { id: "snowflake",    label: "自然結晶：雪の樹枝状六花（ケプラー六角雪）" },
   { id: "zeta",         label: "解析数論：リーマンゼータ臨界帯と非自明零点" },
-  { id: "chladni",      label: "音響物理：クラドニ共鳴節線と砂粒点描" },
+  { id: "galaxy",       label: "天体自然：渦巻銀河と対数螺旋星雲" },
   { id: "hopf",         label: "位相幾何：ホプフ束（S³ → S²）立体射影" },
   { id: "poincare",     label: "双曲幾何：ポアンカレ円板と直交測地線" },
   { id: "interference", label: "波動量子：多波源干渉縞と強度断面" },
-  { id: "julia",        label: "複素力学：ジュリア集合・等ポテンシャル線" },
-  { id: "roche",        label: "天体力学：制限三体ロッシュ面とラグランジュ点" },
+  { id: "phyllotaxis",  label: "植物幾何：黄金角葉序螺旋（137.5°・21×34）" },
+  { id: "nautilus",     label: "生物幾何：オウムガイの等角螺旋と隔壁" },
   { id: "apollonian",   label: "和算算額：アポロニウスの接円群" },
-  { id: "turing",       label: "数理生物：チューリング反応拡散（粗目石版）" },
-  { id: "orbital",      label: "量子力学：水素原子軌道確率密度雲" }
+  { id: "radiolaria",   label: "自然博物：ヘッケル放散虫の珪酸骨格" },
+  { id: "orbital",      label: "量子力学：水素原子軌道確率密度雲" },
+  { id: "venus",        label: "天体共鳴：金星と地球の会合周期五芒星ロゼット" }
 ];
 const MATH_MODEL_IDS = MATH_MODEL_CATALOG.slice(2).map(m => m.id);
 
@@ -221,23 +222,7 @@ function buildTextureTile(kind) {
       ctx.fillRect(rng() * size, rng() * size, 1 + rng() * 1.8, 0.8 + rng() * 1.2);
     }
   } else if (kind === "parchment") {
-    ctx.strokeStyle = "rgba(124,102,70,0.22)";
-    ctx.lineWidth = 0.6;
-    for (let y = 0; y < size; y += 5) {
-      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(size, y + 0.5); ctx.stroke();
-    }
-    ctx.strokeStyle = "rgba(115,92,62,0.28)";
-    for (let x = 24; x < size; x += 64) {
-      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, size); ctx.stroke();
-    }
-    for (let i = 0; i < 18; i++) {
-      const x = rng() * size, y = rng() * size, r = 6 + rng() * 20;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, "rgba(138,104,60,0.09)");
-      g.addColorStop(1, "rgba(138,104,60,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    }
+    // Clean minimal paper tooth without distracting grid lines
   } else if (kind === "stone") {
     for (let i = 0; i < 140; i++) {
       ctx.fillStyle = i % 2 === 0 ? "rgba(95,88,76,0.12)" : "rgba(255,255,255,0.14)";
@@ -270,15 +255,7 @@ function buildTextureTile(kind) {
       ctx.fillRect(rng() * size, rng() * size, 1.1, 1.1);
     }
   } else if (kind === "industrial") {
-    ctx.strokeStyle = "rgba(120,130,140,0.11)";
-    ctx.lineWidth = 0.5;
-    for (let y = 0; y < size; y += 8) {
-      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(size, y + 0.5); ctx.stroke();
-    }
-    ctx.strokeStyle = "rgba(120,130,140,0.08)";
-    for (let x = 0; x < size; x += 32) {
-      ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, size); ctx.stroke();
-    }
+    // Clean matte film grain without grid artifacts
   } else if (kind === "halftone") {
     ctx.fillStyle = "rgba(245,230,37,0.11)";
     for (let y = 4; y < size; y += 8) {
@@ -1019,115 +996,6 @@ function drawCliffordPlate(ctx, pal, variant) {
   drawPlateCaption(ctx, pal, "PLATE V", "CLIFFORD INVARIANT MEASURE", `a=${P.a}, b=${P.b}, c=${P.c}, d=${P.d} · N=${N.toLocaleString()}`);
 }
 
-/* --- MODEL 6: NONLINEAR PHASE PORTRAIT (Duffing / Van der Pol + Nullclines) --- */
-function drawPhasePortraitPlate(ctx, pal, variant) {
-  const mode = variant % 2;
-  const bx = 282, by = 34, bw = 372, bh = 330;
-  const cx = bx + bw / 2, cy = by + bh / 2;
-  const sx = mode === 0 ? 92 : 66, sy = mode === 0 ? 92 : 44;
-  const delta = mode === 0 ? (0.14 + (variant % 3) * 0.06) : (1.15 + (variant % 3) * 0.45);
-
-  const field = (x, v) => mode === 0
-    ? [v, x - x * x * x - delta * v]
-    : [v, delta * (1 - x * x) * v - x];
-  const toScr = (x, v) => [cx + x * sx, cy - v * sy];
-
-  ctx.save();
-  ctx.strokeStyle = rgba(pal.inkSoft, 0.58);
-  ctx.lineWidth = 0.85;
-  drawArrow(ctx, bx, cy, bx + bw + 8, cy, 5.5);
-  drawArrow(ctx, cx, by + bh, cx, by - 8, 5.5);
-  ctx.font = 'italic 12px "Cormorant Garamond", serif';
-  ctx.fillStyle = rgba(pal.ink, 0.78);
-  ctx.fillText("x", bx + bw + 2, cy + 13);
-  ctx.fillText("ẋ", cx + 7, by - 1);
-
-  ctx.strokeStyle = rgba(pal.inkFaint, 0.42);
-  ctx.lineWidth = 0.65;
-  for (let gx = -8; gx <= 8; gx++) {
-    for (let gy = -6; gy <= 6; gy++) {
-      const x = (gx * (bw / 17)) / sx;
-      const v = (gy * (bh / 13)) / sy;
-      const [dx, dv] = field(x, v);
-      const len = Math.hypot(dx * sx, dv * sy) || 1;
-      const ux = (dx * sx / len) * 9.5;
-      const uy = -(dv * sy / len) * 9.5;
-      const [px, py] = toScr(x, v);
-      ctx.beginPath(); ctx.moveTo(px - ux * 0.4, py - uy * 0.4); ctx.lineTo(px + ux * 0.6, py + uy * 0.6); ctx.stroke();
-    }
-  }
-
-  ctx.strokeStyle = rgba(pal.gold, 0.54);
-  ctx.lineWidth = 0.8;
-  ctx.setLineDash([4, 3]);
-  ctx.beginPath();
-  let nStarted = false;
-  for (let i = 0; i <= 160; i++) {
-    const x = -2.1 + (i / 160) * 4.2;
-    let v;
-    if (mode === 0) v = (x - x * x * x) / Math.max(0.05, delta);
-    else {
-      const denom = delta * (1 - x * x);
-      if (Math.abs(denom) < 0.16) { nStarted = false; continue; }
-      v = x / denom;
-    }
-    const [px, py] = toScr(x, v);
-    if (py >= by && py <= by + bh) {
-      if (!nStarted) { ctx.moveTo(px, py); nStarted = true; } else ctx.lineTo(px, py);
-    } else nStarted = false;
-  }
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  const starts = [];
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * Math.PI * 2;
-    starts.push([Math.cos(a) * (mode === 0 ? 1.85 : 2.55), Math.sin(a) * (mode === 0 ? 1.55 : 2.85)]);
-  }
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    starts.push([Math.cos(a) * 0.35, Math.sin(a) * 0.35]);
-  }
-  const dt = 0.024;
-  starts.forEach(([x0, v0], idx) => {
-    let x = x0, v = v0;
-    ctx.strokeStyle = idx % 3 === 0 ? rgba(pal.accent, 0.58) : rgba(pal.ink, 0.46);
-    ctx.lineWidth = idx % 3 === 0 ? 0.95 : 0.68;
-    ctx.beginPath();
-    let p = toScr(x, v);
-    ctx.moveTo(p[0], p[1]);
-    for (let s = 0; s < 380; s++) {
-      const k1 = field(x, v);
-      const k2 = field(x + 0.5 * dt * k1[0], v + 0.5 * dt * k1[1]);
-      const k3 = field(x + 0.5 * dt * k2[0], v + 0.5 * dt * k2[1]);
-      const k4 = field(x + dt * k3[0], v + dt * k3[1]);
-      x += (dt / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
-      v += (dt / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
-      if (Math.abs(x) > 4.2 || Math.abs(v) > 6.5) break;
-      p = toScr(x, v);
-      if (p[0] < bx - 10 || p[0] > bx + bw + 10 || p[1] < by - 10 || p[1] > by + bh + 10) break;
-      ctx.lineTo(p[0], p[1]);
-    }
-    ctx.stroke();
-  });
-
-  const pts = mode === 0 ? [[0, 0, true], [-1, 0, false], [1, 0, false]] : [[0, 0, true]];
-  for (const [fx, fv, unstable] of pts) {
-    const [px, py] = toScr(fx, fv);
-    ctx.strokeStyle = rgba(pal.seal, 0.88);
-    ctx.fillStyle = unstable ? rgba(pal.folio, 0.96) : rgba(pal.seal, 0.88);
-    ctx.lineWidth = 1.25;
-    ctx.beginPath(); ctx.arc(px, py, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  }
-  ctx.restore();
-
-  drawPlateCaption(
-    ctx, pal, "PLATE VI",
-    mode === 0 ? "DUFFING PHASE PORTRAIT" : "VAN DER POL LIMIT CYCLE",
-    mode === 0 ? `ẍ + ${delta.toFixed(2)}ẋ − x + x³ = 0` : `ẍ − ${delta.toFixed(2)}(1 − x²)ẋ + x = 0`
-  );
-}
-
 /* --- MODEL 7: RIEMANN ZETA CRITICAL STRIP & POLAR TRAJECTORY --- */
 function evalZeta(re, im) {
   const N = 34;
@@ -1215,56 +1083,6 @@ function drawZetaPlate(ctx, pal, variant) {
   ctx.restore();
 
   drawPlateCaption(ctx, pal, "PLATE VII", "RIEMANN ZETA · CRITICAL STRIP", `ζ(1/2 + it),  0 ≤ t ≤ ${tEnd.toFixed(1)} · Re(s) = 1/2`);
-}
-
-/* --- MODEL 8: CHLADNI ACOUSTIC RESONANCE WITH SAND STIPPLE --- */
-function drawChladniPlate(ctx, pal, variant) {
-  const pairs = [[2, 5], [3, 7], [4, 7], [3, 8], [5, 9]];
-  const [n, m] = pairs[variant % pairs.length];
-  const sz = 310, bx = 342, by = 40;
-  const N = 78;
-  const grid = new Float32Array((N + 1) * (N + 1));
-  const f = (u, v) => Math.cos(n * Math.PI * u) * Math.cos(m * Math.PI * v) - Math.cos(m * Math.PI * u) * Math.cos(n * Math.PI * v);
-  for (let j = 0; j <= N; j++) {
-    for (let i = 0; i <= N; i++) grid[j * (N + 1) + i] = f(i / N, j / N);
-  }
-
-  ctx.save();
-  ctx.strokeStyle = rgba(pal.gold, 0.56);
-  ctx.lineWidth = 1.0;
-  ctx.strokeRect(bx, by, sz, sz);
-  ctx.strokeStyle = rgba(pal.inkFaint, 0.30);
-  ctx.lineWidth = 0.55;
-  ctx.strokeRect(bx - 5, by - 5, sz + 10, sz + 10);
-
-  const rng = mulberry32(hashSeed(`chladni-${n}-${m}-${variant}`));
-  for (let p = 0; p < 7800; p++) {
-    const u = rng(), v = rng();
-    const val = Math.abs(f(u, v));
-    if (val < 0.25 && rng() < Math.exp(-val * val * 40)) {
-      const px = bx + u * sz, py = by + v * sz;
-      const core = val < 0.055;
-      ctx.fillStyle = rgba(core ? pal.gold : pal.inkSoft, core ? 0.62 : 0.28);
-      const r = core ? 1.0 : 0.72;
-      ctx.fillRect(px, py, r, r);
-    }
-  }
-
-  ctx.strokeStyle = rgba(pal.inkFaint, 0.24);
-  ctx.lineWidth = 0.5;
-  traceMarchingSquares(ctx, grid, N, N, 0.45, bx, by, sz, sz);
-  traceMarchingSquares(ctx, grid, N, N, -0.45, bx, by, sz, sz);
-
-  ctx.strokeStyle = rgba(pal.gold, 0.80);
-  ctx.lineWidth = 1.15;
-  traceMarchingSquares(ctx, grid, N, N, 0, bx, by, sz, sz);
-
-  ctx.strokeStyle = rgba(pal.seal, 0.80);
-  ctx.lineWidth = 1.1;
-  ctx.beginPath(); ctx.arc(bx + sz / 2, by + sz / 2, 4.2, 0, Math.PI * 2); ctx.stroke();
-  ctx.restore();
-
-  drawPlateCaption(ctx, pal, "PLATE VIII", "CHLADNI NODAL RESONANCE", `cos(${n}πx)cos(${m}πy) − cos(${m}πx)cos(${n}πy) = 0`);
 }
 
 /* --- MODEL 9: HOPF FIBRATION (S³ → S² Stereographic Villarceau Tori) --- */
@@ -1475,127 +1293,6 @@ function drawInterferencePlate(ctx, pal, variant) {
   drawPlateCaption(ctx, pal, "PLATE XI", "MULTI-SOURCE WAVE INTERFERENCE", `I(r) = |Σ A_k e^(i(kr_k+φ_k))|²,  k = ${kWave.toFixed(3)}`);
 }
 
-/* --- MODEL 12: JULIA SET EQUIPOTENTIAL CONTOURS & FRACTAL FRONTIER --- */
-function drawJuliaPlate(ctx, pal, variant) {
-  const presets = [
-    { cr: -0.745, ci: 0.113 },
-    { cr: -0.8,   ci: 0.156 },
-    { cr: -0.4,   ci: 0.6 },
-    { cr:  0.285, ci: 0.01 },
-    { cr: -0.70176, ci: -0.3842 }
-  ];
-  const P = presets[variant % presets.length];
-  const bx = 276, by = 28, bw = 382, bh = 342;
-  const nx = 104, ny = 92, maxIt = 48;
-  const grid = new Float32Array((nx + 1) * (ny + 1));
-
-  for (let j = 0; j <= ny; j++) {
-    const zi0 = (0.5 - j / ny) * 2.55;
-    for (let i = 0; i <= nx; i++) {
-      const zr0 = (i / nx - 0.5) * 3.15;
-      let zr = zr0, zi = zi0, it = 0;
-      while (zr * zr + zi * zi <= 16 && it < maxIt) {
-        const nr = zr * zr - zi * zi + P.cr;
-        zi = 2 * zr * zi + P.ci;
-        zr = nr;
-        it++;
-      }
-      if (it < maxIt) {
-        const mag = Math.sqrt(zr * zr + zi * zi);
-        grid[j * (nx + 1) + i] = it + 1 - Math.log2(Math.max(1e-4, Math.log2(Math.max(1.01, mag))));
-      } else {
-        grid[j * (nx + 1) + i] = maxIt;
-      }
-    }
-  }
-
-  drawSubtleSurveyGrid(ctx, pal, bx, by, bw, bh, 46);
-  ctx.save();
-  const lvls = [2.2, 3.6, 5.4, 8.0, 11.5, 16.5, 24.0, 34.0];
-  lvls.forEach((lv, idx) => {
-    const col = idx < 3 ? pal.inkFaint : (idx < 6 ? pal.accent : pal.ink);
-    ctx.strokeStyle = rgba(col, 0.25 + idx * 0.068);
-    ctx.lineWidth = idx >= 6 ? 0.95 : 0.65;
-    traceMarchingSquares(ctx, grid, nx, ny, lv, bx, by, bw, bh);
-  });
-  for (let j = 1; j < ny; j++) {
-    for (let i = 1; i < nx; i++) {
-      const v = grid[j * (nx + 1) + i];
-      if (v > 18 && v < maxIt - 1) {
-        ctx.fillStyle = rgba(pal.gold, 0.48);
-        ctx.fillRect(bx + (i / nx) * bw, by + (j / ny) * bh, 1.1, 1.1);
-      }
-    }
-  }
-  ctx.restore();
-
-  drawPlateCaption(ctx, pal, "PLATE XII", "JULIA SET · EQUIPOTENTIAL LINES", `z_{n+1} = z_n² + c,  c = ${P.cr} ${P.ci >= 0 ? "+" : "−"} ${Math.abs(P.ci)}i`);
-}
-
-/* --- MODEL 13: RESTRICTED THREE-BODY ROCHE POTENTIAL & LAGRANGE POINTS --- */
-function drawRochePlate(ctx, pal, variant) {
-  const bx = 278, by = 30, bw = 382, bh = 342;
-  const cx = bx + bw / 2, cy = by + bh / 2;
-  const mu = [0.18, 0.26, 0.12, 0.32, 0.22][variant % 5];
-  const nx = 88, ny = 80;
-  const grid = new Float32Array((nx + 1) * (ny + 1));
-
-  const omega = (x, y) => {
-    const r1 = Math.hypot(x + mu, y) + 0.04;
-    const r2 = Math.hypot(x - (1 - mu), y) + 0.04;
-    return (1 - mu) / r1 + mu / r2 + 0.5 * (x * x + y * y);
-  };
-  for (let j = 0; j <= ny; j++) {
-    const y = (0.5 - j / ny) * 2.85;
-    for (let i = 0; i <= nx; i++) {
-      const x = (i / nx - 0.5) * 3.15;
-      grid[j * (nx + 1) + i] = Math.min(6.5, omega(x, y));
-    }
-  }
-
-  const toScr = (x, y) => [cx + (x / 3.15) * bw, cy - (y / 2.85) * bh];
-
-  ctx.save();
-  ctx.strokeStyle = rgba(pal.inkFaint, 0.36);
-  ctx.lineWidth = 0.65;
-  ctx.setLineDash([3, 4]);
-  ctx.beginPath(); ctx.moveTo(bx, cy); ctx.lineTo(bx + bw, cy); ctx.moveTo(cx, by); ctx.lineTo(cx, by + bh); ctx.stroke();
-  ctx.setLineDash([]);
-
-  const lvls = [1.46, 1.54, 1.63, 1.74, 1.88, 2.05, 2.28, 2.60, 3.10, 3.85];
-  lvls.forEach((lv, idx) => {
-    const isCritical = idx === 3 || idx === 4;
-    ctx.strokeStyle = rgba(isCritical ? pal.accent : (idx > 6 ? pal.gold : pal.inkSoft), isCritical ? 0.72 : 0.40);
-    ctx.lineWidth = isCritical ? 1.08 : 0.65;
-    traceMarchingSquares(ctx, grid, nx, ny, lv, bx, by, bw, bh);
-  });
-
-  const p1 = toScr(-mu, 0), p2 = toScr(1 - mu, 0);
-  ctx.fillStyle = rgba(pal.ink, 0.88);
-  ctx.beginPath(); ctx.arc(p1[0], p1[1], 5.8, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(p2[0], p2[1], 3.8, 0, Math.PI * 2); ctx.fill();
-
-  const lagPts = [
-    ["L₁", 1 - mu - Math.cbrt(mu / 3), 0],
-    ["L₂", 1 - mu + Math.cbrt(mu / 3), 0],
-    ["L₃", -(1 + (5 / 12) * mu), 0],
-    ["L₄", 0.5 - mu, Math.sqrt(3) / 2],
-    ["L₅", 0.5 - mu, -Math.sqrt(3) / 2]
-  ];
-  ctx.font = '9px "IBM Plex Mono", monospace';
-  for (const [lbl, lx, ly] of lagPts) {
-    const [px, py] = toScr(lx, ly);
-    ctx.strokeStyle = rgba(pal.seal, 0.84);
-    ctx.lineWidth = 0.9;
-    ctx.beginPath(); ctx.moveTo(px - 4, py); ctx.lineTo(px + 4, py); ctx.moveTo(px, py - 4); ctx.lineTo(px, py + 4); ctx.stroke();
-    ctx.fillStyle = rgba(pal.seal, 0.88);
-    ctx.fillText(lbl, px + 5, py - 4);
-  }
-  ctx.restore();
-
-  drawPlateCaption(ctx, pal, "PLATE XIII", "RESTRICTED THREE-BODY · ROCHE", `Ω(x,y) = (1−μ)/r₁ + μ/r₂ + ½(x²+y²),  μ = ${mu.toFixed(2)}`);
-}
-
 /* --- MODEL 14: WASAN SANGAKU APOLLONIAN GASKET --- */
 function drawApollonianPlate(ctx, pal, variant) {
   const cx = 472, cy = 200, R = 160;
@@ -1681,88 +1378,6 @@ function drawApollonianPlate(ctx, pal, variant) {
   ctx.restore();
 
   drawPlateCaption(ctx, pal, "PLATE XIV", "WASAN APOLLONIAN GASKET", `(k₁+k₂+k₃+k₄)² = 2(k₁²+k₂²+k₃²+k₄²) · N = ${circles.length}`);
-}
-
-/* --- MODEL 15: TURING REACTION-DIFFUSION (Gray-Scott Coarse Mezzotint & Contours) --- */
-function drawTuringPlate(ctx, pal, variant) {
-  const presets = [
-    { name: "LABYRINTH", F: 0.037, k: 0.060 },
-    { name: "CORAL",     F: 0.0545, k: 0.062 },
-    { name: "MITOSIS",   F: 0.029, k: 0.057 },
-    { name: "FINGER",    F: 0.042, k: 0.061 },
-    { name: "SPOTS",     F: 0.026, k: 0.059 }
-  ];
-  const P = presets[variant % presets.length];
-  const N = 64;
-  const sz = N * N;
-  let U = new Float32Array(sz), V = new Float32Array(sz);
-  let U2 = new Float32Array(sz), V2 = new Float32Array(sz);
-  U.fill(1.0);
-
-  const rng = mulberry32(hashSeed(`turing-${variant}-${P.name}`));
-  for (let s = 0; s < 16; s++) {
-    const sx = 8 + Math.floor(rng() * (N - 16));
-    const sy = 8 + Math.floor(rng() * (N - 16));
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        const idx = ((sy + dy + N) % N) * N + ((sx + dx + N) % N);
-        U[idx] = 0.50 + (rng() - 0.5) * 0.08;
-        V[idx] = 0.25 + (rng() - 0.5) * 0.06;
-      }
-    }
-  }
-
-  const Du = 0.16, Dv = 0.08;
-  for (let step = 0; step < 320; step++) {
-    for (let y = 0; y < N; y++) {
-      const ym = ((y - 1 + N) % N) * N, y0 = y * N, yp = ((y + 1) % N) * N;
-      for (let x = 0; x < N; x++) {
-        const xm = (x - 1 + N) % N, xp = (x + 1) % N;
-        const i = y0 + x;
-        const u = U[i], v = V[i];
-        const lapU = (U[ym + x] + U[yp + x] + U[y0 + xm] + U[y0 + xp]) * 0.2
-          + (U[ym + xm] + U[ym + xp] + U[yp + xm] + U[yp + xp]) * 0.05 - u;
-        const lapV = (V[ym + x] + V[yp + x] + V[y0 + xm] + V[y0 + xp]) * 0.2
-          + (V[ym + xm] + V[ym + xp] + V[yp + xm] + V[yp + xp]) * 0.05 - v;
-        const uvv = u * v * v;
-        U2[i] = Math.max(0, Math.min(1, u + (Du * lapU - uvv + P.F * (1 - u))));
-        V2[i] = Math.max(0, Math.min(1, v + (Dv * lapV + uvv - (P.F + P.k) * v)));
-      }
-    }
-    const tu = U; U = U2; U2 = tu;
-    const tv = V; V = V2; V2 = tv;
-  }
-
-  const bx = 314, by = 32, bw = 334, bh = 334;
-  ctx.save();
-  ctx.strokeStyle = rgba(pal.inkFaint, 0.40);
-  ctx.lineWidth = 0.7;
-  ctx.strokeRect(bx - 4, by - 4, bw + 8, bh + 8);
-  ctx.strokeRect(bx, by, bw, bh);
-
-  for (let p = 0; p < 8200; p++) {
-    const gx = rng() * (N - 1), gy = rng() * (N - 1);
-    const ix = Math.floor(gx), iy = Math.floor(gy);
-    const val = V[iy * N + ix];
-    if (val > 0.14 && rng() < val * 2.4) {
-      const px = bx + (gx / (N - 1)) * bw;
-      const py = by + (gy / (N - 1)) * bh;
-      const dense = val > 0.27;
-      ctx.fillStyle = rgba(dense ? pal.ink : pal.accent, dense ? 0.56 : 0.34);
-      const r = dense ? 1.25 : 0.9;
-      ctx.fillRect(px, py, r, r);
-    }
-  }
-
-  ctx.strokeStyle = rgba(pal.ink, 0.68);
-  ctx.lineWidth = 0.95;
-  traceMarchingSquares(ctx, V, N - 1, N - 1, 0.22, bx, by, bw, bh);
-  ctx.strokeStyle = rgba(pal.gold, 0.58);
-  ctx.lineWidth = 0.65;
-  traceMarchingSquares(ctx, V, N - 1, N - 1, 0.31, bx, by, bw, bh);
-  ctx.restore();
-
-  drawPlateCaption(ctx, pal, "PLATE XV", `TURING MORPHOGENESIS · ${P.name}`, `∂v/∂t = D_v∇²v + uv² − (F+k)v · F=${P.F}, k=${P.k}`);
 }
 
 /* --- MODEL 16: HYDROGEN QUANTUM ORBITAL PROBABILITY CLOUD (|ψ_nlm|² Stipple + Radial Inset) --- */
@@ -1873,53 +1488,532 @@ function drawOrbitalPlate(ctx, pal, variant) {
   drawPlateCaption(ctx, pal, "PLATE XVI", "HYDROGEN QUANTUM ORBITAL", `|ψ_{nlm}(r,θ,φ)|² · ${S.label}`);
 }
 
+
+/* --- MODEL 6: KEPLER DENDRITIC SNOW CRYSTAL (6-Fold Faceted Ice Engraving) --- */
+function drawSnowflakePlate(ctx, pal, variant) {
+  const cx = 468, cy = 200, R = 156;
+  const rot0 = (variant % 6) * (Math.PI / 18);
+  const stylePreset = variant % 4;
+  const rng = mulberry32(hashSeed("snow-" + variant));
+
+  ctx.save();
+  // Subtle crystal symmetry axes & frost halo rings
+  ctx.strokeStyle = rgba(pal.inkFaint, 0.22);
+  ctx.lineWidth = 0.5;
+  ctx.setLineDash([2, 4]);
+  for (const frac of [0.22, 0.54, 0.86, 1.04]) {
+    ctx.beginPath(); ctx.arc(cx, cy, R * frac, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Delicate hexagonal frost stipple halo
+  for (let i = 0; i < 2400; i++) {
+    const a = rng() * Math.PI * 2;
+    const rad = R * (0.14 + Math.pow(rng(), 0.72) * 0.94);
+    const hexMod = 0.72 + 0.28 * Math.cos(6 * (a - rot0));
+    if (rng() < hexMod * 0.55) {
+      ctx.fillStyle = rgba(i % 5 === 0 ? pal.accent : pal.inkSoft, 0.14 + (1 - rad / R) * 0.24);
+      ctx.fillRect(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, 0.85, 0.85);
+    }
+  }
+
+  // Concentric hexagonal core plates
+  const drawHex = (rad, col, lw, rot = rot0) => {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (let k = 0; k <= 6; k++) {
+      const a = rot + (k * Math.PI) / 3;
+      const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+      k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  };
+  drawHex(R * 0.10, rgba(pal.gold, 0.76), 0.9);
+  drawHex(R * 0.18, rgba(pal.ink, 0.72), 1.05);
+  drawHex(R * 0.27, rgba(pal.accent, 0.62), 0.8);
+  drawHex(R * 0.34, rgba(pal.inkSoft, 0.45), 0.6, rot0 + Math.PI / 6);
+
+  // 6 Main dendritic arms with secondary & tertiary branches + ice crystal facets
+  const drawBranch = (x, y, ang, len, depth) => {
+    const ex = x + Math.cos(ang) * len;
+    const ey = y + Math.sin(ang) * len;
+    ctx.strokeStyle = depth === 0 ? rgba(pal.ink, 0.82) : (depth === 1 ? rgba(pal.accent, 0.68) : rgba(pal.inkSoft, 0.48));
+    ctx.lineWidth = depth === 0 ? 1.25 : (depth === 1 ? 0.78 : 0.48);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+
+    if (depth >= 2 || len < 7) return;
+    const nodes = depth === 0 ? (stylePreset % 2 === 0 ? [0.26, 0.42, 0.56, 0.70, 0.83, 0.92] : [0.24, 0.38, 0.52, 0.66, 0.79, 0.90]) : [0.34, 0.62, 0.84];
+    for (let i = 0; i < nodes.length; i++) {
+      const t = nodes[i];
+      const bx = x + Math.cos(ang) * len * t;
+      const by = y + Math.sin(ang) * len * t;
+      const env = Math.sin(t * Math.PI * 0.92) * (1 - t * 0.22);
+      const subLen = len * (depth === 0 ? 0.44 : 0.48) * env;
+      drawBranch(bx, by, ang + Math.PI / 3, subLen, depth + 1);
+      drawBranch(bx, by, ang - Math.PI / 3, subLen, depth + 1);
+      if (depth === 0 && (i === 1 || i === 3)) {
+        // Faceted diamond ice plate on main rib
+        const pr = 4.2 + (1 - t) * 4.5;
+        ctx.strokeStyle = rgba(pal.gold, 0.62);
+        ctx.lineWidth = 0.65;
+        ctx.beginPath();
+        ctx.moveTo(bx + Math.cos(ang) * pr, by + Math.sin(ang) * pr);
+        ctx.lineTo(bx + Math.cos(ang + Math.PI / 2) * pr * 0.55, by + Math.sin(ang + Math.PI / 2) * pr * 0.55);
+        ctx.lineTo(bx - Math.cos(ang) * pr * 0.7, by - Math.sin(ang) * pr * 0.7);
+        ctx.lineTo(bx - Math.cos(ang + Math.PI / 2) * pr * 0.55, by - Math.sin(ang + Math.PI / 2) * pr * 0.55);
+        ctx.closePath(); ctx.stroke();
+      }
+    }
+  };
+
+  for (let k = 0; k < 6; k++) {
+    const a = rot0 + (k * Math.PI) / 3;
+    drawBranch(cx, cy, a, R, 0);
+    // Short bisecting stellar needles
+    const ba = a + Math.PI / 6;
+    ctx.strokeStyle = rgba(pal.gold, 0.52);
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ba) * R * 0.18, cy + Math.sin(ba) * R * 0.18);
+    ctx.lineTo(cx + Math.cos(ba) * R * 0.48, cy + Math.sin(ba) * R * 0.48);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = rgba(pal.seal, 0.85);
+  ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  drawPlateCaption(ctx, pal, "PLATE VI", "DENDRITIC SNOW CRYSTAL · D₆", "Strena seu de Nive Sexangula · 6-Fold Dendritic Lattice");
+}
+
+/* --- MODEL 8: LOGARITHMIC SPIRAL GALAXY (18,000-Star Stipple + Celestial Graticule) --- */
+function drawGalaxyPlate(ctx, pal, variant) {
+  const cx = 472, cy = 200, R = 166;
+  const arms = [2, 2, 3, 4, 2][variant % 5];
+  const twist = 2.65 + (variant % 3) * 0.48;
+  const tilt = 0.54 + (variant % 4) * 0.08;
+  const rot = -0.35 + (variant % 5) * 0.24;
+  const cRot = Math.cos(rot), sRot = Math.sin(rot);
+  const rng = mulberry32(hashSeed("galaxy-" + variant));
+
+  ctx.save();
+  // Antique celestial coordinate graticule (RA/Dec ticks)
+  ctx.strokeStyle = rgba(pal.inkFaint, 0.24);
+  ctx.lineWidth = 0.55;
+  ctx.setLineDash([2, 4]);
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.64, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - R - 10, cy); ctx.lineTo(cx + R + 10, cy); ctx.moveTo(cx, cy - R - 10); ctx.lineTo(cx, cy + R + 10); ctx.stroke();
+  ctx.setLineDash([]);
+  for (let d = 0; d < 72; d++) {
+    const a = (d / 72) * Math.PI * 2;
+    const len = d % 6 === 0 ? 6 : 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+    ctx.lineTo(cx + Math.cos(a) * (R + len), cy + Math.sin(a) * (R + len));
+    ctx.stroke();
+  }
+
+  const mapPt = (gx, gy) => {
+    const ty = gy * tilt;
+    return [cx + gx * cRot - ty * sRot, cy + gx * sRot + ty * cRot];
+  };
+
+  // Faint logarithmic spiral arm skeleton curves
+  for (let a = 0; a < arms; a++) {
+    const baseAng = (a / arms) * Math.PI * 2;
+    ctx.strokeStyle = rgba(pal.gold, 0.34);
+    ctx.lineWidth = 0.65;
+    ctx.beginPath();
+    for (let s = 0; s <= 120; s++) {
+      const t = s / 120;
+      const rad = 8 + Math.pow(t, 1.15) * (R * 0.92);
+      const ang = baseAng + twist * Math.log(1 + rad * 0.085);
+      const [px, py] = mapPt(Math.cos(ang) * rad, Math.sin(ang) * rad);
+      s === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // 18,000 star & nebula stipple particles following logarithmic spiral density waves
+  for (let i = 0; i < 18000; i++) {
+    const isCore = i < 3400;
+    let rad, ang;
+    if (isCore) {
+      rad = Math.pow(rng(), 2.2) * (R * 0.36);
+      ang = rng() * Math.PI * 2;
+    } else {
+      const arm = i % arms;
+      const u = Math.pow(rng(), 0.82);
+      rad = 10 + u * (R * 0.94);
+      const spread = (rng() + rng() + rng() - 1.5) * (0.30 + u * 0.38);
+      ang = (arm / arms) * Math.PI * 2 + twist * Math.log(1 + rad * 0.085) + spread;
+    }
+    const [px, py] = mapPt(Math.cos(ang) * rad, Math.sin(ang) * rad);
+    const bright = isCore || rng() < 0.07;
+    const col = isCore ? (rng() < 0.4 ? pal.gold : pal.ink) : (bright ? pal.accent : pal.inkSoft);
+    const alpha = isCore ? (0.24 + rng() * 0.52) : (bright ? 0.62 : (0.14 + (1 - rad / R) * 0.34));
+    ctx.fillStyle = rgba(col, alpha);
+    const sz = bright ? (1.05 + rng() * 0.55) : 0.78;
+    ctx.fillRect(px, py, sz, sz);
+  }
+
+  // Bright field stars with copperplate 4-point diffraction spikes
+  for (let k = 0; k < 14; k++) {
+    const a = rng() * Math.PI * 2;
+    const rad = R * (0.25 + rng() * 0.74);
+    const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+    const sp = 2.5 + rng() * 3.2;
+    ctx.strokeStyle = rgba(k % 3 === 0 ? pal.gold : pal.ink, 0.72);
+    ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(px - sp, py); ctx.lineTo(px + sp, py); ctx.moveTo(px, py - sp); ctx.lineTo(px, py + sp); ctx.stroke();
+  }
+  ctx.restore();
+
+  drawPlateCaption(ctx, pal, "PLATE VIII", "LOGARITHMIC SPIRAL GALAXY", `r(θ) = a·e^(bθ),  m = ${arms} arms · N = 18,000 stars`);
+}
+
+/* --- MODEL 12: FIBONACCI PHYLLOTAXIS (137.5° Golden Angle + 21×34 Parastichy Spirals) --- */
+function drawPhyllotaxisPlate(ctx, pal, variant) {
+  const cx = 470, cy = 200, R = 158;
+  const goldenAng = Math.PI * (3 - Math.sqrt(5));
+  const N = 1280;
+  const c = R / Math.sqrt(N);
+  const rot0 = (variant % 5) * 0.31;
+
+  ctx.save();
+  ctx.strokeStyle = rgba(pal.inkFaint, 0.30);
+  ctx.lineWidth = 0.65;
+  ctx.beginPath(); ctx.arc(cx, cy, R + 5, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = rgba(pal.gold, 0.42);
+  ctx.lineWidth = 0.5;
+  ctx.setLineDash([2, 3]);
+  ctx.beginPath(); ctx.arc(cx, cy, R + 12, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  const pt = n => {
+    const r = c * Math.sqrt(n);
+    const a = rot0 + n * goldenAng;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  };
+
+  // Explicit 21-spiral & 34-spiral counter-rotating parastichy curves
+  for (let start = 0; start < 21; start++) {
+    ctx.strokeStyle = rgba(pal.accent, 0.36);
+    ctx.lineWidth = 0.58;
+    ctx.beginPath();
+    let first = true;
+    for (let n = start; n < N; n += 21) {
+      const [x, y] = pt(n);
+      first ? (ctx.moveTo(x, y), first = false) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  for (let start = 0; start < 34; start++) {
+    ctx.strokeStyle = rgba(pal.gold, 0.34);
+    ctx.lineWidth = 0.52;
+    ctx.beginPath();
+    let first = true;
+    for (let n = start; n < N; n += 34) {
+      const [x, y] = pt(n);
+      first ? (ctx.moveTo(x, y), first = false) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // Golden-angle florets (graduated seed rings)
+  for (let n = 1; n < N; n++) {
+    const [x, y] = pt(n);
+    const frac = Math.sqrt(n / N);
+    const rad = 0.95 + frac * 1.65;
+    if (n % 13 === 0) {
+      ctx.fillStyle = rgba(pal.seal, 0.72);
+      ctx.beginPath(); ctx.arc(x, y, rad * 0.95, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.strokeStyle = rgba(frac > 0.55 ? pal.ink : pal.inkSoft, 0.42 + frac * 0.38);
+      ctx.lineWidth = 0.65;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  drawPlateCaption(ctx, pal, "PLATE XII", "GOLDEN-ANGLE PHYLLOTAXIS", "θ_n = n · 137.508°,  r_n = c√n · Parastichy (21, 34)");
+}
+
+/* --- MODEL 13: CHAMBERED NAUTILUS EQUIANGULAR SPIRAL (Septa + Growth Hatching) --- */
+function drawNautilusPlate(ctx, pal, variant) {
+  const cx = 486, cy = 210;
+  const b = 0.175 + (variant % 3) * 0.008;
+  const a0 = 3.2;
+  const rot0 = -0.5 + (variant % 5) * 0.25;
+  const thMax = Math.PI * 6.55;
+
+  ctx.save();
+  // Polar coordinate axes & golden construction crosshairs
+  ctx.strokeStyle = rgba(pal.inkFaint, 0.24);
+  ctx.lineWidth = 0.55;
+  ctx.setLineDash([3, 4]);
+  ctx.beginPath(); ctx.moveTo(260, cy); ctx.lineTo(656, cy); ctx.moveTo(cx, 28); ctx.lineTo(cx, 376); ctx.stroke();
+  ctx.setLineDash([]);
+
+  const spiralPt = (th, scale = 1) => {
+    const r = a0 * Math.exp(b * th) * scale;
+    const ang = th + rot0;
+    return [cx + Math.cos(ang) * r, cy + Math.sin(ang) * r, r];
+  };
+
+  // Fine transverse shell growth-line hatching between outer and inner whorls
+  const hatchSteps = 210;
+  for (let i = 36; i <= hatchSteps; i++) {
+    const th = (i / hatchSteps) * thMax;
+    const pOut = spiralPt(th, 1.0);
+    const pIn = spiralPt(Math.max(0, th - Math.PI * 2), 1.0);
+    if (pOut[2] < 4 || pOut[2] > 186) continue;
+    ctx.strokeStyle = rgba(pal.inkFaint, 0.22);
+    ctx.lineWidth = 0.42;
+    ctx.beginPath(); ctx.moveTo(pIn[0], pIn[1]); ctx.lineTo(pOut[0], pOut[1]); ctx.stroke();
+  }
+
+  // Curved chamber septa (44 precision chambers)
+  const septaStep = 0.21;
+  for (let th = Math.PI * 1.4; th <= thMax - 0.12; th += septaStep) {
+    const pOut = spiralPt(th, 1.0);
+    const pIn = spiralPt(th - Math.PI * 2, 1.0);
+    if (pOut[2] > 186) break;
+    const midTh = th - 0.16;
+    const midR = (pIn[2] + pOut[2]) * 0.48;
+    const mx = cx + Math.cos(midTh + rot0) * midR;
+    const my = cy + Math.sin(midTh + rot0) * midR;
+    ctx.strokeStyle = rgba(pal.inkSoft, 0.68);
+    ctx.lineWidth = 0.78;
+    ctx.beginPath();
+    ctx.moveTo(pIn[0], pIn[1]);
+    ctx.quadraticCurveTo(mx, my, pOut[0], pOut[1]);
+    ctx.stroke();
+
+    // Siphuncle bead at chamber midpoint
+    const sPt = spiralPt(th - 0.08, 0.72);
+    ctx.fillStyle = rgba(pal.gold, 0.72);
+    ctx.beginPath(); ctx.arc(sPt[0], sPt[1], 1.15, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Siphuncle continuous dashed trace
+  ctx.strokeStyle = rgba(pal.seal, 0.56);
+  ctx.lineWidth = 0.75;
+  ctx.setLineDash([2, 3]);
+  ctx.beginPath();
+  for (let s = 20; s <= 360; s++) {
+    const th = (s / 360) * (thMax - 0.2);
+    const p = spiralPt(th, 0.72);
+    if (p[2] > 140) break;
+    s === 20 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Primary outer & inner logarithmic spiral walls
+  for (const [sc, col, lw] of [[1.0, pal.ink, 1.35], [0.96, pal.gold, 0.65]]) {
+    ctx.strokeStyle = rgba(col, 0.85);
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    for (let s = 0; s <= 460; s++) {
+      const th = (s / 460) * thMax;
+      const p = spiralPt(th, sc);
+      if (p[2] > 188) break;
+      s === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]);
+    }
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = rgba(pal.seal, 0.9);
+  ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  drawPlateCaption(ctx, pal, "PLATE XIII", "NAUTILUS EQUIANGULAR SPIRAL", `r(θ) = a·e^(bθ),  b = ${b.toFixed(3)} · Spira Mirabilis`);
+}
+
+/* --- MODEL 15: HAECKEL RADIOLARIA SILICEOUS SKELETON (Kunstformen der Natur) --- */
+function drawRadiolariaPlate(ctx, pal, variant) {
+  const cx = 472, cy = 200, R = 112;
+  const sym = [12, 16, 10, 14, 12][variant % 5];
+  const rot0 = (variant % 5) * 0.16;
+  const rng = mulberry32(hashSeed("radio-" + variant));
+
+  ctx.save();
+  // Fine radial silicate spines with secondary micro-barbs
+  for (let k = 0; k < sym; k++) {
+    const a = rot0 + (k / sym) * Math.PI * 2;
+    const isMajor = k % 2 === 0;
+    const len = isMajor ? R * 1.48 : R * 1.24;
+    const sx = cx + Math.cos(a) * R * 0.24, sy = cy + Math.sin(a) * R * 0.24;
+    const ex = cx + Math.cos(a) * len, ey = cy + Math.sin(a) * len;
+    ctx.strokeStyle = rgba(isMajor ? pal.ink : pal.accent, isMajor ? 0.78 : 0.56);
+    ctx.lineWidth = isMajor ? 1.15 : 0.7;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+
+    // Spine base collar + tapering barbs
+    for (let b = 1; b <= 3; b++) {
+      const br = R + b * (len - R) * 0.26;
+      const bx = cx + Math.cos(a) * br, by = cy + Math.sin(a) * br;
+      const bl = (4 - b) * 3.4;
+      ctx.strokeStyle = rgba(pal.gold, 0.58);
+      ctx.lineWidth = 0.55;
+      ctx.beginPath();
+      ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a + 0.75) * bl, by + Math.sin(a + 0.75) * bl);
+      ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a - 0.75) * bl, by + Math.sin(a - 0.75) * bl);
+      ctx.stroke();
+    }
+  }
+
+  // Concentric spherical lattice shells
+  const shells = [0.22, 0.44, 0.68, 0.88, 1.0];
+  shells.forEach((f, idx) => {
+    ctx.strokeStyle = rgba(idx === 4 ? pal.ink : (idx === 2 ? pal.gold : pal.inkSoft), idx === 4 ? 0.82 : 0.52);
+    ctx.lineWidth = idx === 4 ? 1.2 : 0.7;
+    ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, Math.PI * 2); ctx.stroke();
+  });
+
+  // Geodesic pore matrix (Haeckel silica pores arranged in concentric rings)
+  const poreRings = [
+    { rf: 0.33, count: sym,     pr: 4.6 },
+    { rf: 0.56, count: sym * 2, pr: 4.8 },
+    { rf: 0.78, count: sym * 3, pr: 4.2 },
+    { rf: 0.94, count: sym * 4, pr: 2.8 }
+  ];
+  poreRings.forEach((ring, rIdx) => {
+    for (let i = 0; i < ring.count; i++) {
+      const a = rot0 + ((i + (rIdx % 2) * 0.5) / ring.count) * Math.PI * 2;
+      const px = cx + Math.cos(a) * R * ring.rf;
+      const py = cy + Math.sin(a) * R * ring.rf;
+      ctx.strokeStyle = rgba(rIdx % 2 === 0 ? pal.ink : pal.accent, 0.66);
+      ctx.lineWidth = 0.72;
+      ctx.beginPath(); ctx.arc(px, py, ring.pr, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = rgba(pal.gold, 0.35);
+      ctx.lineWidth = 0.45;
+      ctx.beginPath(); ctx.arc(px, py, ring.pr * 0.45, 0, Math.PI * 2); ctx.stroke();
+    }
+  });
+
+  // Delicate spherical depth stippling
+  for (let p = 0; p < 2200; p++) {
+    const a = rng() * Math.PI * 2;
+    const rad = Math.sqrt(rng()) * R;
+    const edgeShade = Math.pow(rad / R, 1.6);
+    if (rng() < 0.25 + edgeShade * 0.65) {
+      ctx.fillStyle = rgba(pal.inkSoft, 0.16 + edgeShade * 0.28);
+      ctx.fillRect(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, 0.85, 0.85);
+    }
+  }
+  ctx.restore();
+
+  drawPlateCaption(ctx, pal, "PLATE XV", "HAECKEL RADIOLARIA · SILICA", `Kunstformen der Natur · Sym = ${sym}, Concentric Geodesic Shell`);
+}
+
+/* --- MODEL 17: PENTAGRAM OF VENUS (8-Year Earth-Venus Synodic Conjunction Rosette) --- */
+function drawVenusPlate(ctx, pal, variant) {
+  const cx = 472, cy = 200, R1 = 158;
+  const ratioR = [0.723, 0.68, 0.74, 0.64, 0.723][variant % 5];
+  const R2 = R1 * ratioR;
+  const freqRatio = [13 / 8, 8 / 5, 13 / 8, 11 / 7, 13 / 8][variant % 5];
+  const chords = 260;
+  const rot0 = (variant % 5) * 0.22;
+
+  ctx.save();
+  // Ecliptic outer degree ring & orbital tracks
+  ctx.strokeStyle = rgba(pal.ink, 0.72);
+  ctx.lineWidth = 1.05;
+  ctx.beginPath(); ctx.arc(cx, cy, R1, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = rgba(pal.gold, 0.64);
+  ctx.lineWidth = 0.85;
+  ctx.beginPath(); ctx.arc(cx, cy, R2, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = rgba(pal.inkFaint, 0.34);
+  ctx.lineWidth = 0.55;
+  ctx.beginPath(); ctx.arc(cx, cy, R1 + 7, 0, Math.PI * 2); ctx.stroke();
+
+  for (let d = 0; d < 72; d++) {
+    const a = (d / 72) * Math.PI * 2;
+    const len = d % 6 === 0 ? 6.5 : 2.8;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * R1, cy + Math.sin(a) * R1);
+    ctx.lineTo(cx + Math.cos(a) * (R1 + len), cy + Math.sin(a) * (R1 + len));
+    ctx.stroke();
+  }
+
+  // 260 Earth-Venus synodic chord lines forming the luminous 5-petal cardioid rosette
+  const turns = 8;
+  for (let i = 0; i < chords; i++) {
+    const t = (i / chords) * turns * Math.PI * 2;
+    const a1 = rot0 + t;
+    const a2 = rot0 + t * freqRatio;
+    const x1 = cx + Math.cos(a1) * R1, y1 = cy + Math.sin(a1) * R1;
+    const x2 = cx + Math.cos(a2) * R2, y2 = cy + Math.sin(a2) * R2;
+    const dist = Math.hypot(x2 - x1, y2 - y1) / (R1 + R2);
+    const isNear = dist < 0.34;
+    ctx.strokeStyle = rgba(isNear ? pal.gold : (i % 4 === 0 ? pal.accent : pal.inkSoft), isNear ? 0.50 : 0.24);
+    ctx.lineWidth = isNear ? 0.72 : 0.46;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+
+  // Heliocentric Sun core + 5 conjunction nodes
+  ctx.fillStyle = rgba(pal.seal, 0.88);
+  ctx.beginPath(); ctx.arc(cx, cy, 3.0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = rgba(pal.gold, 0.72);
+  ctx.lineWidth = 0.75;
+  ctx.beginPath(); ctx.arc(cx, cy, 7.5, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
+  drawPlateCaption(ctx, pal, "PLATE XVII", "PENTAGRAM OF VENUS · 8:13", `r_V / r_E = ${ratioR.toFixed(3)},  T_E / T_V ≈ 13:8 · N = ${chords} chords`);
+}
+
 const MATH_DRAWERS = {
   lorenz: drawLorenzPlate,
   blackhole: drawBlackHolePlate,
   flamm: drawFlammPlate,
   bifurcation: drawBifurcationPlate,
   clifford: drawCliffordPlate,
-  phase: drawPhasePortraitPlate,
+  snowflake: drawSnowflakePlate,
   zeta: drawZetaPlate,
-  chladni: drawChladniPlate,
+  galaxy: drawGalaxyPlate,
   hopf: drawHopfPlate,
   poincare: drawPoincarePlate,
   interference: drawInterferencePlate,
-  julia: drawJuliaPlate,
-  roche: drawRochePlate,
+  phyllotaxis: drawPhyllotaxisPlate,
+  nautilus: drawNautilusPlate,
   apollonian: drawApollonianPlate,
-  turing: drawTuringPlate,
-  orbital: drawOrbitalPlate
+  radiolaria: drawRadiolariaPlate,
+  orbital: drawOrbitalPlate,
+  venus: drawVenusPlate
 };
 
 const STYLE_MODEL_POOLS = {
-  "sf-edition":        ["blackhole", "flamm", "orbital", "zeta", "roche"],
-  "astrolabe":         ["roche", "blackhole", "flamm", "poincare", "zeta"],
-  "lone-trail":        ["roche", "flamm", "lorenz", "blackhole", "bifurcation"],
-  "swiss-grid":        ["bifurcation", "phase", "lorenz", "interference", "zeta"],
-  "aegir-iberia":      ["interference", "turing", "clifford", "blackhole", "orbital"],
-  "boreal-sami":       ["clifford", "orbital", "julia", "hopf", "turing"],
-  "siracusa-carnival": ["lorenz", "bifurcation", "clifford", "julia", "phase"],
-  "leithanien":        ["chladni", "interference", "hopf", "orbital", "zeta"],
-  "laterano":          ["poincare", "hopf", "zeta", "orbital", "blackhole"],
-  "kjerag":            ["poincare", "chladni", "hopf", "flamm", "apollonian"],
-  "persian":           ["poincare", "apollonian", "julia", "hopf", "turing"],
-  "byzantine":         ["poincare", "apollonian", "hopf", "chladni"],
-  "hellenic":          ["apollonian", "poincare", "phase", "roche", "flamm"],
-  "botanical":         ["turing", "julia", "apollonian", "clifford", "phase"],
-  "incunabula":        ["roche", "apollonian", "lorenz", "zeta", "flamm"],
-  "washi":             ["apollonian", "turing", "clifford", "interference", "chladni"],
-  "sinosphere":        ["apollonian", "lorenz", "turing", "interference", "roche"],
-  "tibetan":           ["poincare", "apollonian", "hopf", "chladni", "orbital"]
+  "sf-edition":        ["blackhole", "galaxy", "flamm", "orbital", "venus"],
+  "astrolabe":         ["venus", "galaxy", "blackhole", "flamm", "poincare"],
+  "lone-trail":        ["galaxy", "venus", "flamm", "lorenz", "blackhole"],
+  "swiss-grid":        ["bifurcation", "lorenz", "interference", "zeta", "phyllotaxis"],
+  "aegir-iberia":      ["nautilus", "radiolaria", "interference", "clifford", "orbital"],
+  "boreal-sami":       ["snowflake", "galaxy", "clifford", "orbital", "hopf"],
+  "siracusa-carnival": ["lorenz", "bifurcation", "clifford", "venus", "galaxy"],
+  "leithanien":        ["interference", "hopf", "orbital", "zeta", "venus"],
+  "laterano":          ["venus", "poincare", "hopf", "zeta", "snowflake"],
+  "kjerag":            ["snowflake", "poincare", "hopf", "flamm", "galaxy"],
+  "persian":           ["poincare", "apollonian", "venus", "hopf", "phyllotaxis"],
+  "byzantine":         ["poincare", "apollonian", "venus", "hopf"],
+  "hellenic":          ["apollonian", "nautilus", "poincare", "venus", "flamm"],
+  "botanical":         ["phyllotaxis", "radiolaria", "nautilus", "snowflake", "apollonian"],
+  "incunabula":        ["venus", "apollonian", "nautilus", "lorenz", "zeta"],
+  "washi":             ["apollonian", "snowflake", "nautilus", "phyllotaxis", "interference"],
+  "sinosphere":        ["apollonian", "snowflake", "lorenz", "interference", "venus"],
+  "tibetan":           ["snowflake", "poincare", "apollonian", "hopf", "venus"]
 };
 
 const DOMAIN_MODEL_BIAS = {
-  math: ["zeta", "poincare", "hopf", "julia", "apollonian", "bifurcation"],
-  phil: ["poincare", "hopf", "lorenz", "blackhole", "flamm"],
-  life: ["turing", "phase", "clifford", "bifurcation", "orbital"],
-  hist: ["roche", "apollonian", "lorenz", "poincare", "flamm"],
-  lang: ["chladni", "interference", "clifford", "zeta", "turing"],
-  art:  ["chladni", "hopf", "apollonian", "turing", "julia", "orbital"]
+  math: ["zeta", "poincare", "hopf", "apollonian", "bifurcation", "venus"],
+  phil: ["poincare", "hopf", "lorenz", "blackhole", "flamm", "galaxy"],
+  life: ["phyllotaxis", "radiolaria", "nautilus", "snowflake", "clifford", "orbital"],
+  hist: ["venus", "nautilus", "apollonian", "lorenz", "poincare", "galaxy"],
+  lang: ["interference", "clifford", "zeta", "phyllotaxis", "hopf"],
+  art:  ["snowflake", "nautilus", "phyllotaxis", "radiolaria", "apollonian", "venus"]
 };
 
 function selectMathModelId(style, work, seed) {
@@ -2207,7 +2301,7 @@ function renderVisualSettingsPanel(container, onChange) {
   el.innerHTML = `<div class="ai-cfg-box">
     <div class="ai-prov-card">
       <div class="ai-prov-head">
-        <strong style="font-size:12px;letter-spacing:0.06em;">数理図版・版画質感（全16種）</strong>
+        <strong style="font-size:12px;letter-spacing:0.06em;">数理図版・版画質感（全17種）</strong>
         <label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;cursor:pointer;">
           <input type="checkbox" data-vis="mathOverlay"${VIS_CFG.mathOverlay ? " checked" : ""}> 表示する
         </label>

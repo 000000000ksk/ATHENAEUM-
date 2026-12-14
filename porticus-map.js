@@ -12,13 +12,13 @@ function syncQuietStudyUI() {
   document.body.classList.toggle("quiet-study", STATE.quietStudy);
   const topBtn = $("btnTopQuiet");
   if (topBtn) {
-    topBtn.textContent = STATE.quietStudy ? "✦ 祝祭へ" : "☾ 静音";
+    topBtn.textContent = STATE.quietStudy ? "✦ 彩飾へ" : "☾ 素描";
     topBtn.setAttribute("aria-pressed", STATE.quietStudy ? "true" : "false");
     topBtn.classList.toggle("is-quiet-on", STATE.quietStudy);
   }
   const scBtn = $("btnQuietStudy");
   if (scBtn) {
-    scBtn.textContent = STATE.quietStudy ? "✦ 静音書斎：ON" : "静音書斎";
+    scBtn.textContent = STATE.quietStudy ? "✦ 素描モード：ON" : "素描モード";
     scBtn.setAttribute("aria-pressed", STATE.quietStudy ? "true" : "false");
     scBtn.classList.toggle("btn-accent", STATE.quietStudy);
     scBtn.classList.toggle("btn-ghost", !STATE.quietStudy);
@@ -29,7 +29,7 @@ function toggleQuietStudy() {
   localStorage.setItem("athenaeum_quiet_v6", STATE.quietStudy ? "1" : "0");
   syncQuietStudyUI();
   if (STATE.room === "porticus") renderPorticus();
-  toast(STATE.quietStudy ? "静音書斎（集中モード）をONにしました" : "祝祭モード（世界観表示）へ戻しました");
+  toast(STATE.quietStudy ? "素描モード（装飾を抑えた集中表示）にしました" : "彩飾表示へ戻しました");
 }
 function setAltitude(newAlt, resetIdx = true) {
   const snapped = Math.max(50, Math.min(2450, Math.round(newAlt / 50) * 50));
@@ -121,8 +121,12 @@ function renderAltimetrum() {
 
 /* Feature 3: Status-Differentiated Map Dots */
 function renderPlotDot(cx, cy, w, isAct, inPool, dataAttr) {
-  const st = normalizeStatus(w.status), r = isAct ? 5.8 : (inPool ? 4.3 : 2.6);
-  let out = "";
+  const focusRidge = STATE.ridgeFocus || "";
+  const ridgeMatch = !focusRidge || w.domain === focusRidge;
+  const dimmed = !ridgeMatch && !isAct;
+  const st = normalizeStatus(w.status);
+  const r = (isAct ? 5.8 : (inPool ? 4.3 : 2.6)) * (dimmed ? 0.72 : 1);
+  let out = dimmed ? `<g opacity="0.22">` : "";
   if (w.pinned) out += `<circle cx="${cx}" cy="${cy}" r="${(r+4.2).toFixed(1)}" fill="none" stroke="var(--gold)" stroke-width="1.15" stroke-dasharray="2.2,1.6" opacity=".92" pointer-events="none"/><circle cx="${cx}" cy="${cy}" r="${(r+6.4).toFixed(1)}" fill="none" stroke="var(--gold)" stroke-width=".65" opacity=".55" pointer-events="none"/>`;
   if (isAct) out += `<circle cx="${cx}" cy="${cy}" r="11" fill="var(--seal-wash)" stroke="var(--seal)" stroke-width="1"/>`;
   if (st === "登攀中") {
@@ -135,7 +139,8 @@ function renderPlotDot(cx, cy, w, isAct, inPool, dataAttr) {
     const stroke = isAct ? "var(--seal)" : (inPool ? "var(--accent)" : "var(--rule-strong)");
     out += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--map-bg)" stroke="${stroke}" stroke-width="1.5" pointer-events="none"/>`;
   }
-  out += `<circle cx="${cx}" cy="${cy}" r="17" fill="transparent" style="cursor:pointer" ${dataAttr}="${esc(w.id)}"/>`;
+  out += `<circle cx="${cx}" cy="${cy}" r="${dimmed ? 10 : 17}" fill="transparent" style="cursor:pointer" ${dataAttr}="${esc(w.id)}"/>`;
+  if (dimmed) out += `</g>`;
   return out;
 }
 
@@ -448,4 +453,3 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
   sideEl.addEventListener("pointerup", () => { drag = false; sideRect = null; }, { passive: true });
   sideEl.addEventListener("pointercancel", () => { drag = false; sideRect = null; }, { passive: true });
 }
-
