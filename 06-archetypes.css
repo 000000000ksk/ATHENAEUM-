@@ -380,3 +380,180 @@ body[data-style="laterano"] .wax-seal {
   font-family: var(--font-mono) !important;
   font-weight: 600 !important;
 }
+
+/* ============================================================================
+   SAGRADA GAUDI (聖家族・ガウディの光堂: Catenary Arches x Hyperboloid Stained-Glass x Trencadis)
+   Lightweight 60fps scroll: scroll-attached East-West light wash, baked-alpha mathematical SVG
+   ============================================================================ */
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"],
+body[data-style="sagrada-gaudi"] {
+  background-color: #f5efe3 !important;
+  background-image:
+    linear-gradient(112deg, rgba(13,122,120,.09) 0%, rgba(40,163,120,.05) 26%, transparent 48%, rgba(230,168,37,.075) 72%, rgba(201,59,50,.08) 100%) !important;
+  background-attachment: scroll !important;
+}
+body[data-style="sagrada-gaudi"].is-quiet {
+  background-image: none !important;
+}
+
+/* Slender 10px Trencadis Stained-Glass Mosaic Frieze (East Teal -> Gold -> West Crimson) */
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .arch-frieze,
+body[data-style="sagrada-gaudi"] .arch-frieze {
+  height: 10px !important;
+  border-top: 1px solid #8f7458 !important;
+  border-bottom: 1.5px solid #d4881e !important;
+  background:
+    repeating-linear-gradient(108deg,
+      rgba(27,94,145,.82) 0 18px, rgba(255,252,246,.85) 18px 20px,
+      rgba(13,122,120,.82) 20px 40px, rgba(255,252,246,.85) 40px 42px,
+      rgba(40,163,120,.78) 42px 58px, rgba(255,252,246,.85) 58px 60px,
+      rgba(230,168,37,.84) 60px 80px, rgba(255,252,246,.85) 80px 82px,
+      rgba(224,106,38,.82) 82px 98px, rgba(255,252,246,.85) 98px 100px,
+      rgba(201,59,50,.82) 100px 116px, rgba(255,252,246,.85) 116px 118px) !important;
+  opacity: .92 !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .rosette,
+body[data-style="sagrada-gaudi"] .rosette {
+  display: none !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .site-header,
+body[data-style="sagrada-gaudi"] .site-header {
+  background: linear-gradient(180deg, #fffdf9 0%, #f8f2e6 100%) !important;
+  border-bottom: 1px solid #b89f80 !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .brand-name,
+body[data-style="sagrada-gaudi"] .brand-name {
+  background: linear-gradient(115deg, #231b16 0%, #0d7a78 40%, #d4881e 72%, #c93b32 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .motto-chip,
+body[data-style="sagrada-gaudi"] .motto-chip {
+  border: 1px solid #b89f80 !important;
+  border-left: 3px solid #0d7a78 !important;
+  border-right: 3px solid #d4881e !important;
+  background: linear-gradient(90deg, rgba(13,122,120,.08) 0%, #fffcf6 52%, rgba(212,136,30,.10) 100%) !important;
+  color: #231b16 !important;
+  border-radius: 999px !important;
+  letter-spacing: 0.11em !important;
+}
+
+/* Organic Catenary-Arched Sandstone Frames with East-West Stained-Glass Crown */
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .codex-folio,
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .atlas-frame,
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .iwan-plaque,
+body[data-style="sagrada-gaudi"] .codex-folio,
+body[data-style="sagrada-gaudi"] .atlas-frame,
+body[data-style="sagrada-gaudi"] .iwan-plaque {
+  clip-path: none !important;
+  border-radius: 14px 14px 4px 4px !important;
+  border: 1px solid #9c8265 !important;
+  border-top: 4px solid #0d7a78 !important;
+  background-color: #fffcf6 !important;
+  background-image:
+    linear-gradient(90deg, #1b5e91 0%, #0d7a78 22%, #28a378 42%, #e6a825 65%, #e06a26 84%, #c93b32 100%),
+    linear-gradient(124deg, rgba(13,122,120,.055) 0%, transparent 38%, rgba(230,168,37,.055) 68%, rgba(201,59,50,.045) 100%) !important;
+  background-repeat: no-repeat !important;
+  background-size: 100% 3px, 100% 100% !important;
+  background-position: 0 0, 0 0 !important;
+  box-shadow:
+    inset 0 0 0 4px #fffcf6,
+    inset 0 0 0 5px rgba(212,136,30,.36),
+    0 10px 26px rgba(110,82,48,.09) !important;
+}
+body[data-style="sagrada-gaudi"].is-quiet .codex-folio,
+body[data-style="sagrada-gaudi"].is-quiet .atlas-frame,
+body[data-style="sagrada-gaudi"].is-quiet .iwan-plaque {
+  background-image: linear-gradient(90deg, #0d7a78 0%, #d4881e 100%) !important;
+  background-size: 100% 2px !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .work-card,
+body[data-style="sagrada-gaudi"] .work-card {
+  clip-path: none !important;
+  border-radius: 10px 10px 3px 3px !important;
+  border: 1px solid rgba(156,130,101,.45) !important;
+  border-top: 2.5px solid #0d7a78 !important;
+  background: #fffcf6 !important;
+  box-shadow: inset 0 0 0 3px #fffcf6, inset 0 0 0 4px rgba(212,136,30,.20) !important;
+  transition: border-color .16s ease, box-shadow .16s ease !important;
+}
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .work-card:hover,
+body[data-style="sagrada-gaudi"] .work-card:hover {
+  border-color: #d4881e !important;
+  border-top-color: #c93b32 !important;
+  box-shadow: inset 0 0 0 3px #fffcf6, 0 6px 18px rgba(212,136,30,.15) !important;
+}
+
+/* Left-margin Trencadis vertical stained-glass mosaic column */
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .codex-folio::before,
+body[data-style="sagrada-gaudi"] .codex-folio::before {
+  left: 12px !important;
+  width: 3px !important;
+  border-radius: 2px !important;
+  background:
+    repeating-linear-gradient(180deg,
+      #1b5e91 0 12px, transparent 12px 15px,
+      #0d7a78 15px 27px, transparent 27px 30px,
+      #e6a825 30px 42px, transparent 42px 45px,
+      #c93b32 45px 55px, transparent 55px 58px) !important;
+  opacity: .76 !important;
+}
+
+/* High-Density Mathematical Catenary & Hyperbolic Paraboloid Stained-Glass Artwork (Top-Left, Baked Alpha) */
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .codex-folio::after,
+body[data-style="sagrada-gaudi"] .codex-folio::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 214px !important;
+  height: 214px !important;
+  pointer-events: none !important;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http://www.w3.org/2000/svg'%20viewBox%3D'0%200%20220%20220'%3E%3Cg%20fill%3D'none'%3E%3Cline%20x1%3D'10.0'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'194.0'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.24'/%3E%3Cline%20x1%3D'21.8'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'182.5'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.23'/%3E%3Cline%20x1%3D'33.5'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'171.0'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.22'/%3E%3Cline%20x1%3D'45.2'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'159.5'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.21'/%3E%3Cline%20x1%3D'57.0'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'148.0'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.20'/%3E%3Cline%20x1%3D'68.8'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'136.5'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.19'/%3E%3Cline%20x1%3D'80.5'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'125.0'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.18'/%3E%3Cline%20x1%3D'92.2'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'113.5'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.17'/%3E%3Cline%20x1%3D'104.0'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'102.0'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.16'/%3E%3Cline%20x1%3D'115.8'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'90.5'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.15'/%3E%3Cline%20x1%3D'127.5'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'79.0'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.14'/%3E%3Cline%20x1%3D'139.2'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'67.5'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.13'/%3E%3Cline%20x1%3D'151.0'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'56.0'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.12'/%3E%3Cline%20x1%3D'162.8'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'44.5'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.11'/%3E%3Cline%20x1%3D'174.5'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'33.0'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.10'/%3E%3Cline%20x1%3D'186.2'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'21.5'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.09'/%3E%3Cline%20x1%3D'198.0'%20y1%3D'6.0'%20x2%3D'6.0'%20y2%3D'10.0'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.45'%20stroke-opacity%3D'0.08'/%3E%3Cpolyline%20points%3D'-7.5,11.8%20-3.5,12.0%200.2,12.4%203.7,13.1%206.9,14.0%2010.0,15.1%2012.9,16.3%2015.6,17.8%2018.1,19.4%2020.5,21.1%2022.8,23.0%2025.0,25.0%2027.0,27.1%2028.8,29.4%2030.6,31.8%2032.2,34.3%2033.6,37.1%2034.9,39.9%2035.9,43.0%2036.8,46.2%2037.5,49.7%2037.9,53.4%2038.1,57.4'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.72'%20stroke-opacity%3D'0.34'/%3E%3Cpolyline%20points%3D'-5.3,18.0%200.3,18.6%205.5,19.6%2010.4,21.0%2015.0,22.6%2019.3,24.5%2023.4,26.6%2027.2,29.0%2030.8,31.6%2034.2,34.4%2037.4,37.4%2040.4,40.6%2043.3,44.1%2045.9,47.7%2048.2,51.5%2050.4,55.6%2052.3,59.9%2053.9,64.5%2055.3,69.4%2056.3,74.6%2056.9,80.1%2057.2,86.1'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.68'%20stroke-opacity%3D'0.3'/%3E%3Cpolyline%20points%3D'-7.1,24.4%200.4,25.3%207.5,26.7%2014.1,28.5%2020.4,30.7%2026.2,33.3%2031.8,36.2%2037.0,39.4%2041.9,43.0%2046.5,46.8%2050.9,50.9%2055.0,55.2%2058.8,59.9%2062.3,64.8%2065.5,70.0%2068.5,75.5%2071.1,81.4%2073.3,87.6%2075.1,94.3%2076.5,101.3%2077.4,108.9%2077.7,117.0'%20stroke%3D'%231b5e91'%20stroke-width%3D'0.62'%20stroke-opacity%3D'0.24'/%3E%3Cpolyline%20points%3D'-9.3,31.8%200.6,32.9%209.8,34.7%2018.4,37.1%2026.5,40.0%2034.1,43.3%2041.3,47.1%2048.1,51.4%2054.5,56.0%2060.6,60.9%2066.2,66.2%2071.6,71.9%2076.5,78.0%2081.1,84.4%2085.3,91.1%2089.1,98.3%2092.5,106.0%2095.4,114.1%2097.8,122.7%2099.6,131.9%20100.7,141.8%20101.1,152.4'%20stroke%3D'%23c93b32'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.18'/%3E%3Cpolyline%20points%3D'0.7,41.0%2012.2,43.3%2022.9,46.2%2033.0,49.8%2042.6,54.0%2051.5,58.8%2060.0,64.0%2068.0,69.7%2075.5,75.9%2082.6,82.6%2089.2,89.6%2095.4,97.2%20101.1,105.1%20106.4,113.6%20111.1,122.6%20115.3,132.1%20118.9,142.2%20121.9,152.9%20124.1,164.4%20125.5,176.7%20126.0,189.9'%20stroke%3D'%238f7458'%20stroke-width%3D'0.48'%20stroke-opacity%3D'0.12'/%3E%3Ccircle%20cx%3D'36'%20cy%3D'36'%20r%3D'20'%20fill%3D'%230d7a78'%20fill-opacity%3D'0.1'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.34'/%3E%3Cpolygon%20points%3D'53.2,36.0%2043.4,39.1%2048.2,48.2%2039.1,43.4%2036.0,53.2%2032.9,43.4%2023.8,48.2%2028.6,39.1%2018.8,36.0%2028.6,32.9%2023.8,23.8%2032.9,28.6%2036.0,18.8%2039.1,28.6%2048.2,23.8%2043.4,32.9'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.42'%20stroke-opacity%3D'0.31'/%3E%3Ccircle%20cx%3D'36'%20cy%3D'36'%20r%3D'4.4'%20fill%3D'%23fffcf6'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.34'/%3E%3Ccircle%20cx%3D'74'%20cy%3D'30'%20r%3D'15'%20fill%3D'%231b5e91'%20fill-opacity%3D'0.09'%20stroke%3D'%231b5e91'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.28'/%3E%3Cpolygon%20points%3D'86.9,30.0%2079.5,32.3%2083.1,39.1%2076.3,35.5%2074.0,42.9%2071.7,35.5%2064.9,39.1%2068.5,32.3%2061.1,30.0%2068.5,27.7%2064.9,20.9%2071.7,24.5%2074.0,17.1%2076.3,24.5%2083.1,20.9%2079.5,27.7'%20stroke%3D'%231b5e91'%20stroke-width%3D'0.42'%20stroke-opacity%3D'0.25'/%3E%3Ccircle%20cx%3D'74'%20cy%3D'30'%20r%3D'3.3'%20fill%3D'%23fffcf6'%20stroke%3D'%231b5e91'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.28'/%3E%3Ccircle%20cx%3D'30'%20cy%3D'74'%20r%3D'15'%20fill%3D'%2328a378'%20fill-opacity%3D'0.09'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.28'/%3E%3Cpolygon%20points%3D'42.9,74.0%2035.5,76.3%2039.1,83.1%2032.3,79.5%2030.0,86.9%2027.7,79.5%2020.9,83.1%2024.5,76.3%2017.1,74.0%2024.5,71.7%2020.9,64.9%2027.7,68.5%2030.0,61.1%2032.3,68.5%2039.1,64.9%2035.5,71.7'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.42'%20stroke-opacity%3D'0.25'/%3E%3Ccircle%20cx%3D'30'%20cy%3D'74'%20r%3D'3.3'%20fill%3D'%23fffcf6'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.28'/%3E%3Ccircle%20cx%3D'66'%20cy%3D'66'%20r%3D'17'%20fill%3D'%23e6a825'%20fill-opacity%3D'0.11'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.32'/%3E%3Cpolygon%20points%3D'80.6,66.0%2072.3,68.6%2076.3,76.3%2068.6,72.3%2066.0,80.6%2063.4,72.3%2055.7,76.3%2059.7,68.6%2051.4,66.0%2059.7,63.4%2055.7,55.7%2063.4,59.7%2066.0,51.4%2068.6,59.7%2076.3,55.7%2072.3,63.4'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.42'%20stroke-opacity%3D'0.29'/%3E%3Ccircle%20cx%3D'66'%20cy%3D'66'%20r%3D'3.7'%20fill%3D'%23fffcf6'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.32'/%3E%3Ccircle%20cx%3D'110'%20cy%3D'34'%20r%3D'11'%20fill%3D'%23e6a825'%20fill-opacity%3D'0.08'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.22'/%3E%3Cpolygon%20points%3D'119.5,34.0%20114.1,35.7%20116.7,40.7%20111.7,38.1%20110.0,43.5%20108.3,38.1%20103.3,40.7%20105.9,35.7%20100.5,34.0%20105.9,32.3%20103.3,27.3%20108.3,29.9%20110.0,24.5%20111.7,29.9%20116.7,27.3%20114.1,32.3'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.42'%20stroke-opacity%3D'0.20'/%3E%3Ccircle%20cx%3D'110'%20cy%3D'34'%20r%3D'2.4'%20fill%3D'%23fffcf6'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.22'/%3E%3Ccircle%20cx%3D'34'%20cy%3D'110'%20r%3D'11'%20fill%3D'%230d7a78'%20fill-opacity%3D'0.08'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.22'/%3E%3Cpolygon%20points%3D'43.5,110.0%2038.1,111.7%2040.7,116.7%2035.7,114.1%2034.0,119.5%2032.3,114.1%2027.3,116.7%2029.9,111.7%2024.5,110.0%2029.9,108.3%2027.3,103.3%2032.3,105.9%2034.0,100.5%2035.7,105.9%2040.7,103.3%2038.1,108.3'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.42'%20stroke-opacity%3D'0.20'/%3E%3Ccircle%20cx%3D'34'%20cy%3D'110'%20r%3D'2.4'%20fill%3D'%23fffcf6'%20stroke%3D'%230d7a78'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.22'/%3E%3Ccircle%20cx%3D'96'%20cy%3D'68'%20r%3D'12'%20fill%3D'%23e06a26'%20fill-opacity%3D'0.08'%20stroke%3D'%23c93b32'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.22'/%3E%3Cpolygon%20points%3D'106.3,68.0%20100.4,69.8%20103.3,75.3%2097.8,72.4%2096.0,78.3%2094.2,72.4%2088.7,75.3%2091.6,69.8%2085.7,68.0%2091.6,66.2%2088.7,60.7%2094.2,63.6%2096.0,57.7%2097.8,63.6%20103.3,60.7%20100.4,66.2'%20stroke%3D'%23c93b32'%20stroke-width%3D'0.42'%20stroke-opacity%3D'0.20'/%3E%3Ccircle%20cx%3D'96'%20cy%3D'68'%20r%3D'2.6'%20fill%3D'%23fffcf6'%20stroke%3D'%23c93b32'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.22'/%3E%3Ccircle%20cx%3D'68'%20cy%3D'96'%20r%3D'12'%20fill%3D'%23c93b32'%20fill-opacity%3D'0.08'%20stroke%3D'%23c93b32'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.22'/%3E%3Cpolygon%20points%3D'78.3,96.0%2072.4,97.8%2075.3,103.3%2069.8,100.4%2068.0,106.3%2066.2,100.4%2060.7,103.3%2063.6,97.8%2057.7,96.0%2063.6,94.2%2060.7,88.7%2066.2,91.6%2068.0,85.7%2069.8,91.6%2075.3,88.7%2072.4,94.2'%20stroke%3D'%23c93b32'%20stroke-width%3D'0.42'%20stroke-opacity%3D'0.20'/%3E%3Ccircle%20cx%3D'68'%20cy%3D'96'%20r%3D'2.6'%20fill%3D'%23fffcf6'%20stroke%3D'%23c93b32'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.22'/%3E%3Ccircle%20cx%3D'102'%20cy%3D'102'%20r%3D'10'%20fill%3D'%23d4881e'%20fill-opacity%3D'0.06'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.60'%20stroke-opacity%3D'0.16'/%3E%3Cpolygon%20points%3D'110.6,102.0%20105.7,103.5%20108.1,108.1%20103.5,105.7%20102.0,110.6%20100.5,105.7%2095.9,108.1%2098.3,103.5%2093.4,102.0%2098.3,100.5%2095.9,95.9%20100.5,98.3%20102.0,93.4%20103.5,98.3%20108.1,95.9%20105.7,100.5'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.42'%20stroke-opacity%3D'0.14'/%3E%3Ccircle%20cx%3D'102'%20cy%3D'102'%20r%3D'2.2'%20fill%3D'%23fffcf6'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.55'%20stroke-opacity%3D'0.16'/%3E%3Cpolyline%20points%3D'31.8,20.1%2032.0,21.3%2032.1,22.6%2032.1,23.8%2032.0,25.2%2031.7,26.5%2031.4,27.9%2030.9,29.3%2030.3,30.6%2029.6,32.0%2028.7,33.3%2027.7,34.6%2026.6,35.8%2025.3,37.0%2023.9,38.1%2022.4,39.1%2020.8,40.0%2019.0,40.8%2017.1,41.5%2015.1,42.0%2013.1,42.4%2010.9,42.6%208.7,42.7%206.4,42.5%204.0,42.2%201.7,41.7%20-0.7,40.9%20-3.1,40.0%20-5.5,38.8%20-7.8,37.3%20-10.1,35.7%20-12.3,33.8%20-14.4,31.7%20-16.4,29.3'%20stroke%3D'%23d4881e'%20stroke-width%3D'0.75'%20stroke-opacity%3D'0.26'%20stroke-dasharray%3D'2.5%202'/%3E%3C/g%3E%3C/svg%3E") left top/contain no-repeat !important;
+  mix-blend-mode: normal !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  opacity: .94 !important;
+  z-index: 1 !important;
+}
+body[data-style="sagrada-gaudi"].is-quiet .codex-folio::after {
+  opacity: .30 !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .arch-divider::before,
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .arch-divider::after,
+body[data-style="sagrada-gaudi"] .arch-divider::before,
+body[data-style="sagrada-gaudi"] .arch-divider::after {
+  background: linear-gradient(90deg, transparent, #0d7a78 22%, #e6a825 54%, #c93b32 82%, transparent) !important;
+  opacity: .82 !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .running-head,
+body[data-style="sagrada-gaudi"] .running-head {
+  border-bottom: 1px solid rgba(156,130,101,.34) !important;
+}
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .running-head::before,
+body[data-style="sagrada-gaudi"] .running-head::before {
+  content: "❖ SAGRADA // ";
+  color: #0d7a78;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+}
+
+html[data-arch="sacred-geo"] body[data-style="sagrada-gaudi"] .wax-seal,
+body[data-style="sagrada-gaudi"] .wax-seal {
+  border-radius: 999px !important;
+  border: 2.5px double #c93b32 !important;
+  box-shadow: 0 0 0 1px rgba(212,136,30,.50) !important;
+  padding: 1px 11px !important;
+  font-family: var(--font-mono) !important;
+  font-weight: 600 !important;
+}

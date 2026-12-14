@@ -8,7 +8,7 @@
 "use strict";
 
 /* === 8. APPEARANCE, FIRST ASCENT GUIDE & NAVIGATION === */
-const VALID_STYLES = ["lone-trail","siracusa-carnival","kjerag","sf-edition","boreal-sami","leithanien","laterano","aegir-iberia","swiss-grid","astrolabe","hellenic","botanical","incunabula","persian","byzantine","washi","sinosphere","tibetan"];
+const VALID_STYLES = ["lone-trail","siracusa-carnival","kjerag","sf-edition","boreal-sami","leithanien","laterano","sagrada-gaudi","aegir-iberia","swiss-grid","astrolabe","hellenic","botanical","incunabula","persian","byzantine","washi","sinosphere","tibetan"];
 const LEGACY_STYLE_MAP = {
   "ming-garden":"washi", "venetian":"incunabula", "celtic":"botanical", "mesopotamia":"hellenic",
   "british":"botanical", "german":"swiss-grid", "egypt":"persian", "mongol":"sinosphere",
@@ -17,13 +17,13 @@ const LEGACY_STYLE_MAP = {
 const STYLE_ARCH_MAP = {
   "lone-trail":"swiss-industrial", "siracusa-carnival":"swiss-industrial", "aegir-iberia":"swiss-industrial", "swiss-grid":"swiss-industrial",
   "sf-edition":"drafting-sf", "astrolabe":"drafting-sf",
-  "kjerag":"sacred-geo", "boreal-sami":"sacred-geo", "leithanien":"sacred-geo", "laterano":"sacred-geo", "persian":"sacred-geo", "byzantine":"sacred-geo",
+  "kjerag":"sacred-geo", "boreal-sami":"sacred-geo", "leithanien":"sacred-geo", "laterano":"sacred-geo", "sagrada-gaudi":"sacred-geo", "persian":"sacred-geo", "byzantine":"sacred-geo",
   "hellenic":"classical", "botanical":"classical", "incunabula":"classical",
   "washi":"washo", "sinosphere":"washo", "tibetan":"washo"
 };
 const STYLE_DEFAULT_THEME = {
   "lone-trail":"orbital-telemetry", "siracusa-carnival":"siracusa-masquerade", "kjerag":"karlan-sanctuary", "sf-edition":"exhalation",
-  "boreal-sami":"tundra-aurora", "leithanien":"leithanien-gilt", "laterano":"laterano-halo",
+  "boreal-sami":"tundra-aurora", "leithanien":"leithanien-gilt", "laterano":"laterano-halo", "sagrada-gaudi":"sagrada-prism",
   "aegir-iberia":"aegir-abyss", "astrolabe":"cyanotype", "swiss-grid":"silver-gelatin"
 };
 const ARCH_LABELS = {
@@ -47,7 +47,7 @@ const THEME_META = {
   "tyrian-purple":"#1a0f24", "konshi-kindei":"#090e1a", "pompeii-ochre":"#efe2ce", "silver-gelatin":"#121316",
   "cyanotype":"#0f2b46", "kintsugi-raku":"#141312", "candlelight":"#17120e",
   "orbital-telemetry":"#edf0df", "karlan-sanctuary":"#1c3f95", "tundra-aurora":"#081014",
-  "leithanien-gilt":"#0d0b0e", "laterano-halo":"#fafbfe", "aegir-abyss":"#06101a",
+  "leithanien-gilt":"#0d0b0e", "laterano-halo":"#eef2f8", "sagrada-prism":"#f5efe3", "aegir-abyss":"#06101a",
   "three-body":"#07090e", "exhalation":"#f6f7f8", "siracusa-masquerade":"#0f0b14"
 };
 const SOLAR_TERMS = [
@@ -72,7 +72,7 @@ const THEME_LABELS = {
   "kintsugi-raku":"黒楽と金継ぎ", "candlelight":"蝋燭の夜灯",
   "orbital-telemetry":"孤星・軌道測量", "karlan-sanctuary":"聖山イェラグ・カランド",
   "tundra-aurora":"極北・氷原と啓示", "leithanien-gilt":"高塔・黒曜と金律",
-  "laterano-halo":"白亜・聖堂光輪", "aegir-abyss":"深海・海図ソナー",
+  "laterano-halo":"白亜・聖堂光輪", "sagrada-prism":"聖家族・ガウディ光彩", "aegir-abyss":"深海・海図ソナー",
   "three-body":"深宇宙と三体", "exhalation":"白紙と息吹", "siracusa-masquerade":"白昼夢と仮面劇"
 };
 function isDaytimeNow(d = new Date()) {
@@ -231,6 +231,7 @@ function renderAppearanceModePanel() {
 }
 const STYLE_HEADER_MOTTO = {
   laterano: "IN PRINCIPIO ERAT VERBUM · LEX",
+  "sagrada-gaudi": "NATURA EST LIBER ARCHITECTURAE · GAUDÍ",
   leithanien: "PER ASPERA AD ASTRA · OP.LXXVII",
   hellenic: "ΓΝΩΘΙ ΣΕΑΥΤΟΝ · ΔΕΛΦΟΙ",
   "sf-edition": "PHASE-TRANSITION // ζ(1/2+it)",
