@@ -294,11 +294,29 @@ uniform vec3 uRockCol, uMeadowCol, uSnowCol, uRimCol;
 uniform vec3 uMinorCol, uMajorCol, uActiveCol, uViewDir;
 uniform float uIsLight, uSnapAlt, uLod, uShowContours;
 
-// Fast 1-tap 2-octave ridged relief (9x lighter ALU for smooth 60fps rotation)
-float ridgedMicro(vec2 p) {
-  float r1 = 1.0 - abs(sin(p.x * 42.0 + p.y * 19.0) * cos(p.y * 39.0 - p.x * 17.0));
-  float r2 = 1.0 - abs(sin(p.x * 94.0 - p.y * 82.0 + 1.1) * cos(p.x * 76.0 + p.y * 88.0));
-  return r1 * r1 * 0.64 + r2 * r2 * 0.36;
+// Exact analytic 2-octave ridged relief (val, d/dx, d/dy): ZERO 2x2 dFdx/dFdy square artifacts & fast 60fps
+vec3 ridgedMicroGrad(vec2 p) {
+  float u1 = p.x * 34.0 + p.y * 15.0;
+  float v1 = p.y * 31.0 - p.x * 13.0;
+  float su1 = sin(u1), cu1 = cos(u1), sv1 = sin(v1), cv1 = cos(v1);
+  float w1 = su1 * cv1;
+  float a1 = sqrt(w1 * w1 + 0.015);
+  float r1 = 1.0 - a1;
+  float k1 = -2.0 * r1 * (w1 / a1);
+  vec2 dw1 = vec2(cu1 * cv1 * 34.0 + su1 * sv1 * 13.0, cu1 * cv1 * 15.0 - su1 * sv1 * 31.0);
+
+  float u2 = p.x * 72.0 - p.y * 62.0 + 1.1;
+  float v2 = p.x * 58.0 + p.y * 68.0;
+  float su2 = sin(u2), cu2 = cos(u2), sv2 = sin(v2), cv2 = cos(v2);
+  float w2 = su2 * cv2;
+  float a2 = sqrt(w2 * w2 + 0.02);
+  float r2 = 1.0 - a2;
+  float k2 = -2.0 * r2 * (w2 / a2);
+  vec2 dw2 = vec2(cu2 * cv2 * 72.0 - su2 * sv2 * 58.0, -cu2 * cv2 * 62.0 - su2 * sv2 * 68.0);
+
+  float val = r1 * r1 * 0.66 + r2 * r2 * 0.34;
+  vec2 grad = (k1 * dw1 * 0.66 + k2 * dw2 * 0.34) * 0.0042;
+  return vec3(val, grad);
 }
 
 void main() {
@@ -307,8 +325,9 @@ void main() {
 
   vec3 baseN = normalize(vNorm);
   float slopeRaw = clamp(1.0 - baseN.z, 0.0, 1.0);
-  float g0 = ridgedMicro(vUv);
-  ${(isGl2 || hasDeriv) ? "vec2 dg = vec2(dFdx(g0), dFdy(g0)); vec3 N = uLod > 0.1 ? baseN : normalize(baseN + vec3(-dg.x, -dg.y, 0.0) * (1.8 + slopeRaw * 4.2));" : "vec3 N = baseN;"}
+  vec3 rg = ridgedMicroGrad(vUv);
+  float g0 = rg.x;
+  vec3 N = uLod > 0.1 ? baseN : normalize(baseN + vec3(-rg.y, -rg.z, 0.0) * (0.28 + slopeRaw * 0.65));
 
   vec3 L = normalize(vec3(-0.72, -0.38, 0.58));
   vec3 V = normalize(uViewDir);
@@ -371,8 +390,8 @@ void main() {
   float fog = smoothstep(0.14, 1.38, vDist) * (uIsLight > 0.5 ? 0.36 : 0.32);
   col = mix(col, uBgCol, clamp(fog, 0.0, 0.46));
 
-  // Seamless foothill skirt fade into background (no hard cliff rim)
-  float skirt = smoothstep(3.0, 290.0, h);
+  // Crisp foothill skirt fade aligned with pin minimum height (95m) so pins never appear outside visible terrain
+  float skirt = smoothstep(3.0, 95.0, h);
   skirt = skirt * skirt * (3.0 - 2.0 * skirt);
   col = mix(uBgCol, col, skirt);
   ${outExpr} = vec4(col, skirt);
@@ -964,16 +983,16 @@ function drawBird3dCanvas(ctrl) {
     const w = STATE.works[wi];
     let nx = w.nx || 0, ny = w.ny || 0;
     let surfAlt = getBirdSurfaceAlt(nx, ny);
-    // If a cached coordinate sits outside the tapered foothill rim, gently nudge inward onto solid terrain
-    if (surfAlt < 16) {
-      for (let step = 1; step <= 8 && surfAlt < 18; step++) {
-        const shrink = 1 - step * 0.045;
+    // Keep every pin strictly inside the opaque visible mountain skirt (surfAlt >= 105m)
+    if (surfAlt < 105) {
+      for (let step = 1; step <= 14 && surfAlt < 105; step++) {
+        const shrink = 1 - step * 0.032;
         const tx = nx * shrink, ty = ny * shrink;
         const th = getBirdSurfaceAlt(tx, ty);
         if (th > surfAlt) { nx = tx; ny = ty; surfAlt = th; }
       }
     }
-    const alt = Math.max(12, surfAlt);
+    const alt = Math.max(18, surfAlt);
     const pt = proj(nx, ny, alt + 16);
     const basePt = proj(nx, ny, alt);
     const hidden = isBirdPinOccluded(nx, ny, alt, sinY, cosY, tanP);

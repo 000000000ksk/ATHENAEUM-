@@ -197,9 +197,51 @@ body[data-solar-palette] .arch-frieze{border-top:2px solid var(--accent)!importa
 .band-strip-row{contain:layout style}
 
 /* ============================================================================
-   LATERANO REFINEMENT (『命ある者の旅』PV: Pure Alabaster x Obsidian x Cobalt LEX)
-   No busy frieze band; crisp sanctuary architecture, cobalt top rules & gold ticks
+   UNIFIED COPPERPLATE / INTAGLIO TREATMENT FOR FOLIO BACKGROUND EMBLEMS
+   Harmonizes archetype watermarks (.codex-folio::after) with .art-math-plate
    ============================================================================ */
+.codex-folio::after {
+  mix-blend-mode: multiply;
+  -webkit-mask-image: radial-gradient(circle at 52% 52%, #000 54%, rgba(0,0,0,.55) 78%, transparent 98%);
+  mask-image: radial-gradient(circle at 52% 52%, #000 54%, rgba(0,0,0,.55) 78%, transparent 98%);
+  filter: contrast(1.06);
+}
+body[data-theme="nox-persica"] .codex-folio::after,
+body[data-theme="ishtar-lapis"] .codex-folio::after,
+body[data-theme="british-green"] .codex-folio::after,
+body[data-theme="prussian"] .codex-folio::after,
+body[data-theme="cinnabar-ink"] .codex-folio::after,
+body[data-theme="tyrian-purple"] .codex-folio::after,
+body[data-theme="konshi-kindei"] .codex-folio::after,
+body[data-theme="silver-gelatin"] .codex-folio::after,
+body[data-theme="cyanotype"] .codex-folio::after,
+body[data-theme="kintsugi-raku"] .codex-folio::after,
+body[data-theme="candlelight"] .codex-folio::after,
+body[data-theme="tundra-aurora"] .codex-folio::after,
+body[data-theme="leithanien-gilt"] .codex-folio::after,
+body[data-theme="aegir-abyss"] .codex-folio::after,
+body[data-theme="three-body"] .codex-folio::after,
+body[data-theme="siracusa-masquerade"] .codex-folio::after {
+  mix-blend-mode: screen;
+}
+
+/* ============================================================================
+   LATERANO REFINEMENT (『命ある者の旅』PV: Sunlit Alabaster x Gilded Halo x Prism Lapis)
+   No busy frieze band; gilded cathedral splendor & copperplate-unified rose-window mark
+   ============================================================================ */
+html[data-arch="sacred-geo"] body[data-style="laterano"],
+body[data-style="laterano"] {
+  background-image:
+    radial-gradient(ellipse 68% 42% at 14% 0%, rgba(212,160,44,.14) 0%, transparent 62%),
+    radial-gradient(ellipse 64% 46% at 88% 6%, rgba(29,78,216,.11) 0%, transparent 60%),
+    radial-gradient(ellipse 52% 38% at 50% 100%, rgba(214,54,38,.05) 0%, transparent 65%),
+    linear-gradient(125deg, rgba(255,254,250,.72) 0%, transparent 38%, rgba(212,160,44,.06) 64%, transparent 100%) !important;
+  background-attachment: fixed !important;
+}
+body[data-style="laterano"].is-quiet {
+  background-image: none !important;
+}
+
 html[data-arch="sacred-geo"] body[data-style="laterano"] .arch-frieze,
 body[data-style="laterano"] .arch-frieze {
   display: none !important;
@@ -213,20 +255,29 @@ body[data-style="laterano"] .arch-frieze {
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .site-header,
 body[data-style="laterano"] .site-header {
-  background: #ffffff !important;
-  border-bottom: 1.5px solid #12151e !important;
-  box-shadow: 0 2px 0 #ffffff, 0 3.5px 0 #c8a24a !important;
+  background: linear-gradient(180deg, #ffffff 0%, #fdfbf5 100%) !important;
+  border-bottom: 1.5px solid #151822 !important;
+  box-shadow: 0 2px 0 #fffefa, 0 4px 0 #d4a02c, 0 8px 24px rgba(212,160,44,.10) !important;
+}
+
+html[data-arch="sacred-geo"] body[data-style="laterano"] .brand-name,
+body[data-style="laterano"] .brand-name {
+  background: linear-gradient(115deg, #141722 0%, #1d4ed8 46%, #b68318 76%, #141722 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .motto-chip,
 body[data-style="laterano"] .motto-chip {
-  border: 1px solid #12151e !important;
-  border-left: 3px solid #2152d6 !important;
-  background: #f8faff !important;
-  color: #12151e !important;
+  border: 1px solid #d4a02c !important;
+  border-left: 3px solid #1d4ed8 !important;
+  background: linear-gradient(90deg, rgba(212,160,44,.12) 0%, #fffefa 52%, rgba(29,78,216,.07) 100%) !important;
+  color: #141722 !important;
   letter-spacing: 0.14em !important;
 }
 
+/* Gilded Cathedral Alabaster Frame: Stained-glass Prism Crown + Double Gold Filigree Corners */
 html[data-arch="sacred-geo"] body[data-style="laterano"] .codex-folio,
 html[data-arch="sacred-geo"] body[data-style="laterano"] .atlas-frame,
 html[data-arch="sacred-geo"] body[data-style="laterano"] .iwan-plaque,
@@ -235,71 +286,78 @@ body[data-style="laterano"] .atlas-frame,
 body[data-style="laterano"] .iwan-plaque {
   clip-path: none !important;
   border-radius: 0 !important;
-  border: 1px solid #12151e !important;
-  border-top: 3px solid #2152d6 !important;
-  background-color: #ffffff !important;
+  border: 1px solid #151822 !important;
+  border-top: 3.5px solid #1d4ed8 !important;
+  border-image: linear-gradient(90deg, #d4a02c 0%, #1d4ed8 22%, #60a5fa 44%, #f0c24b 50%, #e05668 56%, #1d4ed8 78%, #d4a02c 100%) 1 0 0 0 !important;
+  background-color: #fffefa !important;
   background-image:
-    linear-gradient(#c8a24a, #c8a24a), linear-gradient(#c8a24a, #c8a24a),
-    linear-gradient(#c8a24a, #c8a24a), linear-gradient(#c8a24a, #c8a24a),
-    linear-gradient(#c8a24a, #c8a24a), linear-gradient(#c8a24a, #c8a24a),
-    linear-gradient(#c8a24a, #c8a24a), linear-gradient(#c8a24a, #c8a24a),
-    radial-gradient(ellipse at 88% 10%, rgba(33,82,214,.055) 0%, transparent 46%),
-    radial-gradient(ellipse at 12% 90%, rgba(200,162,74,.055) 0%, transparent 44%) !important;
+    linear-gradient(#d4a02c, #d4a02c), linear-gradient(#d4a02c, #d4a02c),
+    linear-gradient(#d4a02c, #d4a02c), linear-gradient(#d4a02c, #d4a02c),
+    linear-gradient(#d4a02c, #d4a02c), linear-gradient(#d4a02c, #d4a02c),
+    linear-gradient(#d4a02c, #d4a02c), linear-gradient(#d4a02c, #d4a02c),
+    radial-gradient(ellipse 56% 40% at 90% 8%, rgba(212,160,44,.12) 0%, transparent 56%),
+    radial-gradient(ellipse 52% 40% at 10% 92%, rgba(29,78,216,.075) 0%, transparent 54%),
+    radial-gradient(ellipse 40% 30% at 50% 0%, rgba(240,194,75,.09) 0%, transparent 58%) !important;
   background-repeat: no-repeat !important;
   background-size:
-    14px 1.5px, 1.5px 14px,
-    14px 1.5px, 1.5px 14px,
-    14px 1.5px, 1.5px 14px,
-    14px 1.5px, 1.5px 14px,
-    100% 100%, 100% 100% !important;
+    18px 2px, 2px 18px,
+    18px 2px, 2px 18px,
+    18px 2px, 2px 18px,
+    18px 2px, 2px 18px,
+    100% 100%, 100% 100%, 100% 100% !important;
   background-position:
     6px 6px, 6px 6px,
     calc(100% - 6px) 6px, calc(100% - 6px) 6px,
     6px calc(100% - 6px), 6px calc(100% - 6px),
     calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) calc(100% - 6px),
-    0 0, 0 0 !important;
+    0 0, 0 0, 0 0 !important;
   box-shadow:
-    inset 0 0 0 4px #ffffff,
-    inset 0 0 0 5px rgba(18,21,30,.14),
-    0 10px 26px rgba(18,28,58,.07) !important;
+    inset 0 0 0 4px #fffefa,
+    inset 0 0 0 5px rgba(212,160,44,.42),
+    inset 0 0 0 7px #fffefa,
+    inset 0 0 0 8px rgba(20,23,34,.10),
+    0 12px 30px rgba(180,136,42,.09),
+    0 4px 14px rgba(29,78,216,.06) !important;
 }
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .work-card,
 body[data-style="laterano"] .work-card {
   clip-path: none !important;
   border-radius: 0 !important;
-  border: 1px solid rgba(18,21,30,.28) !important;
-  border-top: 2px solid #2152d6 !important;
-  background: #ffffff !important;
+  border: 1px solid rgba(212,160,44,.52) !important;
+  border-top: 2.5px solid #1d4ed8 !important;
+  background: linear-gradient(180deg, #fffefa 0%, #fcf9f0 100%) !important;
+  box-shadow: inset 0 0 0 3px #fffefa, inset 0 0 0 4px rgba(20,23,34,.08) !important;
 }
 html[data-arch="sacred-geo"] body[data-style="laterano"] .work-card:hover,
 body[data-style="laterano"] .work-card:hover {
-  border-color: #12151e !important;
-  border-top-color: #c8a24a !important;
-  box-shadow: 0 6px 18px rgba(33,82,214,.09) !important;
+  border-color: #d4a02c !important;
+  border-top-color: #d4a02c !important;
+  box-shadow: inset 0 0 0 3px #fffefa, 0 8px 22px rgba(212,160,44,.16) !important;
 }
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .codex-folio::before,
 body[data-style="laterano"] .codex-folio::before {
-  left: 12px !important;
+  left: 13px !important;
   width: 2px !important;
   background:
-    repeating-linear-gradient(180deg, #2152d6 0 18px, transparent 18px 24px, #c8a24a 24px 32px, transparent 32px 46px, rgba(18,21,30,.32) 46px 47px, transparent 47px 56px) !important;
-  opacity: .75 !important;
+    repeating-linear-gradient(180deg, #d4a02c 0 16px, transparent 16px 21px, #1d4ed8 21px 33px, transparent 33px 44px, rgba(214,54,38,.55) 44px 46px, transparent 46px 56px) !important;
+  opacity: .78 !important;
 }
 
-/* Sacred LEX Halo + Wireframe Reticle + Dove-Wing Watermark (bottom-right) */
+/* Copperplate-Unified Cathedral Rose-Window & Halo Astrolabe Engraving (soft radial mask, multiply blend) */
 html[data-arch="sacred-geo"] body[data-style="laterano"] .codex-folio::after,
 body[data-style="laterano"] .codex-folio::after {
   content: "" !important;
   position: absolute !important;
-  right: 14px !important;
-  bottom: 12px !important;
-  width: 112px !important;
-  height: 112px !important;
+  right: 12px !important;
+  bottom: 10px !important;
+  width: 132px !important;
+  height: 132px !important;
   pointer-events: none !important;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cg fill='none'%3E%3Ccircle cx='60' cy='60' r='48' stroke='%23c8a24a' stroke-width='.95' stroke-opacity='.58'/%3E%3Ccircle cx='60' cy='60' r='41' stroke='%232152d6' stroke-width='.85' stroke-dasharray='2 3' stroke-opacity='.62'/%3E%3Ccircle cx='60' cy='60' r='26' stroke='%2312151e' stroke-width='.65' stroke-opacity='.36'/%3E%3Cline x1='6' y1='60' x2='114' y2='60' stroke='%2312151e' stroke-width='.55' stroke-opacity='.28'/%3E%3Cline x1='60' y1='6' x2='60' y2='114' stroke='%2312151e' stroke-width='.55' stroke-opacity='.28'/%3E%3Cpath d='M18 18 L102 102 M102 18 L18 102' stroke='%232152d6' stroke-width='.5' stroke-opacity='.24'/%3E%3Ccircle cx='60' cy='12' r='2.5' fill='%23ffffff' stroke='%232152d6' stroke-width='.9'/%3E%3Ccircle cx='108' cy='60' r='2.5' fill='%23ffffff' stroke='%23c8a24a' stroke-width='.9'/%3E%3Ccircle cx='60' cy='108' r='2.5' fill='%23ffffff' stroke='%2312151e' stroke-width='.8'/%3E%3Ccircle cx='12' cy='60' r='2.5' fill='%23ffffff' stroke='%23d63626' stroke-width='.9'/%3E%3Cpath d='M42 66 Q52 46 60 54 Q68 46 78 66 Q68 60 60 66 Q52 60 42 66 Z' stroke='%23c8a24a' stroke-width='.85' stroke-opacity='.62'/%3E%3Ctext x='60' y='44' text-anchor='middle' font-family='Cinzel,Georgia,serif' font-size='8.5' letter-spacing='3.2' fill='%2312151e' fill-opacity='.48'%3ELEX%3C/text%3E%3Ctext x='60' y='83' text-anchor='middle' font-family='IBM Plex Mono,monospace' font-size='6.2' letter-spacing='1.8' fill='%232152d6' fill-opacity='.54'%3EPRAY // 01%3C/text%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat !important;
-  opacity: .56 !important;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 140'%3E%3Cg fill='none'%3E%3Ccircle cx='70' cy='70' r='58' stroke='%23b68318' stroke-width='.75' stroke-opacity='.65'/%3E%3Ccircle cx='70' cy='70' r='53' stroke='%231d4ed8' stroke-width='.55' stroke-dasharray='1.5 2.5' stroke-opacity='.58'/%3E%3Ccircle cx='70' cy='70' r='44' stroke='%23b68318' stroke-width='.7' stroke-opacity='.55'/%3E%3Ccircle cx='70' cy='70' r='28' stroke='%23141722' stroke-width='.55' stroke-opacity='.40'/%3E%3Ccircle cx='70' cy='70' r='12' stroke='%23b68318' stroke-width='.75' stroke-opacity='.62'/%3E%3Cpath d='M70 12L78 58L124 70L78 82L70 128L62 82L16 70L62 58Z' stroke='%23b68318' stroke-width='.6' stroke-opacity='.48'/%3E%3Cpath d='M29 29L111 111M111 29L29 111M70 6V134M6 70H134' stroke='%231d4ed8' stroke-width='.45' stroke-opacity='.34'/%3E%3Ccircle cx='70' cy='12' r='2.4' fill='%23fffefa' stroke='%231d4ed8' stroke-width='.8'/%3E%3Ccircle cx='128' cy='70' r='2.4' fill='%23fffefa' stroke='%23b68318' stroke-width='.8'/%3E%3Ccircle cx='70' cy='128' r='2.4' fill='%23fffefa' stroke='%23141722' stroke-width='.75'/%3E%3Ccircle cx='12' cy='70' r='2.4' fill='%23fffefa' stroke='%23d63626' stroke-width='.8'/%3E%3Cpath d='M48 76 Q59 54 70 63 Q81 54 92 76 Q81 69 70 76 Q59 69 48 76 Z' stroke='%23b68318' stroke-width='.8' stroke-opacity='.68'/%3E%3Ctext x='70' y='51' text-anchor='middle' font-family='Cinzel,Georgia,serif' font-size='7.8' letter-spacing='3.4' fill='%23141722' fill-opacity='.52'%3ELEX%3C/text%3E%3Ctext x='70' y='96' text-anchor='middle' font-family='IBM Plex Mono,monospace' font-size='5.6' letter-spacing='1.8' fill='%231d4ed8' fill-opacity='.56'%3EORDO · LUX%3C/text%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat !important;
+  mix-blend-mode: multiply !important;
+  opacity: .46 !important;
   z-index: 1 !important;
 }
 
@@ -307,18 +365,18 @@ html[data-arch="sacred-geo"] body[data-style="laterano"] .arch-divider::before,
 html[data-arch="sacred-geo"] body[data-style="laterano"] .arch-divider::after,
 body[data-style="laterano"] .arch-divider::before,
 body[data-style="laterano"] .arch-divider::after {
-  background: linear-gradient(90deg, transparent, #2152d6 25%, #c8a24a 50%, #2152d6 75%, transparent) !important;
-  opacity: .75 !important;
+  background: linear-gradient(90deg, transparent, #d4a02c 22%, #1d4ed8 50%, #d4a02c 78%, transparent) !important;
+  opacity: .80 !important;
 }
 
 html[data-arch="sacred-geo"] body[data-style="laterano"] .running-head,
 body[data-style="laterano"] .running-head {
-  border-bottom: 1px solid rgba(18,21,30,.24) !important;
+  border-bottom: 1px solid rgba(212,160,44,.45) !important;
 }
 html[data-arch="sacred-geo"] body[data-style="laterano"] .running-head::before,
 body[data-style="laterano"] .running-head::before {
-  content: "LEX // ";
-  color: #2152d6;
+  content: "✦ LEX // ";
+  color: #1d4ed8;
   font-weight: 600;
   letter-spacing: 0.14em;
 }
@@ -327,6 +385,7 @@ html[data-arch="sacred-geo"] body[data-style="laterano"] .wax-seal,
 body[data-style="laterano"] .wax-seal {
   border-radius: 999px !important;
   border: 3px double #d63626 !important;
+  box-shadow: 0 0 0 1px rgba(212,160,44,.55) !important;
   padding: 1px 11px !important;
   font-family: var(--font-mono) !important;
   font-weight: 600 !important;
