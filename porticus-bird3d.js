@@ -808,15 +808,16 @@ function drawBird3dCanvas(ctrl) {
   const lod = Boolean(ctrl.isDragging);
 
   // Adaptive framing for portrait mobile expand modals so mountain fills the canvas nicely
+  const isCompact = W < 420;
   const isTall = H > W * 1.15;
   const cx = W * 0.5;
-  const cy = H * (isTall ? 0.60 : 0.65);
+  const cy = H * (isTall ? 0.60 : (isCompact ? 0.63 : 0.65));
   const yaw = (STATE.birdYaw * Math.PI) / 180;
   const pitch = (STATE.birdPitch * Math.PI) / 180;
   const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
   const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
   const tanP = sinP / Math.max(0.15, cosP);
-  const baseScale = (isTall ? Math.min(W * 0.50, H * 0.44) : Math.min(W * 0.42, H * 0.58)) * Math.max(0.7, Math.min(2.2, STATE.mapZoom));
+  const baseScale = (isTall ? Math.min(W * 0.50, H * 0.44) : (isCompact ? Math.min(W * 0.46, H * 0.56) : Math.min(W * 0.42, H * 0.58))) * Math.max(0.7, Math.min(2.2, STATE.mapZoom));
   const snapAlt = STATE.bandTol < 9000 ? Math.max(150, Math.min(2400, Math.round(STATE.altitude / 50) * 50)) : -1;
 
   // Mathematically identical to WebGL vertex shader
@@ -948,6 +949,7 @@ function drawBird3dCanvas(ctrl) {
 
   // LAYER 2 & 3: Book pins completely decoupled from terrain cells
   const poolIds = new Set(pool.map(x => x.id));
+  const focusRidge = STATE.ridgeFocus || "";
   const pinList = [];
   for (let wi = 0; wi < STATE.works.length; wi++) {
     const w = STATE.works[wi];
@@ -957,77 +959,116 @@ function drawBird3dCanvas(ctrl) {
     const pt = proj(nx, ny, alt + 22);
     const basePt = proj(nx, ny, surfAlt);
     const hidden = isBirdPinOccluded(nx, ny, alt, sinY, cosY, tanP);
-    pinList.push({ w, pt, basePt, hidden });
+    const isAct = activeWork?.id === w.id || STATE.loupeWorkId === w.id;
+    const ridgeMatch = !focusRidge || w.domain === focusRidge;
+    pinList.push({ w, pt, basePt, hidden, isAct, ridgeMatch, dx: pt.x, dy: pt.y });
   }
   pinList.sort((a, b) => b.pt.z - a.pt.z);
 
+  // 2-pass gentle screen-space de-clumping for visible pins to prevent pile-ups on mobile
+  const visPins = pinList.filter(p => !p.hidden && (!focusRidge || p.ridgeMatch || p.isAct));
+  const minPinSep = isCompact ? 7.8 : 8.8;
+  const maxDrift = isCompact ? 5.8 : 4.8;
+  if (!lod && visPins.length > 1) {
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < visPins.length; i++) {
+        const a = visPins[i];
+        for (let j = i + 1; j < visPins.length; j++) {
+          const b = visPins[j];
+          const vx = b.dx - a.dx;
+          const vy = b.dy - a.dy;
+          const d2 = vx * vx + vy * vy;
+          if (d2 < minPinSep * minPinSep) {
+            const d = Math.sqrt(d2) || 0.01;
+            const push = (minPinSep - d) * 0.45;
+            const ux = d > 0.02 ? vx / d : Math.cos((i * 2.39996) + j);
+            const uy = d > 0.02 ? vy / d : Math.sin((i * 2.39996) + j);
+            if (!a.isAct && !a.w.pinned) { a.dx -= ux * push; a.dy -= uy * push; }
+            if (!b.isAct && !b.w.pinned) { b.dx += ux * push; b.dy += uy * push; }
+          }
+        }
+      }
+      for (let i = 0; i < visPins.length; i++) {
+        const p = visPins[i];
+        const ox = p.dx - p.pt.x, oy = p.dy - p.pt.y;
+        const od = Math.hypot(ox, oy);
+        if (od > maxDrift) {
+          p.dx = p.pt.x + (ox / od) * maxDrift;
+          p.dy = p.pt.y + (oy / od) * maxDrift;
+        }
+      }
+    }
+  }
+
   ctrl.pts = [];
   for (let k = 0; k < pinList.length; k++) {
-    const { w, pt, hidden } = pinList[k];
+    const { w, pt, hidden, isAct, ridgeMatch } = pinList[k];
     if (!hidden) continue;
-    const isAct = activeWork?.id === w.id || STATE.loupeWorkId === w.id;
     ctrl.pts.push({ id: w.id, x: pt.x, y: pt.y, z: pt.z, hidden: true });
     ctx.save();
-    ctx.globalAlpha = isAct ? 0.52 : 0.20;
+    ctx.globalAlpha = isAct ? 0.52 : (ridgeMatch ? (isCompact ? 0.14 : 0.20) : 0.06);
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, isAct ? 4.4 : 2.5, 0, Math.PI * 2);
+    ctx.arc(pt.x, pt.y, isAct ? 4.2 : (isCompact ? 2.0 : 2.5), 0, Math.PI * 2);
     ctx.fillStyle = isAct ? seal : ruleStrong;
     ctx.fill();
     if (isAct) {
       ctx.strokeStyle = seal; ctx.lineWidth = 1.2; ctx.setLineDash([2.5, 2.5]);
-      ctx.beginPath(); ctx.arc(pt.x, pt.y, 8.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, 8.2, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
   }
 
   for (let k = 0; k < pinList.length; k++) {
-    const { w, pt, basePt, hidden } = pinList[k];
+    const { w, pt, basePt, hidden, isAct, ridgeMatch, dx, dy } = pinList[k];
     if (hidden) continue;
-    ctrl.pts.push({ id: w.id, x: pt.x, y: pt.y, z: pt.z, hidden: false });
-    const isAct = activeWork?.id === w.id || STATE.loupeWorkId === w.id;
+    ctrl.pts.push({ id: w.id, x: dx, y: dy, z: pt.z, hidden: false });
     const inPool = poolIds.has(w.id);
     const st = normalizeStatus(w.status);
-    const r = (isAct ? 6.2 : (inPool ? 4.6 : 3.0)) * Math.max(0.84, Math.min(1.22, pt.p));
-    const depthAlpha = isAct ? 1 : Math.max(0.68, Math.min(1, 0.96 - pt.z * 0.22));
+    const baseR = isCompact
+      ? (isAct ? 5.2 : (inPool ? 3.5 : 2.15))
+      : (isAct ? 6.2 : (inPool ? 4.6 : 3.0));
+    const r = baseR * (ridgeMatch || isAct ? 1 : 0.72) * Math.max(0.84, Math.min(1.20, pt.p));
+    let depthAlpha = isAct ? 1 : Math.max(0.68, Math.min(1, 0.96 - pt.z * 0.22));
+    if (!ridgeMatch && !isAct) depthAlpha *= 0.22;
 
     ctx.save();
     ctx.globalAlpha = depthAlpha;
     // Subtle vertical survey stem for active or pinned works
-    if ((isAct || w.pinned) && Math.hypot(pt.x - basePt.x, pt.y - basePt.y) > 4) {
+    if ((isAct || w.pinned) && Math.hypot(dx - basePt.x, dy - basePt.y) > 4) {
       ctx.strokeStyle = isAct ? seal : gold;
       ctx.lineWidth = 1;
       ctx.globalAlpha = depthAlpha * 0.55;
-      ctx.beginPath(); ctx.moveTo(basePt.x, basePt.y); ctx.lineTo(pt.x, pt.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(basePt.x, basePt.y); ctx.lineTo(dx, dy); ctx.stroke();
       ctx.globalAlpha = depthAlpha;
     }
     if (w.pinned) {
-      ctx.strokeStyle = gold; ctx.lineWidth = 1.3; ctx.setLineDash([2.5, 2]);
-      ctx.beginPath(); ctx.arc(pt.x, pt.y, r + 4.2, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = gold; ctx.lineWidth = 1.25; ctx.setLineDash([2.5, 2]);
+      ctx.beginPath(); ctx.arc(dx, dy, r + (isCompact ? 3.4 : 4.2), 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
     }
     if (isAct) {
-      ctx.strokeStyle = seal; ctx.lineWidth = 1.7;
-      ctx.beginPath(); ctx.arc(pt.x, pt.y, r + 5.2, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = seal; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(dx, dy, r + (isCompact ? 4.2 : 5.2), 0, Math.PI * 2); ctx.stroke();
     }
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+    ctx.arc(dx, dy, r, 0, Math.PI * 2);
+    const strokeW = isCompact ? 1.3 : (isLight ? 1.8 : 1.5);
     if (st === "踏破済" || st === "殿堂") {
       ctx.fillStyle = isAct ? seal : (st === "殿堂" ? gold : (inPool ? activeRingCol : ruleStrong));
       ctx.fill();
-      ctx.strokeStyle = isLight ? "#ffffff" : folio; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.strokeStyle = isLight ? "#ffffff" : folio; ctx.lineWidth = isCompact ? 1.15 : 1.4; ctx.stroke();
     } else if (st === "登攀中") {
       ctx.fillStyle = mapBg; ctx.fill();
-      ctx.strokeStyle = seal; ctx.lineWidth = 2.0; ctx.stroke();
+      ctx.strokeStyle = seal; ctx.lineWidth = isCompact ? 1.6 : 2.0; ctx.stroke();
     } else {
       ctx.fillStyle = mapBg; ctx.fill();
       ctx.strokeStyle = isAct ? seal : (inPool ? activeRingCol : ruleStrong);
-      ctx.lineWidth = isLight ? 1.8 : 1.5; ctx.stroke();
+      ctx.lineWidth = strokeW; ctx.stroke();
     }
     ctx.restore();
   }
 
   // LAYER 4: Peak markers & wide-clearance 2D collision-avoided haloed labels
-  const isCompact = W < 420;
   const peakItems = PARNASSUS_PEAKS.map(p => {
     const pt = proj(p.nx, p.ny, getBirdSurfaceAlt(p.nx, p.ny) + 42);
     return { p, pt };

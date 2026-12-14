@@ -687,3 +687,159 @@ body.view-sp .brand-motto-pill,
 body.quiet-study .brand-motto-pill {
   display: none !important;
 }
+
+/* ============================================================================
+   2026-12-14 UPGRADE: Clean Paper Surface (Remove Grid/Noise),
+   Mobile Map Readability & Full-Bleed Frame, Larger Mobile Math Plates
+   ============================================================================ */
+
+/* 1. Remove distracting 256px tiled grid lines & grey blotchy noise */
+body::before {
+  display: none !important;
+  background-image: none !important;
+  opacity: 0 !important;
+}
+.folio-art-layer .art-tex-overlay {
+  display: none !important;
+  background-image: none !important;
+  opacity: 0 !important;
+}
+.modal-box {
+  background-image: none !important;
+}
+
+/* 2. Mobile Map Readability, Larger Canvas Frame & Larger Math Plate */
+@media (max-width: 640px) {
+  .main {
+    padding: 8px 8px 148px !important;
+  }
+  .atlas-frame {
+    padding: 9px 8px 10px !important;
+    margin-bottom: 14px !important;
+    box-shadow: inset 0 0 0 2px var(--folio), inset 0 0 0 3px var(--rule) !important;
+  }
+  .atlas-head {
+    gap: 6px !important;
+    padding-bottom: 7px !important;
+    margin-bottom: 7px !important;
+  }
+  .atlas-head > div:last-child {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .atlas-head .tab-chip,
+  .atlas-head .btn-sm {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .map-pane {
+    padding: 5px 5px 4px !important;
+  }
+  .map-pane-head {
+    font-size: 9.5px !important;
+    margin-bottom: 3px !important;
+    gap: 4px !important;
+  }
+  .map-legend {
+    font-size: 9px !important;
+    gap: 6px !important;
+    margin-bottom: 3px !important;
+  }
+  .bird-canvas-wrap {
+    aspect-ratio: 1 / 0.92 !important;
+    min-height: 315px !important;
+  }
+  .altimetrum-wrap {
+    padding: 6px 7px !important;
+    gap: 6px !important;
+    margin: 7px 0 !important;
+  }
+  .ridge-chips {
+    gap: 4px !important;
+    margin-bottom: 8px !important;
+  }
+  .ridge-chips .tab-chip {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+  }
+  .nota-fab {
+    right: 10px !important;
+    bottom: 66px !important;
+    padding: 4px 9px !important;
+    font-size: 10.5px !important;
+    opacity: 0.86;
+  }
+  /* Make mathematical copperplate engravings larger & clearer on mobile */
+  .folio-art-layer .art-math-plate {
+    inset: auto !important;
+    right: -6% !important;
+    bottom: 0 !important;
+    width: 108% !important;
+    height: 100% !important;
+    min-height: 240px !important;
+    object-fit: cover !important;
+    object-position: right center !important;
+    opacity: 0.62 !important;
+  }
+  .folio-art-layer .art-readability-veil {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--folio) 84%, transparent) 0%,
+      color-mix(in srgb, var(--folio) 62%, transparent) 46%,
+      color-mix(in srgb, var(--folio) 22%, transparent) 82%,
+      color-mix(in srgb, var(--folio) 10%, transparent) 100%
+    ) !important;
+  }
+}
+
+body.view-sp .atlas-frame {
+  padding: 9px 8px 10px !important;
+}
+body.view-sp .atlas-head .tab-chip,
+body.view-sp .atlas-head .btn-sm {
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  white-space: nowrap;
+}
+body.view-sp .map-pane {
+  padding: 5px 5px 4px !important;
+}
+body.view-sp .bird-canvas-wrap {
+  aspect-ratio: 1 / 0.92 !important;
+  min-height: 315px !important;
+}
+body.view-sp .folio-art-layer .art-math-plate {
+  inset: auto !important;
+  right: -6% !important;
+  bottom: 0 !important;
+  width: 108% !important;
+  height: 100% !important;
+  min-height: 240px !important;
+  object-fit: cover !important;
+  object-position: right center !important;
+  opacity: 0.62 !important;
+}
+body.view-sp[data-theme="nox-persica"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="ishtar-lapis"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="british-green"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="prussian"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="cinnabar-ink"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="tyrian-purple"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="konshi-kindei"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="silver-gelatin"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="cyanotype"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="kintsugi-raku"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="candlelight"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="tundra-aurora"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="leithanien-gilt"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="aegir-abyss"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="three-body"] .folio-art-layer .art-math-plate,
+body.view-sp[data-theme="siracusa-masquerade"] .folio-art-layer .art-math-plate {
+  opacity: 0.56 !important;
+}
