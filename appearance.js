@@ -25,7 +25,9 @@ const STYLE_DEFAULT_THEME = {
   "lone-trail":"orbital-telemetry", "siracusa-carnival":"siracusa-masquerade", "kjerag":"karlan-sanctuary", "sf-edition":"exhalation",
   "boreal-sami":"tundra-aurora", "leithanien":"leithanien-gilt", "laterano":"laterano-halo", "sagrada-gaudi":"sagrada-prism",
   "aegir-iberia":"aegir-abyss", "astrolabe":"cyanotype", "swiss-grid":"silver-gelatin",
-  "vangogh-impasto":"starry-cobalt", "seurat-pointillism":"grande-jatte", "dune-aeolian":"arrakis-ochre", "solaris-caustics":"solaris-twilight"
+  "vangogh-impasto":"starry-cobalt", "seurat-pointillism":"grande-jatte", "dune-aeolian":"arrakis-ochre", "solaris-caustics":"solaris-twilight",
+  "persian":"nox-persica", "byzantine":"tyrian-purple", "sinosphere":"celadon", "tibetan":"konshi-kindei", "hellenic":"marmor",
+  "specimen-atlas":"specimen-mono", "voyager-golden":"voyager-1977", "impermanence-topo":"impermanence-ochre", "oculus-optics":"cobalt-chrome"
 };
 const ARCH_LABELS = {
   "classical":"CLASSICAL · 古典碑文", "washo":"WASHO · 和本天地罫",
@@ -256,7 +258,7 @@ const STYLE_HEADER_MOTTO = {
   "solaris-caustics": "SOLARIS // DUAL-SUN CAUSTICS"
 };
 function resolveStyleBrand(st) {
-  if (["sagrada-gaudi","vangogh-impasto","seurat-pointillism","dune-aeolian","solaris-caustics"].includes(st)) return getStyleBrand(st);
+  if (["sagrada-gaudi","vangogh-impasto","seurat-pointillism","dune-aeolian","solaris-caustics","specimen-atlas","voyager-golden","impermanence-topo","oculus-optics"].includes(st)) return getStyleBrand(st);
   return getStyleBrand(st);
 }
 function updateBrandHeader() {

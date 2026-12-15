@@ -9,16 +9,16 @@
 
 function cornerRosettesHtml() {
   const motifs = {
-    persian: `<path d="M2 18V5Q2 2 5 2H18M3 11L11 3M5 5L8 8M7 2L2 7" fill="none" stroke="var(--gold)" stroke-width=".95"/><circle cx="6" cy="6" r="1.4" fill="var(--accent)"/>`,
-    hellenic: `<path d="M2 18V2H18M6 14V6H14V10H10" fill="none" stroke="var(--gold)" stroke-width="1.1"/>`,
-    sinosphere: `<path d="M2 18V2H18M5 15V5H15M5 10H10V5" fill="none" stroke="var(--gold)" stroke-width="1"/><rect x="2" y="2" width="3" height="3" fill="var(--seal)" opacity=".7"/>`,
+    persian: ``,
+    hellenic: ``,
+    sinosphere: ``,
     washi: `<path d="M2 16A14 14 0 0 1 16 2M2 11A9 9 0 0 1 11 2M2 6A4 4 0 0 1 6 2" fill="none" stroke="var(--accent)" stroke-width=".85" opacity=".78"/>`,
-    byzantine: `<path d="M2 18V8A6 6 0 0 1 8 2H18M8 5V13M4 9H12" fill="none" stroke="var(--gold)" stroke-width="1"/><circle cx="8" cy="9" r="3.6" fill="none" stroke="var(--accent)" stroke-width=".85"/>`,
-    astrolabe: `<circle cx="9" cy="9" r="6.5" fill="none" stroke="var(--gold)" stroke-width=".9"/><circle cx="9" cy="9" r="2.2" fill="none" stroke="var(--accent)" stroke-width=".9"/><path d="M9 1V17M1 9H17" fill="none" stroke="var(--gold)" stroke-width=".75"/>`,
-    tibetan: `<path d="M2 18V6H6V2H18M5 10L9 6L13 10L9 14Z" fill="none" stroke="var(--gold)" stroke-width="1"/><circle cx="9" cy="10" r="1.5" fill="var(--seal)"/>`,
+    byzantine: ``,
+    astrolabe: ``,
+    tibetan: ``,
     botanical: `<path d="M2 18V4Q2 2 4 2H18M3 14Q7 6 15 3M6 11L9 12M9 7L12 8" fill="none" stroke="var(--gold)" stroke-width=".9"/><circle cx="15" cy="3" r="1.1" fill="var(--accent)"/>`,
     incunabula: `<path d="M2 18V2H18M5 15V5H15" fill="none" stroke="var(--seal)" stroke-width="1.1"/><circle cx="5" cy="5" r="1.6" fill="var(--seal)"/>`,
-    "swiss-grid": `<path d="M9 3V15M3 9H15" fill="none" stroke="var(--rule-strong)" stroke-width=".9"/>`,
+    "swiss-grid": ``,
     "lone-trail": `<path d="M2 13V2H13" fill="none" stroke="var(--ink)" stroke-width="1.5"/><path d="M4.5 11.5C4.5 9.2 7.5 9.2 9.5 11.5C11.5 13.8 14.5 13.8 14.5 11.5C14.5 9.2 11.5 9.2 9.5 11.5C7.5 13.8 4.5 13.8 4.5 11.5Z" fill="none" stroke="var(--accent)" stroke-width="1.15"/><path d="M6.2 11.5H7.6M6.9 10.8V12.2M11.6 11.5H13" stroke="var(--ink)" stroke-width=".85"/><rect x="14" y="2" width="3" height="3" fill="var(--signal,#e5cf2c)"/>`,
     "siracusa-carnival": `<path d="M3 16V4H9A2.2 2.2 0 1 1 13 4H17V10A2.2 2.2 0 1 0 17 14V17H3Z" fill="none" stroke="#f5e625" stroke-width="1.1"/><polygon points="10,7 13,10 10,13 7,10" fill="#e5223c"/><circle cx="15.5" cy="5.5" r="1.2" fill="#f5e625"/>`,
     "kjerag": `<path d="M2 18V2H18M2 10L10 2" fill="none" stroke="var(--gold)" stroke-width="1"/><polygon points="8,5 11,8 8,11 5,8" fill="none" stroke="var(--accent)" stroke-width="1"/><polygon points="8,6.7 9.3,8 8,9.3 6.7,8" fill="var(--seal)"/>`,
@@ -26,20 +26,24 @@ function cornerRosettesHtml() {
     "leithanien": `<path d="M2 18L9 2L16 18M2 12H16M2 8H16" fill="none" stroke="var(--gold)" stroke-width=".95"/><polygon points="9,8 11,10 9,12 7,10" fill="var(--seal)"/>`,
     "laterano": `<circle cx="9" cy="9" r="6" fill="none" stroke="var(--gold)" stroke-width="1.1"/><path d="M9 1V17M1 9H17" fill="none" stroke="var(--accent)" stroke-width=".8"/><circle cx="9" cy="9" r="1.5" fill="var(--seal)"/>`,
     "aegir-iberia": `<path d="M2 14V2H14M6 10A4 4 0 1 1 14 10" fill="none" stroke="var(--accent)" stroke-width="1.05"/><circle cx="10" cy="10" r="1.4" fill="var(--gold)"/>`,
-    "sf-edition": `<path d="M9 2V16M2 9H16" fill="none" stroke="var(--ink-soft)" stroke-width=".75"/><circle cx="9" cy="9" r="5.5" fill="none" stroke="var(--accent)" stroke-width=".85" stroke-dasharray="2,2"/><circle cx="14.5" cy="9" r="1.3" fill="var(--seal)"/>`,
+    "sf-edition": ``,
     "sagrada-gaudi": ``,
     "vangogh-impasto": ``,
     "seurat-pointillism": ``,
     "dune-aeolian": ``,
-    "solaris-caustics": ``
+    "solaris-caustics": ``,
+    "specimen-atlas": ``,
+    "voyager-golden": ``,
+    "impermanence-topo": ``,
+    "oculus-optics": ``
   };
   const inner = motifs[STATE.style] ?? motifs.persian;
   if (!inner) return "";
   const svg = `<svg viewBox="0 0 20 20" width="18" height="18">${inner}</svg>`;
   return `<span class="rosette tl">${svg}</span><span class="rosette tr">${svg}</span><span class="rosette bl">${svg}</span><span class="rosette br">${svg}</span>`;
 }
-const dividerGlyph = () => ({ persian:"❖", hellenic:"△", sinosphere:"回", washi:"〰", byzantine:"✥", astrolabe:"⊕", tibetan:"◈", botanical:"❧", incunabula:"¶", "swiss-grid":"＋", "lone-trail":"∞", "siracusa-carnival":"♦", "kjerag":"◈", "boreal-sami":"✧", "leithanien":"|:⚜:|", "laterano":"☀", "aegir-iberia":"⌖", "sf-edition":"◎", "sagrada-gaudi":"✦", "vangogh-impasto":"✹", "seurat-pointillism":"◌", "dune-aeolian":"≈", "solaris-caustics":"◈" }[STATE.style] || "❖");
-const STYLE_LABELS = { persian:"ペルシア・イスファハン", hellenic:"古典ギリシャ・デルフォイ", sinosphere:"宋版・木版刊本", washi:"平安・和本と書院造", byzantine:"ビザンツ帝国・コンスタンティノープル", astrolabe:"天球儀・アストロラーベ測量術", tibetan:"チベット・雪山の紺紙経典", botanical:"19世紀・博物誌と植物図鑑", incunabula:"初期活版・インキュナブラ", "swiss-grid":"スイス・グリッド", "lone-trail":"孤星・軌道測量", "siracusa-carnival":"シラクーザ・カルネヴァーレ", "kjerag":"聖山イェラグ・カランド", "boreal-sami":"極北・サーミ", "leithanien":"高塔・リターニア", "laterano":"白亜・ラテラーノ", "aegir-iberia":"深海・エーギル", "sf-edition":"ハヤカワSF装丁・相変臨界", "sagrada-gaudi":"聖家族・ガウディの光堂", "vangogh-impasto":"ゴッホ・渦流インパスト", "seurat-pointillism":"スーラ・新印象派光学点描", "dune-aeolian":"デューン・風成砂紋パステル", "solaris-caustics":"ソラリス・二重太陽コースティクス" };
+const dividerGlyph = () => ({ persian:"❖", hellenic:"△", sinosphere:"回", washi:"〰", byzantine:"✥", astrolabe:"⊕", tibetan:"◈", botanical:"❧", incunabula:"¶", "swiss-grid":"＋", "lone-trail":"∞", "siracusa-carnival":"♦", "kjerag":"◈", "boreal-sami":"✧", "leithanien":"|:⚜:|", "laterano":"☀", "aegir-iberia":"⌖", "sf-edition":"◎", "sagrada-gaudi":"✦", "vangogh-impasto":"✹", "seurat-pointillism":"◌", "dune-aeolian":"≈", "solaris-caustics":"◈", "specimen-atlas":"◢", "voyager-golden":"✦", "impermanence-topo":"◆", "oculus-optics":"⌖" }[STATE.style] || "❖");
+const STYLE_LABELS = { persian:"ペルシア・イスファハン", hellenic:"古典ギリシャ・デルフォイ", sinosphere:"宋版・木版刊本", washi:"平安・和本と書院造", byzantine:"ビザンツ帝国・コンスタンティノープル", astrolabe:"天球儀・アストロラーベ測量術", tibetan:"チベット・雪山の紺紙経典", botanical:"19世紀・博物誌と植物図鑑", incunabula:"初期活版・インキュナブラ", "swiss-grid":"スイス・グリッド", "lone-trail":"孤星・軌道測量", "siracusa-carnival":"シラクーザ・カルネヴァーレ", "kjerag":"聖山イェラグ・カランド", "boreal-sami":"極北・サーミ", "leithanien":"高塔・リターニア", "laterano":"白亜・ラテラーノ", "aegir-iberia":"深海・エーギル", "sf-edition":"ハヤカワSF装丁・相変臨界", "sagrada-gaudi":"聖家族・ガウディの光堂", "vangogh-impasto":"ゴッホ・渦流インパスト", "seurat-pointillism":"スーラ・新印象派光学点描", "dune-aeolian":"デューン・風成砂紋パステル", "solaris-caustics":"ソラリス・二重太陽コースティクス", "specimen-atlas":"標本図版・空間測量アトラス", "voyager-golden":"ボイジャー1・黄金盤テレメトリ", "impermanence-topo":"無常・等高線エディトリアル", "oculus-optics":"視界重工・青銀光学計器" };
 const DEFAULT_STYLE_BRAND = { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cormorant Garamond", "Shippori Mincho", serif' };
 const STYLE_BRAND = {
   persian: { name:"آتنیوم", dir:"rtl", showLatinTag:true, canvasFont:'"Amiri", "Shippori Mincho", "Noto Serif JP", serif' },
@@ -64,7 +68,11 @@ const STYLE_BRAND = {
   "vangogh-impasto": { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cormorant Garamond", "Shippori Mincho", serif' },
   "seurat-pointillism": { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cormorant Garamond", "Shippori Mincho", serif' },
   "dune-aeolian": { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cinzel", "Shippori Mincho", serif' },
-  "solaris-caustics": { name:"ATHENAEUM // SOLARIS", dir:"ltr", showLatinTag:false, canvasFont:'"IBM Plex Mono", "Shippori Mincho", monospace' }
+  "solaris-caustics": { name:"ATHENAEUM // SOLARIS", dir:"ltr", showLatinTag:false, canvasFont:'"IBM Plex Mono", "Shippori Mincho", monospace' },
+  "specimen-atlas": { name:"ATHENAEUM // PL.06", dir:"ltr", showLatinTag:false, canvasFont:'"IBM Plex Mono", "Noto Sans JP", monospace' },
+  "voyager-golden": { name:"ATHENAEUM // VGR-1", dir:"ltr", showLatinTag:false, canvasFont:'"Cormorant Garamond", "IBM Plex Mono", serif' },
+  "impermanence-topo": { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cormorant Garamond", "Shippori Mincho", serif' },
+  "oculus-optics": { name:"ATHENAEUM // OCULUS", dir:"ltr", showLatinTag:false, canvasFont:'"IBM Plex Mono", "Noto Sans JP", monospace' }
 };
 function getStyleBrand(style) {
   return STYLE_BRAND[style] || DEFAULT_STYLE_BRAND;

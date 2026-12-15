@@ -67,3 +67,41 @@ body[data-solar-palette="shoukan-night"]{--desk:#090808;--desk-deep:#040404;--fo
 /* Ensure body always fills full viewport height so dark :root fallback never peeks out on short tabs */
 html{min-height:100%;background:var(--desk)}
 body{min-height:100vh;min-height:100dvh}
+
+/* === v39 X-GRAPHIC INSPIRED THEMES (4) === */
+[data-theme="specimen-mono"] {
+  --desk:#f2f2f0; --desk-deep:#e5e5e2; --folio:#ffffff; --folio-soft:#f7f7f5;
+  --ink:#111214; --ink-soft:#4a4d52; --ink-faint:#7c8087;
+  --rule:rgba(17,18,20,.14); --rule-strong:rgba(17,18,20,.34);
+  --accent:#111214; --accent-line:#111214; --accent-deep:#000000; --accent-wash:rgba(17,18,20,.08);
+  --gold:#4a4d52; --gold-wash:rgba(17,18,20,.06);
+  --seal:#111214; --seal-wash:rgba(17,18,20,.12);
+  --map-bg:#f7f7f5; --shadow:rgba(0,0,0,.08);
+}
+[data-theme="voyager-1977"] {
+  --desk:#070806; --desk-deep:#030402; --folio:#0e100b; --folio-soft:#151810;
+  --ink:#ede7d2; --ink-soft:#b4b096; --ink-faint:#7c7c66;
+  --rule:rgba(224,162,44,.18); --rule-strong:rgba(224,162,44,.38);
+  --accent:#87a832; --accent-line:#a4c443; --accent-deep:#58701c; --accent-wash:rgba(135,168,50,.14);
+  --gold:#e0a22c; --gold-wash:rgba(224,162,44,.14);
+  --seal:#c95e2c; --seal-wash:rgba(201,94,44,.18);
+  --map-bg:#090b07; --shadow:rgba(0,0,0,.55);
+}
+[data-theme="impermanence-ochre"] {
+  --desk:#eae7dc; --desk-deep:#dcd8ca; --folio:#f5f3ea; --folio-soft:#edeae0;
+  --ink:#2c3238; --ink-soft:#565e66; --ink-faint:#858d94;
+  --rule:rgba(44,50,56,.14); --rule-strong:rgba(44,50,56,.30);
+  --accent:#f09c08; --accent-line:#d98904; --accent-deep:#b56f02; --accent-wash:rgba(240,156,8,.13);
+  --gold:#c98412; --gold-wash:rgba(201,132,18,.12);
+  --seal:#d97208; --seal-wash:rgba(217,114,8,.15);
+  --map-bg:#efece2; --shadow:rgba(44,50,56,.10);
+}
+[data-theme="cobalt-chrome"] {
+  --desk:#d9dce2; --desk-deep:#c8ccd4; --folio:#e8ebf0; --folio-soft:#dfe3ea;
+  --ink:#10131a; --ink-soft:#444b59; --ink-faint:#71798a;
+  --rule:rgba(16,19,26,.15); --rule-strong:rgba(20,44,224,.36);
+  --accent:#142ce0; --accent-line:#142ce0; --accent-deep:#0b1ca3; --accent-wash:rgba(20,44,224,.10);
+  --gold:#3c465c; --gold-wash:rgba(20,44,224,.08);
+  --seal:#f05824; --seal-wash:rgba(240,88,36,.15);
+  --map-bg:#dfe3ea; --shadow:rgba(16,19,26,.12);
+}
