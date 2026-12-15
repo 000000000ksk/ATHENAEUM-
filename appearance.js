@@ -1,6 +1,6 @@
 /**
  * @file js/ui/appearance.js
- * @role 23意匠・5骨格アーキタイプ・日時計/十二節気モード・装丁プレビュー・レイアウト切替・部屋切替・初登攀ガイド
+ * @role 27意匠・5骨格アーキタイプ・日時計/十二節気モード・装丁プレビュー・レイアウト切替・部屋切替・初登攀ガイド
  * @depends state-utils.js, ornaments.js, engines/art-engine.js (ATH_ART), porticus-bird3d.js（実行時参照）
  * @provides VALID_STYLES, STYLE_ARCH_MAP, THEME_META, SOLAR_TERMS, THEME_LABELS, applyStyle, applyTheme, applyViewMode, applyAppearanceBySchedule, renderAppearanceModePanel, renderAppearancePreview, switchRoom, openInScriptorium, openModal, closeModal, GUIDE_STEPS, renderGuideStep, openFirstAscentGuide
  * @do-not-break localStorageキー(athenaeum_style_v6, athenaeum_theme_v6, athenaeum_view_v6, athenaeum_horo_v7, athenaeum_solar_*_v7, athenaeum_hide_guide_v1), data-style/data-theme/data-arch属性
@@ -8,17 +8,17 @@
 "use strict";
 
 /* === 8. APPEARANCE, FIRST ASCENT GUIDE & NAVIGATION === */
-const VALID_STYLES = ["lone-trail","siracusa-carnival","kjerag","sf-edition","boreal-sami","leithanien","laterano","sagrada-gaudi","vangogh-impasto","seurat-pointillism","dune-aeolian","solaris-caustics","aegir-iberia","swiss-grid","astrolabe","hellenic","botanical","incunabula","persian","byzantine","washi","sinosphere","tibetan"];
+const VALID_STYLES = ["lone-trail","siracusa-carnival","kjerag","sf-edition","boreal-sami","leithanien","laterano","sagrada-gaudi","vangogh-impasto","seurat-pointillism","dune-aeolian","solaris-caustics","specimen-atlas","voyager-golden","impermanence-topo","oculus-optics","aegir-iberia","swiss-grid","astrolabe","hellenic","botanical","incunabula","persian","byzantine","washi","sinosphere","tibetan"];
 const LEGACY_STYLE_MAP = {
   "ming-garden":"washi", "venetian":"incunabula", "celtic":"botanical", "mesopotamia":"hellenic",
   "british":"botanical", "german":"swiss-grid", "egypt":"persian", "mongol":"sinosphere",
   "islam":"persian", "india":"tibetan", "israel":"byzantine", "mesoamerica":"byzantine"
 };
 const STYLE_ARCH_MAP = {
-  "lone-trail":"swiss-industrial", "siracusa-carnival":"swiss-industrial", "aegir-iberia":"swiss-industrial", "swiss-grid":"swiss-industrial",
-  "sf-edition":"drafting-sf", "astrolabe":"drafting-sf", "solaris-caustics":"drafting-sf",
+  "lone-trail":"swiss-industrial", "siracusa-carnival":"swiss-industrial", "aegir-iberia":"swiss-industrial", "swiss-grid":"swiss-industrial", "specimen-atlas":"swiss-industrial", "oculus-optics":"swiss-industrial",
+  "sf-edition":"drafting-sf", "astrolabe":"drafting-sf", "solaris-caustics":"drafting-sf", "voyager-golden":"drafting-sf",
   "kjerag":"sacred-geo", "boreal-sami":"sacred-geo", "leithanien":"sacred-geo", "laterano":"sacred-geo", "sagrada-gaudi":"sacred-geo", "persian":"sacred-geo", "byzantine":"sacred-geo", "dune-aeolian":"sacred-geo",
-  "hellenic":"classical", "botanical":"classical", "incunabula":"classical", "vangogh-impasto":"classical", "seurat-pointillism":"classical",
+  "hellenic":"classical", "botanical":"classical", "incunabula":"classical", "vangogh-impasto":"classical", "seurat-pointillism":"classical", "impermanence-topo":"classical",
   "washi":"washo", "sinosphere":"washo", "tibetan":"washo"
 };
 const STYLE_DEFAULT_THEME = {
@@ -52,7 +52,8 @@ const THEME_META = {
   "orbital-telemetry":"#edf0df", "karlan-sanctuary":"#1c3f95", "tundra-aurora":"#081014",
   "leithanien-gilt":"#0d0b0e", "laterano-halo":"#eef2f8", "sagrada-prism":"#f5efe3", "aegir-abyss":"#06101a",
   "three-body":"#07090e", "exhalation":"#f6f7f8", "siracusa-masquerade":"#0f0b14",
-  "starry-cobalt":"#0c172b", "grande-jatte":"#ede8da", "arrakis-ochre":"#efe2c8", "solaris-twilight":"#0a0b10"
+  "starry-cobalt":"#0c172b", "grande-jatte":"#ede8da", "arrakis-ochre":"#efe2c8", "solaris-twilight":"#0a0b10",
+  "specimen-mono":"#ffffff", "voyager-1977":"#0e100b", "impermanence-ochre":"#f5f3ea", "cobalt-chrome":"#e8ebf0"
 };
 const SOLAR_TERMS = [
   { id:"risshun",   name:"立春", dateLabel:"2/4頃",  kou:"東風解凍", tone:"雪白×鮮紅×浅葱",     dayMeta:"#f4f8fa", nightMeta:"#081620", dayStyle:"washi",      nightStyle:"washi" },
@@ -78,7 +79,8 @@ const THEME_LABELS = {
   "tundra-aurora":"極北・氷原と啓示", "leithanien-gilt":"高塔・黒曜と金律",
   "laterano-halo":"白亜・聖堂光輪", "sagrada-prism":"聖家族・ガウディ光彩", "aegir-abyss":"深海・海図ソナー",
   "three-body":"深宇宙と三体", "exhalation":"白紙と息吹", "siracusa-masquerade":"白昼夢と仮面劇",
-  "starry-cobalt":"星月夜コバルト", "grande-jatte":"グランド・ジャット点描", "arrakis-ochre":"アラキス昼砂漠", "solaris-twilight":"ソラリス二重太陽"
+  "starry-cobalt":"星月夜コバルト", "grande-jatte":"グランド・ジャット点描", "arrakis-ochre":"アラキス昼砂漠", "solaris-twilight":"ソラリス二重太陽",
+  "specimen-mono":"標本図譜モノクロ", "voyager-1977":"ボイジャー黄金盤", "impermanence-ochre":"無常黄葉・生成", "cobalt-chrome":"コバルト・クローム"
 };
 function isDaytimeNow(d = new Date()) {
   const h = d.getHours();
@@ -255,7 +257,11 @@ const STYLE_HEADER_MOTTO = {
   "vangogh-impasto": "SAINT-RÉMY · VORTEX IMPASTO · 1889",
   "seurat-pointillism": "CHROMOLUMINARISME · LA GRANDE JATTE",
   "dune-aeolian": "ARRAKIS · AEOLIAN RIPPLE FIELD",
-  "solaris-caustics": "SOLARIS // DUAL-SUN CAUSTICS"
+  "solaris-caustics": "SOLARIS // DUAL-SUN CAUSTICS",
+  "specimen-atlas": "SPATIAL STUDIES · PL. 06 / A · N° 282",
+  "voyager-golden": "VOYAGER 1 · 1977–2026 · 1 LIGHT DAY",
+  "impermanence-topo": "IMPERMANENCE · COLLECTION NO. 02",
+  "oculus-optics": "OCULUS PRECISION // AXIAL ANCHOR"
 };
 function resolveStyleBrand(st) {
   if (["sagrada-gaudi","vangogh-impasto","seurat-pointillism","dune-aeolian","solaris-caustics","specimen-atlas","voyager-golden","impermanence-topo","oculus-optics"].includes(st)) return getStyleBrand(st);
@@ -276,12 +282,23 @@ function updateBrandHeader() {
   }
   if (subEl) subEl.textContent = "ATHENAEUM — パルナッソス等高線測量書庫";
 }
-function renderAppearancePreview() {
+let _previewRaf = 0;
+let _styleRerenderRaf = 0;
+function _renderAppearancePreviewNow() {
   const slot = $("appearancePreviewSlot");
   if (!slot) return;
+  const modal = $("appearanceModal");
+  if (modal && !modal.classList.contains("open")) return;
   const b = resolveStyleBrand(STATE.style), g = dividerGlyph();
   const sfMark = STATE.arch === "drafting-sf" ? "A" : "";
-  const extraHint = STATE.style === "kjerag" ? " · HALO & BELL" : STATE.style === "lone-trail" ? " · ORBITAL ∞±" : STATE.style === "siracusa-carnival" ? " · CASE 00278" : STATE.style === "sagrada-gaudi" ? " · SAGRADA" : STATE.style === "vangogh-impasto" ? " · IMPASTO" : STATE.style === "seurat-pointillism" ? " · POINTILLISM" : STATE.style === "dune-aeolian" ? " · AEOLIAN" : STATE.style === "solaris-caustics" ? " · CAUSTICS" : "";
+  const extraHintMap = {
+    kjerag: " · HALO & BELL", "lone-trail": " · ORBITAL ∞±", "siracusa-carnival": " · CASE 00278",
+    "sagrada-gaudi": " · SAGRADA", "vangogh-impasto": " · IMPASTO", "seurat-pointillism": " · POINTILLISM",
+    "dune-aeolian": " · AEOLIAN", "solaris-caustics": " · CAUSTICS",
+    "specimen-atlas": " · SPECIMEN", "voyager-golden": " · VOYAGER 1977",
+    "impermanence-topo": " · IMPERMANENCE", "oculus-optics": " · OCULUS"
+  };
+  const extraHint = extraHintMap[STATE.style] || "";
   slot.innerHTML = `<div class="arch-frieze" style="margin-bottom:6px" aria-hidden="true"></div>
   <div class="codex-folio preview-folio" data-watermark="${sfMark}">
     ${window.ATH_ART ? window.ATH_ART.buildFolioArtLayerHtml(STATE.style, { id: "preview-" + STATE.style, title: "ATHENAEUM", altitude: 500 }) : ""}
@@ -299,6 +316,13 @@ function renderAppearancePreview() {
     <div style="font-family:var(--font-mono);font-size:10px;color:var(--gold);letter-spacing:.12em;display:inline-flex;align-items:center;gap:5px">${STATE.appearanceMode==="solar" ? `${solarEmblemSvg(getActiveSolarTerm().id, 13)} ${esc(getActiveSolarTerm().name)}（${esc(getActiveSolarTerm().kou)}） · ${esc(getActiveSolarTerm().tone)}` : `${g} ${esc(THEME_LABELS[STATE.theme] || STATE.theme.toUpperCase())} ${g}`}</div>
   </div>`;
 }
+function renderAppearancePreview() {
+  if (_previewRaf) cancelAnimationFrame(_previewRaf);
+  _previewRaf = requestAnimationFrame(() => {
+    _previewRaf = 0;
+    _renderAppearancePreviewNow();
+  });
+}
 function applyStyle(style, rerender = false, syncPalette = false) {
   STATE.style = resolveStyleId(style);
   STATE.arch = STYLE_ARCH_MAP[STATE.style] || "classical";
@@ -309,7 +333,7 @@ function applyStyle(style, rerender = false, syncPalette = false) {
   if (syncPalette && STATE.appearanceMode === "manual") {
     const rec = STYLE_DEFAULT_THEME[STATE.style];
     if (rec && !(STATE.style === "sf-edition" && (STATE.theme === "exhalation" || STATE.theme === "three-body"))) {
-      applyTheme(rec);
+      applyTheme(rec, true);
     }
   }
   if (window.ATH_ART) window.ATH_ART.applyMaterialTexture(STATE.style, STATE.theme);
@@ -318,18 +342,26 @@ function applyStyle(style, rerender = false, syncPalette = false) {
   document.querySelectorAll("#styleBtns [data-style]").forEach(b => b.classList.toggle("active", b.dataset.style === STATE.style));
   renderAppearancePreview();
   if (rerender) {
-    switchRoom(STATE.room, false);
-    if (STATE.mapExpanded) renderExpandedMap();
+    if (_styleRerenderRaf) cancelAnimationFrame(_styleRerenderRaf);
+    _styleRerenderRaf = requestAnimationFrame(() => {
+      _styleRerenderRaf = 0;
+      switchRoom(STATE.room, false);
+      if (STATE.mapExpanded) renderExpandedMap();
+    });
+  } else {
+    if (STATE.room === "porticus" && STATE.mapMode === "bird3d") BIRD_CONTROLLERS.forEach(c => scheduleBirdDraw(c));
+    if (STATE.mapExpanded && STATE.expMode === "bird3d") BIRD_CONTROLLERS.forEach(c => scheduleBirdDraw(c));
   }
 }
-function applyTheme(theme) {
+function applyTheme(theme, silent = false) {
   STATE.theme = THEME_META[theme] ? theme : "nox-persica";
   document.body.setAttribute("data-theme", STATE.theme);
   localStorage.setItem("athenaeum_theme_v6", STATE.theme);
   const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute("content", THEME_META[STATE.theme]);
+  document.querySelectorAll("#themeBtns [data-theme]").forEach(b => b.classList.toggle("active", b.dataset.theme === STATE.theme));
+  if (silent) return;
   if (window.ATH_ART) window.ATH_ART.applyMaterialTexture(STATE.style, STATE.theme);
   invalidateBirdThemeCache();
-  document.querySelectorAll("#themeBtns [data-theme]").forEach(b => b.classList.toggle("active", b.dataset.theme === STATE.theme));
   renderAppearancePreview();
   if (STATE.room === "porticus" && STATE.mapMode === "bird3d") BIRD_CONTROLLERS.forEach(c => scheduleBirdDraw(c));
   if (STATE.mapExpanded && STATE.expMode === "bird3d") BIRD_CONTROLLERS.forEach(c => scheduleBirdDraw(c));
@@ -357,7 +389,7 @@ function switchRoom(room, scrollTop = true) {
   if (scrollTop) window.scrollTo({ top:0, behavior:"instant" });
 }
 const openInScriptorium = (workId, tab = "signum") => { STATE.activeWorkId = workId; STATE.studyTab = tab; switchRoom("scriptorium"); };
-const openModal = id => { $(id).classList.add("open"); };
+const openModal = id => { $(id).classList.add("open"); if (id === "appearanceModal") renderAppearancePreview(); };
 const closeModal = id => { $(id).classList.remove("open"); };
 
 /* Feature 2: First Ascent Guide */
