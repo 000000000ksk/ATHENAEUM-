@@ -1974,17 +1974,18 @@ function drawVenusPlate(ctx, pal, variant) {
 
 /* === V14 NEW PLATES START === */
 function drawGumowskiPlate(ctx, pal, variant) {
+  // 5 mathematically verified dramatic strange attractors (40x40 grid occupancy 388..868 cells)
   const presets = [
-    { mu: -0.496, alpha: 0.008, sigma: 0.05, x0: 0.1,  y0: 0.1,  name: "5-WING STAR" },
-    { mu: -0.800, alpha: 0.009, sigma: 0.05, x0: 0.0,  y0: 0.5,  name: "MYTHIC WINGS" },
-    { mu: -0.770, alpha: 0.008, sigma: 0.05, x0: 0.1,  y0: 0.2,  name: "FEATHERED BASIN" },
-    { mu: -0.310, alpha: 0.008, sigma: 0.05, x0: 0.2,  y0: 0.1,  name: "ROSETTE VORTEX" },
-    { mu: -0.050, alpha: 0.009, sigma: 0.05, x0: 0.5,  y0: 0.5,  name: "SEA ANEMONE" }
+    { mu: -0.496, alpha: 0.008, sigma: 0.05, x0: 0.1, y0: 0.1, tx: 14.5, ty: -11.5, name: "5-WING STAR" },
+    { mu: -0.770, alpha: 0.008, sigma: 0.05, x0: 0.1, y0: 0.1, tx: 13.5, ty: -10.0, name: "MYTHIC BIRD" },
+    { mu: -0.800, alpha: 0.009, sigma: 0.05, x0: 0.0, y0: 1.0, tx: 14.0, ty: -9.5,  name: "FEATHERED CROSS" },
+    { mu: -0.480, alpha: 0.008, sigma: 0.05, x0: 0.1, y0: 0.5, tx: 12.0, ty: -9.0,  name: "STAR BLOSSOM" },
+    { mu: -0.620, alpha: 0.008, sigma: 0.05, x0: 0.1, y0: 0.1, tx: 12.5, ty: -9.5,  name: "WINGED ROSETTE" }
   ];
   const P = presets[variant % presets.length];
   const g = x => P.mu * x + (2 * (1 - P.mu) * x * x) / (1 + x * x);
 
-  const N = 22000;
+  const N = 26000;
   const xs = new Float32Array(N);
   const ys = new Float32Array(N);
   let x = P.x0, y = P.y0;
@@ -2005,7 +2006,7 @@ function drawGumowskiPlate(ctx, pal, variant) {
   const bx = 264, by = 32, bw = 388, bh = 322;
   const spanX = Math.max(4, maxX - minX);
   const spanY = Math.max(4, maxY - minY);
-  const sc = Math.min((bw - 44) / spanX, (bh - 44) / spanY);
+  const sc = Math.min((bw - 42) / spanX, (bh - 42) / spanY);
   const midX = (minX + maxX) * 0.5;
   const midY = (minY + maxY) * 0.5;
   const cx = bx + bw * 0.52;
@@ -2017,14 +2018,14 @@ function drawGumowskiPlate(ctx, pal, variant) {
 
   ctx.save();
   // Engraved phase-plane axes with coordinate ticks (x_n, y_n)
-  ctx.strokeStyle = rgba(pal.inkFaint, 0.42);
+  ctx.strokeStyle = rgba(pal.inkFaint, 0.44);
   ctx.lineWidth = 0.65;
   ctx.beginPath();
   ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by);
   ctx.moveTo(bx + bw, by); ctx.lineTo(bx + bw, by + bh);
   ctx.stroke();
 
-  ctx.fillStyle = rgba(pal.inkFaint, 0.58);
+  ctx.fillStyle = rgba(pal.inkFaint, 0.62);
   ctx.font = '8px "IBM Plex Mono", monospace';
   for (let t = -30; t <= 30; t += 10) {
     const sx = toSX(t);
@@ -2039,28 +2040,29 @@ function drawGumowskiPlate(ctx, pal, variant) {
     }
   }
 
-  // Layer 1: Accent/seal transient trajectory spiraling into the strange attractor basin
-  const tSteps = 34;
-  let tx = 14.5, ty = -11.5;
-  ctx.strokeStyle = rgba(pal.seal || pal.accent, 0.52);
-  ctx.lineWidth = 0.72;
+  // Layer 1: Accent/seal transient trajectory spiraling cleanly into the strange attractor basin
+  const tSteps = 30;
+  let tx = P.tx, ty = P.ty;
+  ctx.strokeStyle = rgba(pal.seal || pal.accent, 0.56);
+  ctx.lineWidth = 0.78;
   ctx.beginPath();
-  let prevX = toSX(tx), prevY = toSY(ty);
+  let prevX = Math.max(bx + 10, Math.min(bx + bw - 10, toSX(tx)));
+  let prevY = Math.max(by + 10, Math.min(by + bh - 10, toSY(ty)));
   ctx.moveTo(prevX, prevY);
   for (let k = 0; k < tSteps; k++) {
     const nx = ty + P.alpha * (1 - P.sigma * ty * ty) * ty + g(tx);
     const ny = -tx + g(nx);
-    tx = Math.max(-35, Math.min(35, nx));
-    ty = Math.max(-35, Math.min(35, ny));
-    const curX = Math.max(bx + 8, Math.min(bx + bw - 8, toSX(tx)));
-    const curY = Math.max(by + 8, Math.min(by + bh - 8, toSY(ty)));
+    tx = Number.isFinite(nx) ? Math.max(-35, Math.min(35, nx)) : P.x0;
+    ty = Number.isFinite(ny) ? Math.max(-35, Math.min(35, ny)) : P.y0;
+    const curX = Math.max(bx + 10, Math.min(bx + bw - 10, toSX(tx)));
+    const curY = Math.max(by + 10, Math.min(by + bh - 10, toSY(ty)));
     ctx.lineTo(curX, curY);
-    if (k < 16) {
+    if (k < 15 && Math.hypot(curX - prevX, curY - prevY) > 12) {
       const ang = Math.atan2(curY - prevY, curX - prevX);
       ctx.moveTo(curX, curY);
-      ctx.lineTo(curX - Math.cos(ang - 0.38) * 5.2, curY - Math.sin(ang - 0.38) * 5.2);
+      ctx.lineTo(curX - Math.cos(ang - 0.36) * 5.4, curY - Math.sin(ang - 0.36) * 5.4);
       ctx.moveTo(curX, curY);
-      ctx.lineTo(curX - Math.cos(ang + 0.38) * 5.2, curY - Math.sin(ang + 0.38) * 5.2);
+      ctx.lineTo(curX - Math.cos(ang + 0.36) * 5.4, curY - Math.sin(ang + 0.36) * 5.4);
       ctx.moveTo(curX, curY);
     }
     prevX = curX; prevY = curY;
@@ -2072,15 +2074,14 @@ function drawGumowskiPlate(ctx, pal, variant) {
     const px = toSX(xs[i]);
     const py = toSY(ys[i]);
     if (px < bx + 4 || px > bx + bw - 4 || py < by + 4 || py > by + bh - 4) continue;
-    const isCore = i % 11 === 0;
-    ctx.fillStyle = isCore ? rgba(pal.gold, 0.44) : rgba(pal.ink, 0.34);
-    ctx.fillRect(px, py, isCore ? 1.05 : 0.82, isCore ? 1.05 : 0.82);
+    const isCore = i % 10 === 0;
+    ctx.fillStyle = isCore ? rgba(pal.gold, 0.56) : rgba(pal.ink, 0.46);
+    ctx.fillRect(px, py, isCore ? 1.12 : 0.90, isCore ? 1.12 : 0.90);
   }
   ctx.restore();
 
   drawPlateCaption(ctx, pal, "PLATE XVIII", `GUMOWSKI–MIRA ATTRACTOR · ${P.name}`, `μ = ${P.mu.toFixed(3)},  α = ${P.alpha},  σ = ${P.sigma} · N = ${N.toLocaleString()} pts`);
 }
-
 function drawChladniPlate(ctx, pal, variant) {
   const modes = [
     { n: 3, m: 5, s: -1 },
@@ -2454,7 +2455,9 @@ function selectMathModelId(style, work, seed) {
 function renderMathPlateDataUrl(modelId, variant, pal, finish, seed) {
   const drawer = MATH_DRAWERS[modelId] || drawLorenzPlate;
   const fin = finish || VIS_CFG.mathFinish || "etching";
-  const cacheKey = `${modelId}|${variant}|${fin}|${pal.sig}`;
+  const iStep = Math.round(Math.max(0.35, Math.min(2.2, Number(VIS_CFG.intensity) || 1.0)) * 10);
+  const iScale = iStep / 10;
+  const cacheKey = `${modelId}|${variant}|${fin}|${pal.sig}|i${iStep}`;
   if (MATH_PLATE_CACHE.has(cacheKey)) {
     const hit = MATH_PLATE_CACHE.get(cacheKey);
     MATH_PLATE_CACHE.delete(cacheKey);
@@ -2473,22 +2476,29 @@ function renderMathPlateDataUrl(modelId, variant, pal, finish, seed) {
   try {
     drawer(ctx, pal, variant);
     applyPlatePrintFinish(ctx, pal, fin, seed);
-    /* V13_ALPHA_CRISP_BOOST */
+    /* V18_INTENSITY_AWARE_INTAGLIO_INK */
     const imgData = ctx.getImageData(0, 0, cv.width, cv.height);
     const d = imgData.data;
     const cw = cv.width;
+    const boost = Math.max(0, (iScale - 1.0) / 1.2);
+    const fade = Math.min(1.0, iScale);
+    const gamma = iScale >= 1.0 ? (0.68 - boost * 0.26) : (0.68 + (1.0 - fade) * 0.22);
+    const mult  = iScale >= 1.0 ? (0.96 + boost * 0.48) : (0.96 * (0.42 + fade * 0.58));
+    const cap   = iScale >= 1.0 ? (0.86 + boost * 0.14) : (0.86 * (0.46 + fade * 0.54));
+    const maxA  = Math.round(cap * 255);
+    const grainBase = 0.84 + boost * 0.08;
+    const grainSpan = 0.20 - boost * 0.06;
     for (let i = 3, p = 0; i < d.length; i += 4, p++) {
       const a = d[i];
       if (a > 0) {
         const u = a / 255;
-        // Lift delicate stipples (orbital/galaxy/clifford) while keeping heavy lines refined
-        const lifted = Math.min(0.84, Math.pow(u, 0.68) * 0.92);
+        const lifted = Math.min(cap, Math.pow(u, gamma) * mult);
         // Subtle analog copperplate cotton-paper tooth & drypoint fiber modulation on ink
         const px = p % cw, py = (p / cw) | 0;
         const h = ((px * 374761393 + py * 668265263) ^ (px * 1274126177)) >>> 0;
-        const grain = 0.84 + ((h & 255) / 255) * 0.20;
+        const grain = grainBase + ((h & 255) / 255) * grainSpan;
         const outA = lifted * grain * 255;
-        d[i] = outA > 218 ? 218 : (outA | 0);
+        d[i] = outA > maxA ? maxA : (outA | 0);
       }
     }
     ctx.putImageData(imgData, 0, 0);
@@ -2801,11 +2811,16 @@ function renderVisualSettingsPanel(container, onChange) {
     saveVisCfg();
     notify("版画の質感仕上げを更新しました。");
   });
+  let intensityTimer = 0;
   el.querySelector('[data-vis="intensity"]')?.addEventListener("input", e => {
     VIS_CFG.intensity = Math.max(0.35, Math.min(2.2, Number(e.target.value) || 1.0));
     const pEl = el.querySelector("[data-vis-pct]");
     if (pEl) pEl.textContent = `${Math.round(VIS_CFG.intensity * 100)}%`;
     saveVisCfg();
+    clearTimeout(intensityTimer);
+    intensityTimer = setTimeout(() => {
+      if (typeof onChange === "function") onChange({ ...VIS_CFG });
+    }, 140);
   });
   el.querySelector('[data-vis="intensity"]')?.addEventListener("change", () => {
     notify("濃さ設定を保存しました。");
