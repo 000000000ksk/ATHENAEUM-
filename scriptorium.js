@@ -89,11 +89,14 @@ function renderStudySignum(w) {
       <div><div style="font-size:11px;color:var(--ink-faint)">単位</div><select id="sgUnit">${["頁","章","分","巻"].map(u => `<option value="${u}" ${(pr.unit||"頁")===u?"selected":""}>${u}</option>`).join("")}</select></div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><input type="text" id="sgPause" value="${esc(pr.pauseNote||"")}" placeholder="中断箇所の覚え書き" style="flex:1;min-width:180px"><button class="btn btn-accent" id="btnSaveSignum" type="button">栞を挟む</button></div>
-    <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px"><button class="btn btn-sm btn-ghost" id="btnCopyMd" type="button">Markdown 複写</button><button class="btn btn-sm btn-ghost" id="btnCopyBib" type="button">BibTeX 複写</button><button class="btn btn-sm btn-accent" id="btnSignumQuoteCard" type="button">✦ この一節を装丁カードにする</button></div>
+    <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px"><button class="btn btn-sm btn-ghost" id="btnCopyMd" type="button">Markdown 複写</button><button class="btn btn-sm btn-accent" id="btnCopyNoteMd" type="button">✎ note用 Markdown 複写</button><button class="btn btn-sm btn-ghost" id="btnCopyBib" type="button">BibTeX 複写</button><button class="btn btn-sm btn-ghost" id="btnSignumQuoteCard" type="button">✦ この一節を装丁カードにする</button></div>
     <div class="arch-divider">${dividerGlyph()}</div>
     <div class="running-head" style="margin-bottom:10px"><span>MARGINALIA — 傍注・断片メモ</span><span class="numeral">${margs.length} 件</span></div>
     <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px"><input type="text" id="margLoc" value="${esc(formatProgressStr(pr))}" placeholder="位置（例：第3章 p.92）" style="width:165px"><input type="text" id="margText" placeholder="引用・気づき・疑問を傍注として書き留める..." style="flex:1;min-width:180px"><button class="btn btn-sm" id="btnAddMarg" type="button">傍注を刻む</button></div>
-    <div id="margList">${margs.length ? [...margs].reverse().map((m, r) => `<div class="frag-card"><div class="frag-head"><span>¶ [ ${esc(m.loc||"余白")} ] — ${esc(m.date||"")}</span><div style="display:flex;gap:5px"><button class="btn btn-sm btn-ghost" style="padding:1px 8px;min-height:26px;font-size:11px" data-card-m="${margs.length-1-r}" type="button">✦ 装丁カード</button><button class="btn btn-sm btn-ghost" style="padding:1px 7px;min-height:26px;font-size:11px" data-del-m="${margs.length-1-r}" type="button">削除</button></div></div><div style="font-size:14px;white-space:pre-wrap">${esc(m.text)}</div></div>`).join("") : `<div style="font-size:13px;color:var(--ink-faint)">まだ余白メモはありません。</div>`}</div>`;
+    <div id="margList">${margs.length ? [...margs].reverse().map((m, r) => `<div class="frag-card"><div class="frag-head"><span>¶ [ ${esc(m.loc||"余白")} ] — ${esc(m.date||"")}</span><div style="display:flex;gap:5px"><button class="btn btn-sm btn-ghost" style="padding:1px 8px;min-height:26px;font-size:11px" data-card-m="${margs.length-1-r}" type="button">✦ 装丁カード</button><button class="btn btn-sm btn-ghost" style="padding:1px 7px;min-height:26px;font-size:11px" data-del-m="${margs.length-1-r}" type="button">削除</button></div></div><div style="font-size:14px;white-space:pre-wrap">${esc(m.text)}</div></div>`).join("") : `<div style="font-size:13px;color:var(--ink-faint)">まだ余白メモはありません。</div>`}</div>
+    <div class="arch-divider">${dividerGlyph()}</div>
+    <div class="running-head" style="margin-bottom:8px"><span>BACKLINKS — 書庫内の双方向リンク</span><span class="numeral">自動照合</span></div>
+    <div id="scBacklinksSlot"></div>`;
   $("btnSaveSignum").onclick = async () => {
     const cur = Math.max(0, Number($("sgCur").value)||0), tot = Math.max(1, Number($("sgTot").value)||100), pct = Math.min(100, Math.round(cur/tot*100));
     w.progress = { chapter:$("sgChap").value.trim(), cur, total:tot, unit:$("sgUnit").value, pct, pauseNote:$("sgPause").value.trim() };
@@ -102,6 +105,90 @@ function renderStudySignum(w) {
     await saveWork(w); toast("栞と進捗を保存しました"); renderScriptorium();
   };
   $("btnCopyMd").onclick = () => copyTextSafe(`# ${w.title}\n- 著者: ${w.author}\n- 標高: ${w.altitude}m / ${peakInfo(w.domain).disc}\n\n${stripCharCounts(w.hook3)}\n\n${margs.map(m => `- [${m.loc}] ${m.text}`).join("\n")}`);
+  if ($("btnCopyNoteMd")) $("btnCopyNoteMd").onclick = () => {
+    const pkInfo = peakInfo(w.domain);
+    const refUrl = w.oaUrl || w.url || (w.doi ? `https://doi.org/${w.doi}` : "");
+    const lines = [
+      `# 『${w.title}』読書記録${w.jaSubtitle ? ` — ${w.jaSubtitle}` : ""}`,
+      "",
+      `- **著者**: ${w.author || "不詳"}${w.year ? `（${w.year}）` : ""}`,
+      `- **領域・標高**: ${pkInfo.disc}（${pkInfo.name} / ${w.altitude}m）`,
+      `- **媒体・出典**: ${w.media || "蔵書"}${w.imprint ? ` / ${w.imprint}` : ""}`,
+      ...(refUrl ? [`- **参照リンク**: ${refUrl}`] : []),
+      "",
+      "## 要諦",
+      stripCharCounts(w.hook3 || "（未記入）"),
+      ""
+    ];
+    if (w.quote) {
+      lines.push("## 印象的な一節", `> ${stripCharCounts(w.quote)}`, "");
+    }
+    if (margs.length) {
+      lines.push("## 傍注・読書メモ");
+      margs.forEach(m => {
+        lines.push(`### ${m.loc || "余白"}${m.date ? `（${m.date}）` : ""}`, stripCharCounts(m.text), "");
+      });
+    }
+    if (w.aporias && w.aporias.length) {
+      lines.push("## 残された問い（アポリア）");
+      w.aporias.forEach(a => lines.push(`- ${a.text}${a.bridge ? `（接続先：${a.bridge}）` : ""}`));
+      lines.push("");
+    }
+    copyTextSafe(lines.join("\n"), "note貼付用 Markdown をコピーしました");
+  };
+
+  // 双方向リンク（同問い / 相互言及 / 同標高帯の隣書）
+  (() => {
+    const slot = $("scBacklinksSlot");
+    if (!slot) return;
+    const myTitle = String(w.title || "").trim();
+    const myNotesAll = `${(w.marginalia || []).map(m => m.text).join(" ")} ${w.hook3 || ""}`;
+    const myQIds = new Set(w.questionIds || []);
+    const links = [];
+    const seenIds = new Set([w.id]);
+
+    for (const other of (STATE.works || [])) {
+      if (!other || seenIds.has(other.id)) continue;
+      const oTitle = String(other.title || "").trim();
+      const oNotesAll = `${(other.marginalia || []).map(m => m.text).join(" ")} ${other.hook3 || ""}`;
+      const reasons = [];
+      if (myTitle.length >= 3 && oNotesAll.includes(myTitle)) reasons.push("相手が本書に言及");
+      if (oTitle.length >= 3 && myNotesAll.includes(oTitle)) reasons.push("本書メモで言及");
+      if (myQIds.size && (other.questionIds || []).some(qid => myQIds.has(qid))) reasons.push("同じ問いを共有");
+      if (reasons.length) {
+        seenIds.add(other.id);
+        links.push({ work: other, reason: reasons.join(" · "), prio: reasons.length * 10 });
+      }
+    }
+    if (links.length < 4) {
+      for (const other of (STATE.works || [])) {
+        if (!other || seenIds.has(other.id)) continue;
+        if (other.domain === w.domain && Math.abs((Number(other.altitude) || 500) - (Number(w.altitude) || 500)) <= 200) {
+          seenIds.add(other.id);
+          links.push({ work: other, reason: "同峰・近接標高", prio: 1 });
+          if (links.length >= 6) break;
+        }
+      }
+    }
+    links.sort((a, b) => b.prio - a.prio || a.work.altitude - b.work.altitude);
+    const shown = links.slice(0, 6);
+    if (!shown.length) {
+      slot.innerHTML = `<div style="font-size:12.5px;color:var(--ink-faint)">まだ双方向リンク先の蔵書がありません。同じ問いへ紐づけるか、傍注で他書名に触れると自動で繋がります。</div>`;
+      return;
+    }
+    slot.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px">${shown.map(it => `
+      <div class="roadmap-row" style="margin-bottom:0;padding:8px 11px" data-bl-id="${esc(it.work.id)}">
+        <span class="numeral" style="font-size:11.5px;color:var(--gold);min-width:54px">${fmtAlt(it.work.altitude)}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;font-size:13.5px">${esc(it.work.title)}</div>
+          <div style="font-size:11.5px;color:var(--ink-soft)">${esc(it.work.author || "")} · <span style="color:var(--accent)">${esc(it.reason)}</span></div>
+        </div>
+        <span style="font-size:11px;color:var(--gold)">開く →</span>
+      </div>`).join("")}</div>`;
+    slot.querySelectorAll("[data-bl-id]").forEach(el => {
+      el.onclick = () => openInScriptorium(el.dataset.blId, "signum");
+    });
+  })();
   $("btnCopyBib").onclick = () => copyTextSafe(`@misc{${(w.author||"anon").replace(/\s+/g,"").slice(0,8)}${w.year||"nd"},\n  title = {${w.title}},\n  author = {${w.author}},\n  year = {${w.year||""}}\n}`);
   $("btnAddMarg").onclick = async () => { const text = $("margText").value.trim(); if (!text) return; w.marginalia = [...(w.marginalia||[]), { id:"m-"+Date.now(), loc:$("margLoc").value.trim()||"余白", date:new Date().toISOString().slice(0,10), text }]; await saveWork(w); toast("傍注を刻みました"); renderStudySignum(w); };
   if ($("btnSignumQuoteCard")) $("btnSignumQuoteCard").onclick = () => exportQuoteCardPng(w, w.quote || (margs.at(-1)?.text) || stripCharCounts(w.hook3 || "").split(/\n/)[0] || w.title);

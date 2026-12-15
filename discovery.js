@@ -17,9 +17,19 @@ function extractJsonObject(raw) {
   try { return JSON.parse(body.slice(i0, i1 + 1)); } catch { return null; }
 }
 
+async function fetchDiscoveryWithTimeout(url, timeoutMs = 10000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function searchOpenAlexPaged(query, { page = 1, limit = 8 } = {}) {
   try {
-    const r = await fetch(`https://api.openalex.org/works?search=${encodeURIComponent(query)}&sort=cited_by_count:desc&per-page=${limit}&page=${page}`);
+    const r = await fetchDiscoveryWithTimeout(`https://api.openalex.org/works?search=${encodeURIComponent(query)}&sort=cited_by_count:desc&per-page=${limit}&page=${page}`, 10000);
     if (!r.ok) return [];
     return ((await r.json()).results || []).filter(i => i.display_name).map(i => {
       const cites = Number(i.cited_by_count || 0), venue = i.primary_location?.source?.display_name || "OpenAlex";
@@ -43,7 +53,7 @@ async function searchOpenAlexPaged(query, { page = 1, limit = 8 } = {}) {
 
 async function searchGoogleBooksPaged(query, { lang = "ja", startIndex = 0, limit = 8 } = {}) {
   try {
-    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&langRestrict=${lang}&startIndex=${startIndex}&maxResults=${limit}`);
+    const r = await fetchDiscoveryWithTimeout(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&langRestrict=${lang}&startIndex=${startIndex}&maxResults=${limit}`, 10000);
     if (!r.ok) return [];
     return ((await r.json()).items || []).filter(i => i.volumeInfo?.title).map(i => {
       const vi = i.volumeInfo, desc = String(vi.description || "").replace(/\s+/g, " ").trim();
@@ -62,23 +72,27 @@ async function searchGoogleBooksPaged(query, { lang = "ja", startIndex = 0, limi
 }
 
 async function discoverWorksForQuestion(qObj) {
+  if (STATE.discoveringQId) return;
   STATE.discoveringQId = qObj.id;
-  qObj.discoveryRound = (Number(qObj.discoveryRound) || 0) + 1;
-  await saveQuestion(qObj);
-  const round = qObj.discoveryRound;
-
   const pushLog = msg => {
     STATE.discoveryLog.push(msg);
     if (STATE.room === "quaestiones") renderQuaestiones();
   };
+  const tierCounts = { t1: 0, t2: 0, t3: 0, t4: 0 };
+  const newlySaved = [];
+  const bgEnrichQueue = [];
+  try {
+  qObj.discoveryRound = (Number(qObj.discoveryRound) || 0) + 1;
+  await Promise.race([saveQuestion(qObj), new Promise(r => setTimeout(r, 2500))]);
+  const round = qObj.discoveryRound;
+
   STATE.discoveryLog = [`❖ 第${round}回 自律探索を開始 — ①「${qObj.title}」を多角分解しています……`];
   if (STATE.room === "quaestiones") renderQuaestiones();
 
   const existingKeys = new Set(STATE.works.map(w => normKey(w.title, w.author)));
   const existingDois = new Set(STATE.works.map(w => (w.doi || "").toLowerCase()).filter(Boolean));
   const norm = normalizeAcademicQuery(`${qObj.title} ${qObj.desc || ""}`);
-  const tierCounts = { t1: 0, t2: 0, t3: 0, t4: 0 };
-  const newlySaved = [];
+
 
   // Count current linked works per altitude tier to prioritize thin tiers
   const linked = STATE.works.filter(w => w.questionIds?.includes(qObj.id));
@@ -119,10 +133,13 @@ async function discoverWorksForQuestion(qObj) {
       checkedPrereqs: [], marginalia: [], aporias: [],
       progress: { chapter: "", cur: 0, total: 100, unit: "頁", pct: 0, pauseNote: "" }
     };
-    await saveWork(nw);
+    await Promise.race([
+      saveWork(nw),
+      new Promise(r => setTimeout(r, 3000))
+    ]);
     tierCounts[tierKey]++;
     newlySaved.push(nw);
-    return true;
+    return nw;
   };
 
   let enQueries = [];
@@ -184,10 +201,10 @@ ${AI_QUALITY_GUARD}`;
         }
       }
     } catch (e) {
-      pushLog(`※ Gemini 接続を見送りました（${e.message}）。公開APIフォールバックへ切り替えます。`);
+      pushLog(`※ AI 接続を見送りました（${e.message}）。公開APIフォールバックへ切り替えます。`);
     }
   } else {
-    pushLog("※ Gemini APIキー未設定のため、公開学術API（Google Books＋Wikipedia＋OpenAlex）による4層探索を実行します。");
+    pushLog("※ AIプロバイダー未設定のため、公開学術API（Google Books＋Wikipedia＋OpenAlex）による4層探索を実行します。");
   }
 
   // Fallback / Supplement for Tier 1-3 via Google Books with startIndex offset
@@ -245,7 +262,7 @@ ${AI_QUALITY_GUARD}`;
     }
   }
 
-  // Step 4: Format & Save Tier 4 Papers with spread altitudes (1850-2400m)
+  // Step 4: Save Tier 4 Papers immediately (AI editorial enrichment runs in background so discovery never hangs)
   pushLog("❖ ④ 蔵書台帳とパルナッソス等高線地図へ収蔵しています……");
   const spreadAlts = [1850, 2050, 2250, 2400];
   const pickedOa = oaCandidates.slice(0, targets.t4);
@@ -253,29 +270,51 @@ ${AI_QUALITY_GUARD}`;
     const p = pickedOa[i];
     const citeBoost = p.citations > 1000 ? 150 : p.citations > 200 ? 100 : 0;
     const alt = Math.min(2400, spreadAlts[(i + round - 1) % spreadAlts.length] + citeBoost);
-    const enr = await enrichWorkSummaryWithAI(p, p.rawAbs);
-    const merged = enr ? {
-      ...p,
-      altitude: alt,
-      jaSubtitle: enr.jaSubtitle || "",
-      hook3: enr.hook3 || p.hook3,
-      quote: enr.quote || "",
-      quoteType: enr.quoteType || "thesis",
-      prereqs: enr.prereqs?.length ? enr.prereqs : ["この分野の基礎概念への親しみ"],
-      domain: enr.domain || p.domain
-    } : { ...p, altitude: alt, prereqs: ["この分野の基礎概念への親しみ"] };
-    await addCandidate(merged, "t4");
+    const saved = await addCandidate({ ...p, altitude: alt, prereqs: ["この分野の基礎概念への親しみ"] }, "t4");
+    if (saved && hasAI()) bgEnrichQueue.push({ nw: saved, rawAbs: p.rawAbs || p.hook3 || "" });
+  }
+  } catch (e) {
+    pushLog(`※ 自律探索中にエラーが発生しました（${e?.message || "通信エラー"}）。`);
+  } finally {
+    STATE.discoveringQId = null;
   }
 
-  STATE.discoveringQId = null;
   const totalNew = newlySaved.length;
   if (totalNew > 0) {
-    STATE.discoveryLog = [];
+    STATE.discoveryLog = [
+      `✦ 探索完了：新規 ${totalNew} 件を収蔵しました（麓 ${tierCounts.t1} / 中腹 ${tierCounts.t2} / 高地 ${tierCounts.t3} / 主峰 ${tierCounts.t4}）。${bgEnrichQueue.length ? "主峰論文の和文要諦は裏側で順次編纂します。" : ""}`
+    ];
     toast(
       `新規収蔵：${totalNew}件（麓 ${tierCounts.t1} / 中腹 ${tierCounts.t2} / 高地 ${tierCounts.t3} / 主峰 ${tierCounts.t4}）`,
       5600,
       { label: "地図で見る", onClick: () => jumpToWorkOnMap(newlySaved[0]) }
     );
+    // 主峰論文の和文要諦・一言は探索完了後にバックグラウンドで静かに編纂（UIを止めない）
+    if (bgEnrichQueue.length && typeof enrichWorkSummaryWithAI === "function") {
+      (async () => {
+        let enrichedCnt = 0;
+        for (const item of bgEnrichQueue) {
+          try {
+            const enr = await enrichWorkSummaryWithAI(item.nw, item.rawAbs);
+            if (enr && enr.usedAI) {
+              if (enr.jaSubtitle) item.nw.jaSubtitle = enr.jaSubtitle;
+              if (enr.hook3) item.nw.hook3 = enr.hook3;
+              if (enr.quote) { item.nw.quote = enr.quote; item.nw.quoteType = enr.quoteType || "thesis"; }
+              if (enr.prereqs?.length) item.nw.prereqs = enr.prereqs;
+              if (enr.domain) item.nw.domain = enr.domain;
+              await saveWork(item.nw, false);
+              enrichedCnt++;
+            }
+          } catch {}
+        }
+        if (enrichedCnt > 0) {
+          toast(`✦ 主峰論文 ${enrichedCnt} 件の和文要諦・一言を自動編纂しました`);
+          if (STATE.room === "quaestiones") renderQuaestiones();
+          else if (STATE.room === "porticus") renderPorticus();
+          else if (STATE.room === "scriptorium") renderScriptorium();
+        }
+      })();
+    }
   } else {
     STATE.discoveryLog = ["※ 新規文献を収蔵できませんでした。ネットワーク接続またはAPI応答を確認し、時間をおいて再試行してください。"];
     toast("新規文献を取得できませんでした（通信状況をご確認ください）", 4200);
