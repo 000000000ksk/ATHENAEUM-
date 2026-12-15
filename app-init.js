@@ -102,7 +102,7 @@ function bindGlobalEvents() {
       toast
     });
     if (window.ATH_AI) window.ATH_AI.renderSettingsPanel($("aiSettingsRoot"), {
-      onSaved: cfg => { STATE.geminiKey = cfg?.providers?.gemini?.key || ""; STATE.geminiModel = cfg?.providers?.gemini?.model || "gemini-2.5-flash"; },
+      onSaved: cfg => { STATE.geminiKey = cfg?.providers?.gemini?.key || ""; STATE.geminiModel = cfg?.providers?.gemini?.customModel || cfg?.providers?.gemini?.model || "gemini-flash-latest"; },
       toast
     });
     renderAppearancePreview();
@@ -556,7 +556,7 @@ function renderQuickSearchResults() {
 async function init() {
   STATE.isStandalone = Boolean(window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true);
   STATE.geminiKey = localStorage.getItem("athenaeum_gkey_v5") || "";
-  STATE.geminiModel = (localStorage.getItem("athenaeum_gmodel_v5") || "gemini-2.5-flash").replace(/gemini-3\.5-flash-lite/i, "gemini-2.5-flash");
+  STATE.geminiModel = localStorage.getItem("athenaeum_gmodel_v5") || "gemini-flash-latest";
   STATE.appearanceMode = ["manual","horologium","solar"].includes(localStorage.getItem("athenaeum_appmode_v7")) ? localStorage.getItem("athenaeum_appmode_v7") : "manual";
   try {
     const savedHoro = JSON.parse(localStorage.getItem("athenaeum_horo_v7") || "null");

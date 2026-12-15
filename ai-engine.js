@@ -62,14 +62,15 @@ const PROVIDER_META = {
     ]
   },
   gemini: {
-    name: "Google Gemini API（安定修正版）",
-    badge: "無料枠あり・検索連携対応",
-    hint: "不安定モデルを除外し、タイムアウト・指数バックオフ再試行・Google Search Groundingに対応しました。",
+    name: "Google Gemini API（自動モデル解決対応）",
+    badge: "無料枠あり・モデル自動検出",
+    hint: "「モデル一覧を取得」でキーから利用可能モデルを直接取得できます。404時も利用可能モデルへ自動切替します。",
     keyPlaceholder: "AIzaSy...",
     presets: [
-      { id: "gemini-2.5-flash", label: "gemini-2.5-flash（推奨）" },
-      { id: "gemini-2.5-flash-lite", label: "gemini-2.5-flash-lite（高速）" },
-      { id: "gemini-2.0-flash", label: "gemini-2.0-flash（安定予備）" }
+      { id: "gemini-flash-latest", label: "gemini-flash-latest（推奨・最新自動追従）" },
+      { id: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite（高速・省コスト）" },
+      { id: "gemini-3.8-flash", label: "gemini-3.8-flash（高精度Flash）" },
+      { id: "gemini-2.5-flash-lite", label: "gemini-2.5-flash-lite（互換・軽量）" }
     ]
   },
   claude: {
@@ -86,8 +87,7 @@ const PROVIDER_META = {
 
 function defaultConfig() {
   const legacyKey = (localStorage.getItem(LEGACY_GKEY) || "").trim();
-  let legacyModel = localStorage.getItem(LEGACY_GMODEL) || "gemini-2.5-flash";
-  if (/3\.5/.test(legacyModel)) legacyModel = "gemini-2.5-flash";
+  let legacyModel = localStorage.getItem(LEGACY_GMODEL) || "gemini-flash-latest";
   return {
     priority: [...DEFAULT_PRIORITY],
     providers: {
@@ -137,8 +137,8 @@ function loadConfig() {
       }
     }
   } catch {}
-  // Sanitize broken legacy model name
-  if (/3\.5/.test(base.providers.gemini.model || "")) base.providers.gemini.model = "gemini-2.5-flash";
+  // Migrate deprecated 2.0/2.5 defaults only if empty
+  if (!base.providers.gemini.model) base.providers.gemini.model = "gemini-flash-latest";
   // Sync legacy key if new gemini key is empty
   const lg = (localStorage.getItem(LEGACY_GKEY) || "").trim();
   if (!base.providers.gemini.key && lg) base.providers.gemini.key = lg;
@@ -358,6 +358,49 @@ async function callProviderWithRetry(providerId, prompt, opts = {}) {
   throw new Error(lastClassified?.message || `${providerId} 呼び出し失敗`);
 }
 
+let _liveGeminiModels = [];
+
+async function fetchAvailableGeminiModels(apiKey) {
+  const key = String(apiKey || CONFIG.providers.gemini.key || "").trim();
+  if (!key) return [];
+  const url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(key)}`;
+  const res = await fetchWithTimeout(url, {}, 12000);
+  if (!res.ok) {
+    let detail = "";
+    try { const j = await res.json(); detail = j?.error?.message || ""; } catch {}
+    const e = new Error(detail || `HTTP ${res.status}`);
+    e.httpStatus = res.status;
+    throw e;
+  }
+  const data = await res.json();
+  const rows = (data?.models || []).filter(m => {
+    const id = String(m.name || "").replace(/^models\//, "");
+    const methods = m.supportedGenerationMethods || [];
+    if (!methods.includes("generateContent")) return false;
+    if (!/^gemini-/i.test(id)) return false;
+    if (/(embedding|imagen|veo|tts|audio|image|robotics|computer-use|aqa|bisociat)/i.test(id)) return false;
+    return true;
+  }).map(m => ({
+    id: String(m.name || "").replace(/^models\//, ""),
+    label: m.displayName ? `${String(m.name || "").replace(/^models\//, "")}（${m.displayName}）` : String(m.name || "").replace(/^models\//, "")
+  }));
+
+  // 使いやすい順（flash-latest / 3.x flash / flash-lite / その他）に並べ替え
+  const rank = id => {
+    if (/^gemini-flash-latest$/i.test(id)) return 0;
+    if (/^gemini-3\..*flash-lite/i.test(id)) return 1;
+    if (/^gemini-3\..*flash/i.test(id)) return 2;
+    if (/^gemini-2\.5-flash-lite$/i.test(id)) return 3;
+    if (/flash/i.test(id) && !/preview|exp/i.test(id)) return 4;
+    if (/flash/i.test(id)) return 5;
+    if (!/preview|exp/i.test(id)) return 6;
+    return 7;
+  };
+  rows.sort((a, b) => rank(a.id) - rank(b.id) || b.id.localeCompare(a.id));
+  _liveGeminiModels = rows;
+  return rows;
+}
+
 async function callAI(prompt, opts = {}) {
   const active = getActiveProviders();
   if (!active.length) return null;
@@ -373,22 +416,42 @@ async function callAI(prompt, opts = {}) {
       if (pid === "gemini" && (e.code === "NOT_FOUND" || e.code === "RATE_LIMIT")) {
         const orig = CONFIG.providers.gemini.model;
         const savedCustom = CONFIG.providers.gemini.customModel;
-        const backups = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(m => m !== orig);
+        let liveIds = [];
+        try {
+          const live = await fetchAvailableGeminiModels(CONFIG.providers.gemini.key);
+          liveIds = live.map(x => x.id);
+          if (liveIds.length) pushDiag("INFO", `Gemini 利用可能モデル取得: ${liveIds.slice(0, 5).join(", ")}`);
+        } catch {}
+        const staticBackups = ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"];
+        const backups = [...new Set([...liveIds, ...staticBackups])].filter(m => m && m !== orig && m !== savedCustom).slice(0, 6);
         for (const bm of backups) {
           try {
             pushDiag("FALLBACK", `gemini モデル切替試行 -> ${bm}`);
             CONFIG.providers.gemini.model = bm;
             CONFIG.providers.gemini.customModel = "";
             const res = await callSingleProviderOnce("gemini", prompt, { ...opts, timeoutMs });
+            if (e.code === "NOT_FOUND") {
+              // 404だった場合は次回以降も安定するよう有効モデルへ自動更新
+              CONFIG.providers.gemini.model = bm;
+              CONFIG.providers.gemini.customModel = "";
+              saveConfig(CONFIG);
+              PROVIDER_STATUS.gemini = { state: "ok", msg: `${bm} へ自動切替・成功` };
+              pushDiag("OK", `Gemini モデルを ${bm} へ自動更新しました`);
+              return res;
+            }
             PROVIDER_STATUS.gemini = { state: "warn", msg: `予備モデル ${bm} で成功` };
             return res;
           } catch {
             // 次の予備モデルへ
           } finally {
-            CONFIG.providers.gemini.model = orig;
-            CONFIG.providers.gemini.customModel = savedCustom;
+            if (e.code !== "NOT_FOUND") {
+              CONFIG.providers.gemini.model = orig;
+              CONFIG.providers.gemini.customModel = savedCustom;
+            }
           }
         }
+        CONFIG.providers.gemini.model = orig;
+        CONFIG.providers.gemini.customModel = savedCustom;
       }
       if (i < active.length - 1) {
         pushDiag("FALLBACK", `${pid} 失敗のため次順位 ${active[i + 1]} へ自動切替`);
@@ -697,13 +760,22 @@ function renderSettingsPanel(container, { onSaved, toast }) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
         <input type="password" data-ai-key="${pid}" value="${String(p.key || "").replace(/"/g, "&quot;")}" placeholder="${meta.keyPlaceholder}" autocomplete="off" style="font-size:12px;padding:6px 9px">
         <select data-ai-model="${pid}" style="font-size:12px;padding:6px 8px">
-          ${meta.presets.map(m => `<option value="${m.id}" ${p.model === m.id ? "selected" : ""}>${m.label}</option>`).join("")}
+          ${(() => {
+            const list = (pid === "gemini" && _liveGeminiModels.length)
+              ? [..._liveGeminiModels, ...meta.presets.filter(pm => !_liveGeminiModels.some(lm => lm.id === pm.id))]
+              : meta.presets;
+            const hasCur = list.some(m => m.id === p.model);
+            const curOpt = (!hasCur && p.model && p.model !== "__custom__")
+              ? `<option value="${escapeHtmlLocal(p.model)}" selected>${escapeHtmlLocal(p.model)}（現在の設定）</option>`
+              : "";
+            return curOpt + list.map(m => `<option value="${escapeHtmlLocal(m.id)}" ${p.model === m.id ? "selected" : ""}>${escapeHtmlLocal(m.label)}</option>`).join("");
+          })()}
           <option value="__custom__" ${isCustomModel ? "selected" : ""}>手動モデルIDを入力…</option>
         </select>
       </div>
       <input type="text" data-ai-cmodel="${pid}" value="${String(p.customModel || "").replace(/"/g, "&quot;")}" placeholder="任意モデルID（入力時は上の選択より優先：例 claude-3.7-sonnet / gemini-2.5-flash）" style="font-size:11.5px;padding:5px 9px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px">
-        ${pid === "gemini" ? `<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--ink-soft)"><input type="checkbox" data-ai-ground="gemini" ${p.grounding ? "checked" : ""} style="width:13px;height:13px;accent-color:var(--accent)"> Google Search Grounding（Web実在確認）</label>` : `<span></span>`}
+        ${pid === "gemini" ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--ink-soft)"><input type="checkbox" data-ai-ground="gemini" ${p.grounding ? "checked" : ""} style="width:13px;height:13px;accent-color:var(--accent)"> Google Search Grounding</label><button type="button" class="btn btn-sm btn-ghost" id="btnFetchGeminiModels" style="padding:2px 8px;min-height:24px;font-size:10.5px">↻ 利用可能モデルを取得</button></div>` : `<span></span>`}
         <span class="numeral" data-ai-st="${pid}" style="color:var(--ink-faint)">${escapeHtmlLocal(statusTxt)}</span>
       </div>
     </div>`;
@@ -787,6 +859,40 @@ function renderSettingsPanel(container, { onSaved, toast }) {
     if (toast) toast(`AI連携設定を保存しました（有効プロバイダー ${getActiveProviders().length} 件）`);
   };
 
+  const btnFetchModels = container.querySelector("#btnFetchGeminiModels");
+  if (btnFetchModels) btnFetchModels.onclick = async () => {
+    collectFromDom();
+    if (!CONFIG.providers.gemini.key) {
+      if (toast) toast("先に Gemini API キーを入力してください");
+      return;
+    }
+    btnFetchModels.disabled = true;
+    btnFetchModels.textContent = "取得中……";
+    try {
+      const models = await fetchAvailableGeminiModels(CONFIG.providers.gemini.key);
+      if (!models.length) {
+        pushDiag("WARN", "利用可能な Gemini テキストモデルが見つかりませんでした");
+        if (toast) toast("利用可能なモデルが見つかりませんでした");
+      } else {
+        if (!models.some(m => m.id === CONFIG.providers.gemini.model)) {
+          CONFIG.providers.gemini.model = models[0].id;
+          CONFIG.providers.gemini.customModel = "";
+          saveConfig(CONFIG);
+        }
+        pushDiag("OK", `Gemini 利用可能モデル ${models.length} 件を取得（推奨: ${models[0].id}）`);
+        if (toast) toast(`✦ 利用可能モデルを ${models.length} 件取得しました（${models[0].id}）`);
+        renderSettingsPanel(container, { onSaved, toast });
+        return;
+      }
+    } catch (err) {
+      const info = classifyError(err, Number(err?.httpStatus || 0), "gemini");
+      pushDiag("FAIL", `モデル一覧取得失敗: ${info.message}`);
+      if (toast) toast(`モデル一覧の取得に失敗しました：${info.message}`);
+    }
+    btnFetchModels.disabled = false;
+    btnFetchModels.textContent = "↻ 利用可能モデルを取得";
+  };
+
   const btnTest = container.querySelector("#btnTestMultiAi");
   if (btnTest) btnTest.onclick = async () => {
     collectFromDom();
@@ -815,7 +921,46 @@ function renderSettingsPanel(container, { onSaved, toast }) {
         pushDiag("PASS", `${pid}: ${PROVIDER_STATUS[pid].msg}`);
         okCnt++;
       } catch (err) {
-        const info = classifyError(err, Number(err?.httpStatus || 0), pid);
+        let info = classifyError(err, Number(err?.httpStatus || 0), pid);
+        if (pid === "gemini" && info.code === "NOT_FOUND") {
+          pushDiag("FALLBACK", "Gemini 404検知：APIから利用可能モデルを自動取得して再検証します……");
+          try {
+            const live = await fetchAvailableGeminiModels(CONFIG.providers.gemini.key);
+            const candidates = [...new Set([...live.map(x => x.id), "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.8-flash"])].slice(0, 5);
+            let recovered = false;
+            for (const cand of candidates) {
+              try {
+                CONFIG.providers.gemini.model = cand;
+                CONFIG.providers.gemini.customModel = "";
+                const t1 = performance.now();
+                const raw2 = await callSingleProviderOnce("gemini", '次のJSONのみ返してください：{"status":"ok","motto":"知は光なり"}', { expectJson: true, timeoutMs: 18000 });
+                const ms2 = Math.round(performance.now() - t1);
+                const hasJson2 = /"status"\s*:\s*"ok"/i.test(raw2);
+                saveConfig(CONFIG);
+                PROVIDER_STATUS.gemini = { state: hasJson2 ? "ok" : "warn", ms: ms2, msg: `${cand} へ自動切替・疎通OK (${ms2}ms)` };
+                if (ledEl) ledEl.className = `ai-led ${hasJson2 ? "ok" : "warn"}`;
+                if (stEl) stEl.textContent = PROVIDER_STATUS.gemini.msg;
+                pushDiag("PASS", `gemini: ${PROVIDER_STATUS.gemini.msg}`);
+                okCnt++;
+                recovered = true;
+                break;
+              } catch {}
+            }
+            if (recovered) {
+              const sel = container.querySelector('[data-ai-model="gemini"]');
+              if (sel) {
+                if (![...sel.options].some(o => o.value === CONFIG.providers.gemini.model)) {
+                  const opt = document.createElement("option");
+                  opt.value = CONFIG.providers.gemini.model;
+                  opt.textContent = `${CONFIG.providers.gemini.model}（自動検出）`;
+                  sel.insertBefore(opt, sel.firstChild);
+                }
+                sel.value = CONFIG.providers.gemini.model;
+              }
+              continue;
+            }
+          } catch {}
+        }
         PROVIDER_STATUS[pid] = { state: "err", msg: `${info.code}: ${info.message}` };
         if (ledEl) ledEl.className = "ai-led err";
         if (stEl) stEl.textContent = PROVIDER_STATUS[pid].msg;
@@ -835,6 +980,7 @@ window.ATH_AI = {
   hasSearchProvider,
   getActiveProviders,
   callAI,
+  fetchAvailableGeminiModels,
   searchNdlBooks,
   searchArxivViaOpenAlex,
   searchWebWithDedicatedApi,
