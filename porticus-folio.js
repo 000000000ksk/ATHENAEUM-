@@ -141,30 +141,123 @@ function jumpToWorkOnMap(w) {
   switchRoom("porticus");
 }
 
+function dailySeedHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function pickDailyHodie(offset = 0) {
+  const now = new Date();
+  const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const dateLabel = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, "0")}.${String(now.getDate()).padStart(2, "0")}`;
+
+  const qList = STATE.questions || [];
+  const qIdx = qList.length ? (dailySeedHash(`Q:${dateKey}`) + offset) % qList.length : -1;
+  const dailyQ = qIdx >= 0 ? qList[qIdx] : null;
+
+  const works = STATE.works || [];
+  const richPool = works.filter(w => (w.marginalia && w.marginalia.length > 0) || (w.aporias && w.aporias.length > 0) || w.quote || w.status === "登攀中");
+  const wPool = richPool.length ? richPool : works;
+  const wIdx = wPool.length ? (dailySeedHash(`W:${dateKey}`) + offset) % wPool.length : -1;
+  const dailyW = wIdx >= 0 ? wPool[wIdx] : null;
+
+  return { dateLabel, dailyQ, dailyW };
+}
+
 function renderRevisitBox() {
+  const slot = $("revisitSlot");
+  if (!slot) return;
+  const hodieOffset = Number(STATE.hodieOffset || 0);
+  const { dateLabel, dailyQ, dailyW } = pickDailyHodie(hodieOffset);
+
+  let hodieHtml = "";
+  if (dailyQ || dailyW) {
+    const qWorksCnt = dailyQ ? STATE.works.filter(w => w.questionIds?.includes(dailyQ.id)).length : 0;
+    const wNote = dailyW
+      ? (dailyW.marginalia?.length
+          ? `あなたの傍注：${dailyW.marginalia[dailyW.marginalia.length - 1].text}`
+          : dailyW.quote
+            ? `「${dailyW.quote}」`
+            : stripCharCounts(dailyW.hook3 || ""))
+      : "";
+    hodieHtml = `
+      <div class="hodie-box">
+        <div class="hodie-head">
+          <span class="numeral" style="font-size:10.5px;color:var(--gold)">HODIE · ${esc(dateLabel)} — 今日の問いと再訪の一冊</span>
+          <button class="btn btn-sm btn-ghost" style="padding:2px 8px;min-height:24px;font-size:10.5px" id="btnShuffleHodie" type="button">別の組み合わせ ↻</button>
+        </div>
+        <div class="hodie-grid">
+          ${dailyQ ? `<div class="hodie-card is-question" id="hodieQCard">
+            <div class="hodie-kicker"><span>QUAESTIO HODIERNA · 今日の問い</span><span class="numeral">蔵書 ${qWorksCnt} 件</span></div>
+            <div class="hodie-title">${esc(dailyQ.title)}</div>
+            <div class="hodie-excerpt">${esc((dailyQ.desc || "問いの柱廊を開き、標高ごとの文献から思索を深める。").slice(0, 88))}${(dailyQ.desc || "").length > 88 ? "…" : ""}</div>
+            <div class="hodie-actions"><span style="font-size:11px;color:var(--gold)">問いの柱廊へ →</span></div>
+          </div>` : ""}
+          ${dailyW ? `<div class="hodie-card" id="hodieWCard">
+            <div class="hodie-kicker"><span>CODEX HODIERNUS · 本日の再訪</span><span class="numeral">${fmtAlt(dailyW.altitude)} · ${esc(dailyW.status)}</span></div>
+            <div class="hodie-title">${esc(dailyW.title)}</div>
+            <div class="hodie-excerpt">${esc(wNote.slice(0, 88))}${wNote.length > 88 ? "…" : ""}</div>
+            <div class="hodie-actions">
+              <button class="btn btn-sm btn-ghost" style="padding:2px 8px;min-height:24px;font-size:11px" id="btnHodieMap" type="button">地図で見る</button>
+              <button class="btn btn-sm btn-accent" style="padding:2px 9px;min-height:24px;font-size:11px" id="btnHodieStudy" type="button">写本室へ →</button>
+            </div>
+          </div>` : ""}
+        </div>
+      </div>`;
+  }
+
   const candidates = STATE.works
     .filter(w => w.status === "登攀中" || (w.aporias && w.aporias.length > 0))
     .sort((a, b) => String(a.updatedAt || "").localeCompare(String(b.updatedAt || "")));
-  if (!candidates.length) { $("revisitSlot").innerHTML = ""; return; }
-  const start = STATE.revisitOffset % candidates.length;
-  const picks = [candidates[start], candidates[(start + 1) % candidates.length]].filter((v, i, a) => v && a.indexOf(v) === i);
-  $("revisitSlot").innerHTML = `
-    <div class="revisit-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <span class="numeral" style="font-size:10.5px;color:var(--gold)">REVISITATIO — 再訪のすすめ（登攀中・未解決の問い）</span>
-        ${candidates.length > 2 ? `<button class="btn btn-sm btn-ghost" style="padding:2px 8px;min-height:26px;font-size:11px" id="btnNextRevisit" type="button">他の候補 ↻</button>` : ""}
-      </div>
-      <div class="revisit-grid">${picks.map(w => {
-        const reason = w.aporias?.length ? `残された問い：${w.aporias[w.aporias.length-1].text}` : (w.progress?.pauseNote ? `中断箇所：${w.progress.pauseNote}` : `登攀中（${w.progress?.pct||0}%）`);
-        return `<div class="revisit-item" data-rev-id="${esc(w.id)}">
-          <div style="display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--ink-faint);margin-bottom:3px"><span class="numeral">${fmtAlt(w.altitude)} · ${esc(w.status)}</span><span class="numeral">${esc(w.updatedAt||"")}</span></div>
-          <div style="font-family:var(--font-title);font-weight:600;font-size:14.5px;margin-bottom:3px">${esc(w.title)}</div>
-          <div style="font-size:12px;color:var(--ink-soft);line-height:1.5">${esc(reason.slice(0, 72))}${reason.length>72?"…":""}</div>
-        </div>`;
-      }).join("")}</div>
-    </div>`;
+
+  let revisitHtml = "";
+  if (candidates.length) {
+    const start = STATE.revisitOffset % candidates.length;
+    const picks = [candidates[start], candidates[(start + 1) % candidates.length]].filter((v, i, a) => v && a.indexOf(v) === i);
+    revisitHtml = `
+      <div class="revisit-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="numeral" style="font-size:10.5px;color:var(--gold)">REVISITATIO — 再訪のすすめ（登攀中・未解決の問い）</span>
+          ${candidates.length > 2 ? `<button class="btn btn-sm btn-ghost" style="padding:2px 8px;min-height:26px;font-size:11px" id="btnNextRevisit" type="button">他の候補 ↻</button>` : ""}
+        </div>
+        <div class="revisit-grid">${picks.map(w => {
+          const reason = w.aporias?.length ? `残された問い：${w.aporias[w.aporias.length-1].text}` : (w.progress?.pauseNote ? `中断箇所：${w.progress.pauseNote}` : `登攀中（${w.progress?.pct||0}%）`);
+          return `<div class="revisit-item" data-rev-id="${esc(w.id)}">
+            <div style="display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--ink-faint);margin-bottom:3px"><span class="numeral">${fmtAlt(w.altitude)} · ${esc(w.status)}</span><span class="numeral">${esc(w.updatedAt||"")}</span></div>
+            <div style="font-family:var(--font-title);font-weight:600;font-size:14.5px;margin-bottom:3px">${esc(w.title)}</div>
+            <div style="font-size:12px;color:var(--ink-soft);line-height:1.5">${esc(reason.slice(0, 72))}${reason.length>72?"…":""}</div>
+          </div>`;
+        }).join("")}</div>
+      </div>`;
+  }
+
+  slot.innerHTML = hodieHtml + revisitHtml;
+
+  if ($("btnShuffleHodie")) $("btnShuffleHodie").onclick = () => {
+    STATE.hodieOffset = hodieOffset + 1;
+    renderRevisitBox();
+  };
+  if ($("hodieQCard") && dailyQ) $("hodieQCard").onclick = () => {
+    STATE.selectedQId = dailyQ.id;
+    switchRoom("quaestiones");
+  };
+  if ($("hodieWCard") && dailyW) $("hodieWCard").onclick = () => {
+    openInScriptorium(dailyW.id, dailyW.aporias?.length ? "aporia" : "signum");
+  };
+  if ($("btnHodieMap") && dailyW) $("btnHodieMap").onclick = e => {
+    e.stopPropagation();
+    jumpToWorkOnMap(dailyW);
+  };
+  if ($("btnHodieStudy") && dailyW) $("btnHodieStudy").onclick = e => {
+    e.stopPropagation();
+    openInScriptorium(dailyW.id, dailyW.aporias?.length ? "aporia" : "signum");
+  };
   if ($("btnNextRevisit")) $("btnNextRevisit").onclick = () => { STATE.revisitOffset = (STATE.revisitOffset + 2) % candidates.length; renderRevisitBox(); };
-  $("revisitSlot").querySelectorAll("[data-rev-id]").forEach(el => {
+  slot.querySelectorAll("[data-rev-id]").forEach(el => {
     el.onclick = () => { const w = getWorkById(el.dataset.revId); openInScriptorium(w.id, w.aporias?.length ? "aporia" : "signum"); };
   });
 }

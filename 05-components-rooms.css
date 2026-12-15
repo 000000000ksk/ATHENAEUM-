@@ -245,3 +245,35 @@ body.view-sp .colloquium-grid{grid-template-columns:1fr}
 .contemp-chip{appearance:none;background:var(--folio);color:var(--ink);border:1px solid var(--rule-strong);border-radius:var(--btn-radius);padding:2px 9px;font-family:var(--font-body);font-size:11.5px;cursor:pointer;transition:border-color .15s}
 .contemp-chip:hover{border-color:var(--gold);color:var(--accent)}
 
+/* === 11. HODIE (DAILY PROMPT) & QUICK SEARCH PALETTE === */
+.hodie-box{margin-top:18px;padding:14px 18px;background:var(--folio);border:1px solid var(--gold);border-radius:var(--folio-radius);box-shadow:inset 0 0 0 3px var(--folio),inset 0 0 0 4px var(--rule)}
+.hodie-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding-bottom:6px;border-bottom:1px dotted var(--rule-strong)}
+.hodie-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+body.view-sp .hodie-grid{grid-template-columns:1fr}
+@media(max-width:640px){.hodie-grid{grid-template-columns:1fr}}
+.hodie-card{padding:11px 13px;background:var(--desk);border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:2px;display:flex;flex-direction:column;gap:5px;cursor:pointer;transition:border-color .15s,transform .15s}
+.hodie-card.is-question{border-left-color:var(--gold)}
+.hodie-card:hover{border-color:var(--gold);transform:translateY(-1px)}
+.hodie-kicker{font-family:var(--font-mono);font-size:10px;color:var(--gold);letter-spacing:.08em;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.hodie-title{font-family:var(--font-title);font-size:15px;font-weight:600;line-height:1.4;color:var(--ink)}
+.hodie-excerpt{font-size:12px;color:var(--ink-soft);line-height:1.55}
+.hodie-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+body.quiet-study .hodie-box{box-shadow:none!important;border-color:var(--rule)!important}
+
+.qsearch-modal{position:fixed;inset:0;z-index:115;background:rgba(8,12,20,.76);display:none;align-items:flex-start;justify-content:center;padding:max(48px,8vh) 14px 18px}
+.qsearch-modal.open{display:flex}
+.qsearch-box{width:100%;max-width:620px;max-height:78dvh;background:var(--folio);border:1px solid var(--gold);border-radius:var(--modal-radius);box-shadow:inset 0 0 0 3px var(--folio),inset 0 0 0 4px var(--rule),0 18px 42px rgba(0,0,0,.42);display:flex;flex-direction:column;overflow:hidden}
+.qsearch-head{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--rule-strong);background:var(--desk)}
+.qsearch-input{flex:1;min-width:0;border:0!important;background:transparent!important;box-shadow:none!important;padding:4px 2px!important;font-size:14.5px!important;color:var(--ink)!important}
+.qsearch-input:focus{outline:none!important}
+.qsearch-kbd{font-family:var(--font-mono);font-size:10px;padding:2px 6px;border:1px solid var(--rule-strong);border-radius:3px;color:var(--ink-faint);background:var(--folio);flex-shrink:0}
+.qsearch-list{overflow-y:auto;padding:8px 10px 10px;display:flex;flex-direction:column;gap:5px}
+.qsearch-sec{font-family:var(--font-mono);font-size:10px;color:var(--gold);letter-spacing:.1em;padding:6px 6px 2px}
+.qsearch-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--rule);border-radius:3px;background:var(--desk);cursor:pointer;transition:border-color .12s,background .12s}
+.qsearch-item:hover,.qsearch-item.is-active{border-color:var(--gold);background:var(--accent-wash)}
+.qsearch-item-main{min-width:0;flex:1}
+.qsearch-item-title{font-family:var(--font-title);font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qsearch-item-sub{font-size:11.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.qsearch-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 14px;border-top:1px solid var(--rule);background:var(--desk);font-family:var(--font-mono);font-size:10px;color:var(--ink-faint)}
+body.view-sp .qsearch-modal{padding:max(14px,env(safe-area-inset-top)) 10px 14px}
+body.view-sp .qsearch-box{max-height:86dvh}

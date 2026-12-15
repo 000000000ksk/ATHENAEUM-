@@ -189,8 +189,21 @@ function bindGlobalEvents() {
   };
 
   window.addEventListener("keydown", e => {
-    if (e.key === "Escape") { document.querySelectorAll(".modal.open").forEach(m => closeModal(m.id)); closeNota(); if (STATE.mapExpanded) closeMapExpand(); }
-    if (STATE.room === "porticus" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (_qsOpen) closeQuickSearch(); else openQuickSearch();
+      return;
+    }
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") && !_qsOpen) {
+      e.preventDefault();
+      openQuickSearch();
+      return;
+    }
+    if (e.key === "Escape") {
+      if (_qsOpen) { closeQuickSearch(); return; }
+      document.querySelectorAll(".modal.open").forEach(m => closeModal(m.id)); closeNota(); if (STATE.mapExpanded) closeMapExpand();
+    }
+    if (!_qsOpen && STATE.room === "porticus" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) {
       if (e.key === "ArrowLeft") $("btnPrevWork").click();
       if (e.key === "ArrowRight") $("btnNextWork").click();
     }
@@ -354,6 +367,192 @@ window.addEventListener("appinstalled", () => {
   toast("ATHENAEUM をアプリとして追加しました");
 });
 
+
+/* === 15.5 QUICK SEARCH PALETTE (INDEX OMNIUM: Ctrl+K / /) === */
+let _qsOpen = false, _qsActiveIdx = 0, _qsItems = [];
+
+function ensureQuickSearchUi() {
+  // ヘッダーに控えめな索引ボタンを追加（重複防止）
+  if (!$("btnTopQuickSearch")) {
+    const anchor = $("btnTopQuiet") || $("btnAppearance");
+    if (anchor && anchor.parentNode) {
+      const btn = document.createElement("button");
+      btn.id = "btnTopQuickSearch";
+      btn.type = "button";
+      btn.className = anchor.className.replace(/\bis-quiet-on\b/g, "").trim() || "btn btn-sm btn-ghost";
+      btn.textContent = "⌕ 索引";
+      btn.title = "書庫横断クイック検索（Ctrl+K または /）";
+      btn.onclick = openQuickSearch;
+      anchor.parentNode.insertBefore(btn, anchor);
+    }
+  }
+  if ($("quickSearchModal")) return;
+  const wrap = document.createElement("div");
+  wrap.id = "quickSearchModal";
+  wrap.className = "qsearch-modal";
+  wrap.setAttribute("role", "dialog");
+  wrap.setAttribute("aria-modal", "true");
+  wrap.setAttribute("aria-label", "書庫横断クイック検索");
+  wrap.innerHTML = `
+    <div class="qsearch-box">
+      <div class="qsearch-head">
+        <span style="color:var(--gold);font-size:15px">⌕</span>
+        <input type="text" id="qsInput" class="qsearch-input" placeholder="書名・著者・問い・傍注・引用・アポリアを横断検索……" autocomplete="off">
+        <span class="qsearch-kbd">ESC</span>
+      </div>
+      <div id="qsList" class="qsearch-list"></div>
+      <div class="qsearch-foot">
+        <span>↑↓ 選択 · Enter 開く · Ctrl+K / / で起動</span>
+        <span id="qsCount"></span>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+  wrap.onclick = e => { if (e.target === wrap) closeQuickSearch(); };
+  $("qsInput").oninput = () => { _qsActiveIdx = 0; renderQuickSearchResults(); };
+  $("qsInput").onkeydown = e => {
+    if (e.key === "ArrowDown") { e.preventDefault(); if (_qsItems.length) { _qsActiveIdx = (_qsActiveIdx + 1) % _qsItems.length; updateQuickSearchActive(); } }
+    else if (e.key === "ArrowUp") { e.preventDefault(); if (_qsItems.length) { _qsActiveIdx = (_qsActiveIdx - 1 + _qsItems.length) % _qsItems.length; updateQuickSearchActive(); } }
+    else if (e.key === "Enter") { e.preventDefault(); if (_qsItems[_qsActiveIdx]) _qsItems[_qsActiveIdx].run(); }
+    else if (e.key === "Escape") { e.preventDefault(); closeQuickSearch(); }
+  };
+}
+
+function openQuickSearch() {
+  ensureQuickSearchUi();
+  _qsOpen = true;
+  _qsActiveIdx = 0;
+  $("quickSearchModal").classList.add("open");
+  $("qsInput").value = "";
+  renderQuickSearchResults();
+  setTimeout(() => $("qsInput")?.focus(), 25);
+}
+
+function closeQuickSearch() {
+  _qsOpen = false;
+  if ($("quickSearchModal")) $("quickSearchModal").classList.remove("open");
+}
+
+function updateQuickSearchActive() {
+  const list = $("qsList");
+  if (!list) return;
+  list.querySelectorAll(".qsearch-item").forEach((el, idx) => {
+    const on = idx === _qsActiveIdx;
+    el.classList.toggle("is-active", on);
+    if (on) el.scrollIntoView({ block: "nearest" });
+  });
+}
+
+function renderQuickSearchResults() {
+  const list = $("qsList");
+  if (!list) return;
+  const q = ($("qsInput")?.value || "").trim().toLowerCase();
+  const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+  const matchAll = hay => {
+    const s = String(hay || "").toLowerCase();
+    return terms.every(t => s.includes(t));
+  };
+
+  const wHits = [];
+  const qHits = [];
+  const mHits = [];
+
+  for (const qObj of (STATE.questions || [])) {
+    if (!terms.length || matchAll(`${qObj.title} ${qObj.desc || ""}`)) {
+      qHits.push(qObj);
+    }
+  }
+  for (const w of (STATE.works || [])) {
+    const hay = `${w.title} ${w.jaSubtitle || ""} ${w.author || ""} ${w.imprint || ""} ${w.hook3 || ""} ${w.quote || ""} ${(w.prereqs || []).join(" ")}`;
+    if (!terms.length || matchAll(hay)) {
+      wHits.push(w);
+    }
+    if (terms.length) {
+      for (const m of (w.marginalia || [])) {
+        if (matchAll(`${m.text} ${m.loc || ""} ${w.title}`)) mHits.push({ kind: "傍注", w, text: m.text, loc: m.loc || m.date || "", tab: "signum" });
+      }
+      for (const ap of (w.aporias || [])) {
+        if (matchAll(`${ap.text} ${w.title}`)) mHits.push({ kind: "問い", w, text: ap.text, loc: ap.date || "", tab: "aporia" });
+      }
+    }
+  }
+
+  // 空検索時は登攀中・最近更新を上位に
+  if (!terms.length) {
+    wHits.sort((a, b) => (a.status === "登攀中" ? -1 : 1) - (b.status === "登攀中" ? -1 : 1) || String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+  }
+
+  const maxW = terms.length ? 12 : 6;
+  const maxQ = terms.length ? 6 : 4;
+  const maxM = 8;
+
+  _qsItems = [];
+  let htmlOut = "";
+
+  const wSlice = wHits.slice(0, maxW);
+  if (wSlice.length) {
+    htmlOut += `<div class="qsearch-sec">${terms.length ? "CODICES — 蔵書" : "RECENTIA — 登攀中・最近の蔵書"}</div>`;
+    for (const w of wSlice) {
+      const idx = _qsItems.length;
+      _qsItems.push({ run: () => { closeQuickSearch(); openInScriptorium(w.id, "signum"); } });
+      htmlOut += `<div class="qsearch-item ${idx === _qsActiveIdx ? "is-active" : ""}" data-qs-idx="${idx}">
+        <div class="qsearch-item-main">
+          <div class="qsearch-item-title">${esc(w.title)}</div>
+          <div class="qsearch-item-sub">${fmtAlt(w.altitude)} · ${esc(w.author || "")} · ${esc(peakInfo(w.domain).disc)} · ${esc(w.status)}</div>
+        </div>
+        <button class="btn btn-sm btn-ghost" style="padding:2px 7px;min-height:24px;font-size:10.5px;flex-shrink:0" data-qs-map="${esc(w.id)}" type="button">地図</button>
+      </div>`;
+    }
+  }
+
+  const qSlice = qHits.slice(0, maxQ);
+  if (qSlice.length) {
+    htmlOut += `<div class="qsearch-sec">QUAESTIONES — 問いの柱廊</div>`;
+    for (const qo of qSlice) {
+      const idx = _qsItems.length;
+      _qsItems.push({ run: () => { closeQuickSearch(); STATE.selectedQId = qo.id; switchRoom("quaestiones"); } });
+      htmlOut += `<div class="qsearch-item ${idx === _qsActiveIdx ? "is-active" : ""}" data-qs-idx="${idx}">
+        <div class="qsearch-item-main">
+          <div class="qsearch-item-title">❖ ${esc(qo.title)}</div>
+          <div class="qsearch-item-sub">${esc((qo.desc || "問いの柱廊で関連文献を開く").slice(0, 72))}</div>
+        </div>
+      </div>`;
+    }
+  }
+
+  const mSlice = mHits.slice(0, maxM);
+  if (mSlice.length) {
+    htmlOut += `<div class="qsearch-sec">MARGINALIA & APORIA — 傍注・覚書・残された問い</div>`;
+    for (const m of mSlice) {
+      const idx = _qsItems.length;
+      _qsItems.push({ run: () => { closeQuickSearch(); openInScriptorium(m.w.id, m.tab); } });
+      htmlOut += `<div class="qsearch-item ${idx === _qsActiveIdx ? "is-active" : ""}" data-qs-idx="${idx}">
+        <div class="qsearch-item-main">
+          <div class="qsearch-item-title">[${esc(m.kind)}] ${esc(m.text.slice(0, 64))}</div>
+          <div class="qsearch-item-sub">${esc(m.w.title)}${m.loc ? ` · ${esc(m.loc)}` : ""}</div>
+        </div>
+      </div>`;
+    }
+  }
+
+  if (!_qsItems.length) {
+    htmlOut = `<div style="padding:20px;text-align:center;font-size:12.5px;color:var(--ink-faint)">一致する蔵書・問い・傍注が見つかりませんでした。</div>`;
+  }
+  list.innerHTML = htmlOut;
+  if ($("qsCount")) $("qsCount").textContent = `${_qsItems.length} 件表示`;
+
+  list.querySelectorAll("[data-qs-idx]").forEach(el => {
+    el.onclick = () => { const it = _qsItems[Number(el.dataset.qsIdx)]; if (it) it.run(); };
+  });
+  list.querySelectorAll("[data-qs-map]").forEach(b => {
+    b.onclick = e => {
+      e.stopPropagation();
+      const w = getWorkById(b.dataset.qsMap);
+      closeQuickSearch();
+      if (w) jumpToWorkOnMap(w);
+    };
+  });
+}
+
 async function init() {
   STATE.isStandalone = Boolean(window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true);
   STATE.geminiKey = localStorage.getItem("athenaeum_gkey_v5") || "";
@@ -393,7 +592,7 @@ async function init() {
 
   STATE.questions = questions; STATE.works = works.map(normalizeWork);
   STATE.selectedQId = STATE.questions[0]?.id || ""; STATE.activeWorkId = STATE.works[0]?.id || "";
-  saveLS(); bindGlobalEvents(); switchRoom("porticus");
+  saveLS(); bindGlobalEvents(); ensureQuickSearchUi(); switchRoom("porticus");
   loadParnassusDemAsync();
   registerPwaServiceWorker();
 
