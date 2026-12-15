@@ -264,6 +264,9 @@ function renderTabManual() {
 
       <!-- JSON Backup -->
       <div style="font-size:12px;color:var(--gold);margin-bottom:6px">§ 蔵書台帳 JSON バックアップ・重複照合統合</div>
+      <div id="storageHealthBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;margin-bottom:10px;border:1px solid var(--line,rgba(128,128,128,.25));border-radius:var(--radius-sm,4px);background:var(--desk,transparent);font-size:12px;color:var(--ink-soft)">
+        <span>書庫保全状態を確認中……</span>
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         <button class="btn btn-accent" id="btnExportJson" type="button">↓ 蔵書台帳 JSON を書き出す</button>
         <button class="btn btn-ghost" id="btnResetStarter" type="button">初期精選蔵書を再統合する</button>
@@ -410,10 +413,61 @@ function renderTabManual() {
     copyTextSafe(fullUrl, `推薦ルートURL（${ids.length} 件）を複写しました`);
   };
 
+  // Storage Health & Persistence UI
+  const formatBytes = b => {
+    if (typeof b !== "number" || !isFinite(b)) return "計測不可";
+    if (b < 1024) return `${b} B`;
+    if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`;
+    return `${(b / 1048576).toFixed(2)} MB`;
+  };
+  const formatBackupAge = iso => {
+    if (!iso) return { text: "未実施", stale: false };
+    const diffDays = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+    if (isNaN(diffDays) || diffDays < 0) return { text: "記録あり", stale: false };
+    if (diffDays === 0) return { text: "本日", stale: false };
+    return { text: `${diffDays}日前`, stale: diffDays >= 14 };
+  };
+  const updateStorageHealthUI = async () => {
+    const bar = $("storageHealthBar");
+    if (!bar) return;
+    if (typeof getStorageHealth !== "function") {
+      bar.innerHTML = `<span style="color:var(--ink-faint)">永続保護モジュール未読込</span>`;
+      return;
+    }
+    const h = await getStorageHealth();
+    const persistHtml = !h.supported
+      ? `<span style="color:var(--ink-faint)">永続保護: 非対応ブラウザ</span>`
+      : h.persisted
+        ? `<span style="color:var(--accent);font-weight:600">✦ 永続保護: 有効</span>`
+        : `<span style="color:var(--seal);font-weight:600">◇ 永続保護: 未保護</span>`;
+    const usageText = h.usageBytes !== null ? `使用量: ${formatBytes(h.usageBytes)}` : "使用量: —";
+    const age = formatBackupAge(h.lastBackupAt);
+    const needWarn = (h.unsavedEdits >= 5) || age.stale;
+    const backupHtml = needWarn
+      ? `<span style="color:var(--seal)">最終控え: ${esc(age.text)}（未控え更新 ${h.unsavedEdits}件）</span>`
+      : `<span>最終控え: ${esc(age.text)}${h.unsavedEdits > 0 ? `（更新 ${h.unsavedEdits}件）` : ""}</span>`;
+    const btnHtml = (h.supported && !h.persisted && typeof requestStoragePersist === "function")
+      ? `<button class="btn btn-sm btn-ghost" id="btnReqPersist" type="button" style="padding:3px 9px;min-height:26px;font-size:11px">永続保護を要求</button>`
+      : "";
+    bar.innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">${persistHtml}<span>·</span><span class="numeral">${esc(usageText)}</span><span>·</span>${backupHtml}</div>${btnHtml}`;
+    if ($("btnReqPersist")) {
+      $("btnReqPersist").onclick = async () => {
+        $("btnReqPersist").disabled = true;
+        const res = await requestStoragePersist();
+        toast(res.persisted ? "✦ ブラウザの書庫永続保護が有効になりました" : "ブラウザ側で自動許可されませんでした（定期的なJSON控えをおすすめします）");
+        updateStorageHealthUI();
+      };
+    }
+  };
+  updateStorageHealthUI();
+
   // JSON Export & Import
   $("btnExportJson").onclick = () => {
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app:"ATHENAEUM", version:3, exportedAt:new Date().toISOString(), questions:STATE.questions, works:STATE.works, activityDates:STATE.activityDates }, null, 2)], { type:"application/json" }));
-    a.download = `athenaeum-backup-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast("バックアップ JSON を書き出しました");
+    a.download = `athenaeum-backup-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    if (typeof markBackupExported === "function") markBackupExported();
+    updateStorageHealthUI();
+    toast("バックアップ JSON を書き出しました");
   };
   $("btnResetStarter").onclick = async () => {
     const exKeys = new Set(STATE.works.map(w => normKey(w.title, w.author))), qIds = new Set(STATE.questions.map(q => q.id)); let aw=0, aq=0;
