@@ -1075,8 +1075,8 @@ function drawZetaPlate(ctx, pal, variant) {
     if (isFinite(px) && isFinite(py) && Math.abs(px - cx) < 220 && Math.abs(py - cy) < 190) {
       if (prev) {
         const frac = i / steps;
-        ctx.strokeStyle = rgba(frac > 0.5 ? pal.accent : pal.ink, 0.28 + frac * 0.44);
-        ctx.lineWidth = 0.65 + frac * 0.55;
+        ctx.strokeStyle = rgba(frac > 0.5 ? pal.accent : pal.ink, 0.22 + frac * 0.32);
+        ctx.lineWidth = 0.50 + frac * 0.32;
         ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(px, py); ctx.stroke();
       }
       prev = [px, py];
@@ -1534,17 +1534,17 @@ function drawSnowflakePlate(ctx, pal, variant) {
     }
     ctx.stroke();
   };
-  drawHex(R * 0.10, rgba(pal.gold, 0.76), 0.9);
-  drawHex(R * 0.18, rgba(pal.ink, 0.72), 1.05);
-  drawHex(R * 0.27, rgba(pal.accent, 0.62), 0.8);
+  drawHex(R * 0.10, rgba(pal.gold, 0.52), 0.68);
+  drawHex(R * 0.18, rgba(pal.ink, 0.48), 0.74);
+  drawHex(R * 0.27, rgba(pal.accent, 0.44), 0.60);
   drawHex(R * 0.34, rgba(pal.inkSoft, 0.45), 0.6, rot0 + Math.PI / 6);
 
   // 6 Main dendritic arms with secondary & tertiary branches + ice crystal facets
   const drawBranch = (x, y, ang, len, depth) => {
     const ex = x + Math.cos(ang) * len;
     const ey = y + Math.sin(ang) * len;
-    ctx.strokeStyle = depth === 0 ? rgba(pal.ink, 0.82) : (depth === 1 ? rgba(pal.accent, 0.68) : rgba(pal.inkSoft, 0.48));
-    ctx.lineWidth = depth === 0 ? 1.25 : (depth === 1 ? 0.78 : 0.48);
+    ctx.strokeStyle = depth === 0 ? rgba(pal.ink, 0.54) : (depth === 1 ? rgba(pal.accent, 0.44) : rgba(pal.inkSoft, 0.36));
+    ctx.lineWidth = depth === 0 ? 0.76 : (depth === 1 ? 0.52 : 0.38);
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
 
     if (depth >= 2 || len < 7) return;
@@ -2331,8 +2331,8 @@ function drawPortolanPlate(ctx, pal, variant) {
     ctx.beginPath(); ctx.arc(sx, sy, idx % 4 === 0 ? 2.6 : 1.5, 0, Math.PI * 2); ctx.fill();
   });
 
-  // Central 32-Point Split-Faceted Nautical Compass Rose
-  const drawStarTier = (n, outerR, innerR, offset, colA, colB) => {
+  // Central 32-Point Analog Copperplate Hatched Compass Rose (zero flat digital fills!)
+  const drawStarTier = (n, outerR, innerR, offset, hatchCol, hatchCount, outlineOp) => {
     for (let i = 0; i < n; i++) {
       const a = rot + offset + (i / n) * Math.PI * 2;
       const aL = a - Math.PI / n, aR = a + Math.PI / n;
@@ -2340,19 +2340,30 @@ function drawPortolanPlate(ctx, pal, variant) {
       const lx = cx + Math.cos(aL) * innerR, ly = cy + Math.sin(aL) * innerR;
       const rx = cx + Math.cos(aR) * innerR, ry = cy + Math.sin(aR) * innerR;
 
-      // Dark/shaded left facet
-      ctx.fillStyle = colA;
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.lineTo(lx, ly); ctx.closePath(); ctx.fill();
-      // Light/outlined right facet
-      ctx.fillStyle = colB;
-      ctx.strokeStyle = rgba(pal.ink, 0.58);
-      ctx.lineWidth = 0.55;
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.lineTo(rx, ry); ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Left shaded facet: fine parallel copperplate engraving hatch lines
+      ctx.strokeStyle = hatchCol;
+      ctx.lineWidth = 0.44;
+      ctx.beginPath();
+      for (let h = 1; h < hatchCount; h++) {
+        const t = h / hatchCount;
+        const p1x = cx + (tx - cx) * t, p1y = cy + (ty - cy) * t;
+        const p2x = lx + (tx - lx) * t, p2y = ly + (ty - ly) * t;
+        ctx.moveTo(p1x, p1y); ctx.lineTo(p2x, p2y);
+      }
+      ctx.stroke();
+
+      // Delicate etched outline of both left & right facets
+      ctx.strokeStyle = rgba(pal.ink, outlineOp);
+      ctx.lineWidth = 0.56;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.lineTo(lx, ly); ctx.closePath();
+      ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.lineTo(rx, ry); ctx.closePath();
+      ctx.stroke();
     }
   };
-  drawStarTier(16, 62, 16, Math.PI / 16, rgba(pal.inkFaint, 0.16), rgba(pal.gold, 0.08));
-  drawStarTier(8,  92, 22, Math.PI / 8,  rgba(pal.gold, 0.26), rgba(pal.ink, 0.06));
-  drawStarTier(4, 122, 24, -Math.PI / 2, rgba(pal.ink, 0.34), rgba(pal.accent, 0.14));
+  drawStarTier(16, 66, 16, Math.PI / 16, rgba(pal.inkFaint, 0.34), 6,  0.34);
+  drawStarTier(8,  96, 22, Math.PI / 8,  rgba(pal.gold, 0.46),     10, 0.44);
+  drawStarTier(4, 126, 24, -Math.PI / 2, rgba(pal.ink, 0.48),      14, 0.56);
 
   // Center jewel
   ctx.fillStyle = rgba(pal.seal || pal.accent, 0.88);
@@ -2465,12 +2476,19 @@ function renderMathPlateDataUrl(modelId, variant, pal, finish, seed) {
     /* V13_ALPHA_CRISP_BOOST */
     const imgData = ctx.getImageData(0, 0, cv.width, cv.height);
     const d = imgData.data;
-    for (let i = 3; i < d.length; i += 4) {
+    const cw = cv.width;
+    for (let i = 3, p = 0; i < d.length; i += 4, p++) {
       const a = d[i];
       if (a > 0) {
         const u = a / 255;
-        const boosted = (Math.pow(u, 0.84) * 0.74 + u * 0.08) * 255;
-        d[i] = boosted > 205 ? 205 : (boosted | 0);
+        // Lift delicate stipples (orbital/galaxy/clifford) while keeping heavy lines refined
+        const lifted = Math.min(0.84, Math.pow(u, 0.68) * 0.92);
+        // Subtle analog copperplate cotton-paper tooth & drypoint fiber modulation on ink
+        const px = p % cw, py = (p / cw) | 0;
+        const h = ((px * 374761393 + py * 668265263) ^ (px * 1274126177)) >>> 0;
+        const grain = 0.84 + ((h & 255) / 255) * 0.20;
+        const outA = lifted * grain * 255;
+        d[i] = outA > 218 ? 218 : (outA | 0);
       }
     }
     ctx.putImageData(imgData, 0, 0);
