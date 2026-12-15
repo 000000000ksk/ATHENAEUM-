@@ -1,9 +1,9 @@
 /**
  * @file sw.js
- * @role ATHENAEUM 分割版マルチファイル対応 Service Worker（GitHub Pages サブパス対応）
+ * @role ATHENAEUM フラット配置マルチファイル対応 Service Worker（GitHub Pages サブパス対応・更新通知連携）
  * @maintenance CSS/JSファイルを追加・削除・更新したら必ず CACHE_NAME の版番号と PRECACHE_URLS を同時更新すること
  */
-const CACHE_NAME = "athenaeum-split-v2";
+const CACHE_NAME = "athenaeum-split-v25";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -18,6 +18,7 @@ const PRECACHE_URLS = [
   "./07-visuals-responsive.css",
   "./ai-engine.js",
   "./art-engine.js",
+  "./sound-engine.js",
   "./terrain.js",
   "./data-starter.js",
   "./storage.js",
@@ -47,8 +48,14 @@ self.addEventListener("install", (event) => {
           cache.add(new Request(url, { cache: "reload" })).catch(() => null)
         )
       );
-    }).then(() => self.skipWaiting())
+    })
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

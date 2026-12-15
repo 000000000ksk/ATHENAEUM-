@@ -246,20 +246,64 @@ function updatePwaInstallUI() {
 }
 
 function registerPwaServiceWorker() {
+  // オフライン／オンライン復帰の控えめな通知
+  window.addEventListener("offline", () => {
+    toast("オフライン書斎モードになりました（蔵書の閲覧・傍注・覚書は利用できます）", 4200);
+  });
+  window.addEventListener("online", () => {
+    toast("オンラインへ復帰しました", 2600);
+  });
+
   if (!("serviceWorker" in navigator)) return;
   const isSecure = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   if (!isSecure) return;
+
+  let _swReloading = false;
+  let _updatePromptShown = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (_swReloading) return;
+    _swReloading = true;
+    location.reload();
+  });
+
+  const promptUpdate = (worker) => {
+    if (!worker || _updatePromptShown) return;
+    _updatePromptShown = true;
+    toast("✦ 書庫の新しい版が届きました", 20000, {
+      label: "今すぐ再読込",
+      onClick: () => {
+        toast("新しい版へ切り替えています……", 3000);
+        try { worker.postMessage({ type: "SKIP_WAITING" }); } catch { location.reload(); }
+      }
+    });
+  };
+
   navigator.serviceWorker.register("./sw.js", { scope: "./" })
     .then(reg => {
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        promptUpdate(reg.waiting);
+      }
       reg.addEventListener("updatefound", () => {
         const nw = reg.installing;
         if (!nw) return;
         nw.addEventListener("statechange", () => {
           if (nw.state === "installed" && navigator.serviceWorker.controller) {
-            toast("書庫の新しい版が準備されました（再読込で反映されます）", 4800);
+            promptUpdate(reg.waiting || nw);
           }
         });
       });
+
+      // PWA復帰時などに新しい版を静かに確認（最短5分間隔）
+      let _lastCheck = Date.now();
+      const checkForUpdate = () => {
+        if (document.hidden || !navigator.onLine) return;
+        const now = Date.now();
+        if (now - _lastCheck < 300000) return;
+        _lastCheck = now;
+        reg.update().catch(() => {});
+      };
+      document.addEventListener("visibilitychange", checkForUpdate);
+      window.addEventListener("online", () => { _lastCheck = 0; checkForUpdate(); });
     })
     .catch(() => {});
 }
