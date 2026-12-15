@@ -262,6 +262,14 @@ function renderTabManual() {
 
       <div class="arch-divider">${dividerGlyph()}</div>
 
+      <!-- GitHub Gist Cloud Sync -->
+      <div style="margin-bottom:16px">
+        <div style="font-size:12px;color:var(--gold);margin-bottom:6px">§ GitHub Gist クラウド同期（端末間自動同期）</div>
+        <div id="gistSyncSlot"></div>
+      </div>
+
+      <div class="arch-divider">${dividerGlyph()}</div>
+
       <!-- JSON Backup -->
       <div style="font-size:12px;color:var(--gold);margin-bottom:6px">§ 蔵書台帳 JSON バックアップ・重複照合統合</div>
       <div id="storageHealthBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;margin-bottom:10px;border:1px solid var(--line,rgba(128,128,128,.25));border-radius:var(--radius-sm,4px);background:var(--desk,transparent);font-size:12px;color:var(--ink-soft)">
@@ -481,6 +489,7 @@ function renderTabManual() {
   dz.ondragover = e => { e.preventDefault(); dz.classList.add("dragover"); };
   dz.ondragleave = () => dz.classList.remove("dragover");
   dz.ondrop = e => { e.preventDefault(); dz.classList.remove("dragover"); if (e.dataTransfer?.files?.[0]) importBackupFile(e.dataTransfer.files[0]); };
+  if (window.ATH_SYNC && $("gistSyncSlot")) window.ATH_SYNC.renderSyncPanel($("gistSyncSlot"));
   updatePwaInstallUI();
 }
 
