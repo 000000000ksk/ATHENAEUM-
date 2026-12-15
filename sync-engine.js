@@ -281,6 +281,387 @@ function scheduleAutoPush() {
   }, 30000);
 }
 
+
+// =========================================================================
+// オフライン完結 QR コード生成器 (ISO/IEC 18004 / Byte Mode / EC Level L / V1-V14)
+// ※ 外部APIへトークンを一切送信せず、ブラウザ内Canvasのみで描画する
+// =========================================================================
+const QR_GF_EXP = new Uint8Array(512);
+const QR_GF_LOG = new Uint8Array(256);
+(() => {
+  let x = 1;
+  for (let i = 0; i < 255; i++) {
+    QR_GF_EXP[i] = x;
+    QR_GF_LOG[x] = i;
+    x <<= 1;
+    if (x & 0x100) x ^= 0x11d;
+  }
+  for (let i = 255; i < 512; i++) QR_GF_EXP[i] = QR_GF_EXP[i - 255];
+})();
+
+function qrGfMul(a, b) {
+  return (a === 0 || b === 0) ? 0 : QR_GF_EXP[QR_GF_LOG[a] + QR_GF_LOG[b]];
+}
+
+function qrRsPoly(ecLen) {
+  let poly = [1];
+  for (let i = 0; i < ecLen; i++) {
+    const next = new Array(poly.length + 1).fill(0);
+    const root = QR_GF_EXP[i];
+    for (let j = 0; j < poly.length; j++) {
+      next[j] ^= poly[j];
+      next[j + 1] ^= qrGfMul(poly[j], root);
+    }
+    poly = next;
+  }
+  return poly;
+}
+
+function qrRsEncode(data, ecLen) {
+  const gen = qrRsPoly(ecLen);
+  const res = new Uint8Array(data.length + ecLen);
+  res.set(data);
+  for (let i = 0; i < data.length; i++) {
+    const factor = res[i];
+    if (factor === 0) continue;
+    for (let j = 0; j < gen.length; j++) {
+      res[i + j] ^= qrGfMul(gen[j], factor);
+    }
+  }
+  return res.slice(data.length);
+}
+
+// Level L: [totalDataBytes, ecBytesPerBlock, g1Blocks, g1Data, g2Blocks, g2Data]
+const QR_L_TABLE = [
+  null,
+  [19, 7, 1, 19, 0, 0],
+  [34, 10, 1, 34, 0, 0],
+  [55, 15, 1, 55, 0, 0],
+  [80, 20, 1, 80, 0, 0],
+  [108, 26, 1, 108, 0, 0],
+  [136, 18, 2, 68, 0, 0],
+  [156, 20, 2, 78, 0, 0],
+  [194, 24, 2, 97, 0, 0],
+  [232, 30, 2, 116, 0, 0],
+  [274, 18, 2, 68, 2, 69],
+  [324, 20, 4, 81, 0, 0],
+  [370, 24, 2, 92, 2, 93],
+  [428, 26, 4, 107, 0, 0],
+  [461, 30, 3, 115, 1, 116]
+];
+
+const QR_ALIGN = [
+  null,
+  [], [6,18], [6,22], [6,26], [6,30], [6,34],
+  [6,22,38], [6,24,42], [6,26,46], [6,28,50],
+  [6,30,54], [6,32,58], [6,34,62], [6,26,46,66]
+];
+
+function qrFormatBits(mask) {
+  // EC Level L = 01
+  const data = (0b01 << 3) | mask;
+  let rem = data << 10;
+  for (let i = 14; i >= 10; i--) {
+    if (rem & (1 << i)) rem ^= 0x537 << (i - 10);
+  }
+  return ((data << 10) | rem) ^ 0x5412;
+}
+
+function qrVersionBits(ver) {
+  let rem = ver << 12;
+  for (let i = 17; i >= 12; i--) {
+    if (rem & (1 << i)) rem ^= 0x1f25 << (i - 12);
+  }
+  return (ver << 12) | rem;
+}
+
+function encodeQrMatrix(text) {
+  const bytes = new TextEncoder().encode(text);
+  let ver = 0;
+  for (let v = 1; v < QR_L_TABLE.length; v++) {
+    const ccBits = v <= 9 ? 8 : 16;
+    const capBits = QR_L_TABLE[v][0] * 8;
+    if (4 + ccBits + bytes.length * 8 <= capBits) { ver = v; break; }
+  }
+  if (!ver) throw new Error("QRデータ容量の上限を超えました");
+
+  const [totalData, ecLen, g1Count, g1Len, g2Count, g2Len] = QR_L_TABLE[ver];
+  const bits = [];
+  const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+
+  // Mode: Byte (0100)
+  pushBits(0b0100, 4);
+  pushBits(bytes.length, ver <= 9 ? 8 : 16);
+  for (const b of bytes) pushBits(b, 8);
+  const maxBits = totalData * 8;
+  for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+  while (bits.length % 8 !== 0) bits.push(0);
+  const pads = [0xec, 0x11];
+  let pi = 0;
+  while (bits.length < maxBits) { pushBits(pads[pi++ & 1], 8); }
+
+  const dataBytes = new Uint8Array(totalData);
+  for (let i = 0; i < totalData; i++) {
+    let v = 0;
+    for (let b = 0; b < 8; b++) v = (v << 1) | bits[i * 8 + b];
+    dataBytes[i] = v;
+  }
+
+  // Split blocks & RS encode
+  const dBlocks = [];
+  const eBlocks = [];
+  let off = 0;
+  for (let i = 0; i < g1Count; i++) {
+    const blk = dataBytes.slice(off, off + g1Len); off += g1Len;
+    dBlocks.push(blk); eBlocks.push(qrRsEncode(blk, ecLen));
+  }
+  for (let i = 0; i < g2Count; i++) {
+    const blk = dataBytes.slice(off, off + g2Len); off += g2Len;
+    dBlocks.push(blk); eBlocks.push(qrRsEncode(blk, ecLen));
+  }
+
+  const codewords = [];
+  const maxD = Math.max(g1Len, g2Len);
+  for (let i = 0; i < maxD; i++) {
+    for (const blk of dBlocks) if (i < blk.length) codewords.push(blk[i]);
+  }
+  for (let i = 0; i < ecLen; i++) {
+    for (const blk of eBlocks) codewords.push(blk[i]);
+  }
+
+  const size = ver * 4 + 17;
+  const base = Array.from({ length: size }, () => new Uint8Array(size));
+  const isFn = Array.from({ length: size }, () => new Uint8Array(size));
+  const setFn = (r, c, dark) => {
+    if (r < 0 || c < 0 || r >= size || c >= size) return;
+    base[r][c] = dark ? 1 : 0;
+    isFn[r][c] = 1;
+  };
+
+  // Finder patterns + separators
+  const drawFinder = (r0, c0) => {
+    for (let dr = -1; dr <= 7; dr++) {
+      for (let dc = -1; dc <= 7; dc++) {
+        const r = r0 + dr, c = c0 + dc;
+        if (r < 0 || c < 0 || r >= size || c >= size) continue;
+        const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+        const dark = inOuter && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+        setFn(r, c, dark);
+      }
+    }
+  };
+  drawFinder(0, 0);
+  drawFinder(0, size - 7);
+  drawFinder(size - 7, 0);
+
+  // Timing patterns
+  for (let i = 8; i < size - 8; i++) {
+    setFn(6, i, (i & 1) === 0);
+    setFn(i, 6, (i & 1) === 0);
+  }
+
+  // Alignment patterns
+  const centers = QR_ALIGN[ver];
+  for (const r0 of centers) {
+    for (const c0 of centers) {
+      if ((r0 <= 8 && c0 <= 8) || (r0 <= 8 && c0 >= size - 9) || (r0 >= size - 9 && c0 <= 8)) continue;
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) {
+          setFn(r0 + dr, c0 + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+        }
+      }
+    }
+  }
+
+  // Reserve format info + dark module
+  for (let i = 0; i <= 8; i++) {
+    if (i !== 6) { setFn(8, i, 0); setFn(i, 8, 0); }
+  }
+  for (let i = 0; i < 8; i++) {
+    setFn(8, size - 1 - i, 0);
+    setFn(size - 1 - i, 8, 0);
+  }
+  setFn(size - 8, 8, 1);
+
+  // Version info (V >= 7)
+  if (ver >= 7) {
+    const vb = qrVersionBits(ver);
+    for (let i = 0; i < 18; i++) {
+      const bit = (vb >>> i) & 1;
+      const r = Math.floor(i / 3), c = size - 11 + (i % 3);
+      setFn(r, c, bit);
+      setFn(c, r, bit);
+    }
+  }
+
+  // Place data bits in zigzag
+  const bitStream = [];
+  for (const cw of codewords) {
+    for (let b = 7; b >= 0; b--) bitStream.push((cw >>> b) & 1);
+  }
+  let bi = 0;
+  let up = true;
+  for (let col = size - 1; col >= 1; col -= 2) {
+    if (col === 6) col--;
+    for (let step = 0; step < size; step++) {
+      const r = up ? (size - 1 - step) : step;
+      for (let dc = 0; dc < 2; dc++) {
+        const c = col - dc;
+        if (!isFn[r][c]) {
+          base[r][c] = bi < bitStream.length ? bitStream[bi++] : 0;
+        }
+      }
+    }
+    up = !up;
+  }
+
+  const maskFns = [
+    (r, c) => ((r + c) % 2) === 0,
+    (r, c) => (r % 2) === 0,
+    (r, c) => (c % 3) === 0,
+    (r, c) => ((r + c) % 3) === 0,
+    (r, c) => ((Math.floor(r / 2) + Math.floor(c / 3)) % 2) === 0,
+    (r, c) => (((r * c) % 2) + ((r * c) % 3)) === 0,
+    (r, c) => ((((r * c) % 2) + ((r * c) % 3)) % 2) === 0,
+    (r, c) => ((((r + c) % 2) + ((r * c) % 3)) % 2) === 0
+  ];
+
+  const applyFormat = (mat, m) => {
+    const fb = qrFormatBits(m);
+    for (let i = 0; i <= 5; i++) mat[8][i] = (fb >>> (14 - i)) & 1;
+    mat[8][7] = (fb >>> 8) & 1;
+    mat[8][8] = (fb >>> 7) & 1;
+    mat[7][8] = (fb >>> 6) & 1;
+    for (let i = 9; i < 15; i++) mat[14 - i][8] = (fb >>> (14 - i)) & 1;
+    for (let i = 0; i < 8; i++) mat[8][size - 1 - i] = (fb >>> i) & 1;
+    for (let i = 0; i < 7; i++) mat[size - 1 - i][8] = (fb >>> (14 - i)) & 1;
+  };
+
+  const penalty = (mat) => {
+    let score = 0;
+    for (let r = 0; r < size; r++) {
+      let run = 1;
+      for (let c = 1; c < size; c++) {
+        if (mat[r][c] === mat[r][c - 1]) { run++; if (run === 5) score += 3; else if (run > 5) score += 1; }
+        else run = 1;
+      }
+    }
+    for (let c = 0; c < size; c++) {
+      let run = 1;
+      for (let r = 1; r < size; r++) {
+        if (mat[r][c] === mat[r - 1][c]) { run++; if (run === 5) score += 3; else if (run > 5) score += 1; }
+        else run = 1;
+      }
+    }
+    let darkCount = 0;
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (mat[r][c]) darkCount++;
+        if (r + 1 < size && c + 1 < size) {
+          const v = mat[r][c];
+          if (v === mat[r][c + 1] && v === mat[r + 1][c] && v === mat[r + 1][c + 1]) score += 3;
+        }
+      }
+    }
+    const pct = Math.abs(Math.round((darkCount * 100) / (size * size)) - 50);
+    score += Math.floor(pct / 5) * 10;
+    return score;
+  };
+
+  let bestMat = null;
+  let bestScore = Infinity;
+  for (let m = 0; m < 8; m++) {
+    const fn = maskFns[m];
+    const mat = Array.from({ length: size }, (_, r) => {
+      const row = new Uint8Array(size);
+      for (let c = 0; c < size; c++) row[c] = isFn[r][c] ? base[r][c] : (base[r][c] ^ (fn(r, c) ? 1 : 0));
+      return row;
+    });
+    applyFormat(mat, m);
+    const s = penalty(mat);
+    if (s < bestScore) { bestScore = s; bestMat = mat; }
+  }
+  return bestMat;
+}
+
+function drawQrToCanvas(canvas, text, targetPx = 220) {
+  const mat = encodeQrMatrix(text);
+  const n = mat.length;
+  const quiet = 4;
+  const total = n + quiet * 2;
+  const scale = Math.max(3, Math.floor(targetPx / total));
+  const px = total * scale;
+  canvas.width = px;
+  canvas.height = px;
+  canvas.style.width = `${Math.min(240, px)}px`;
+  canvas.style.height = `${Math.min(240, px)}px`;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, px, px);
+  ctx.fillStyle = "#111111";
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (mat[r][c]) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+    }
+  }
+}
+
+// =========================================================================
+// スマホ連携 QR URL 生成・受信（#athsync= フラグメント経由でサーバー非送信）
+// =========================================================================
+function toBase64Url(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(b64u) {
+  const pad = b64u.length % 4 === 0 ? "" : "=".repeat(4 - (b64u.length % 4));
+  const bin = atob(b64u.replace(/-/g, "+").replace(/_/g, "/") + pad);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function buildPairingUrl() {
+  const token = (CFG.token || "").trim();
+  const gistId = (CFG.gistId || "").trim();
+  if (!token || !gistId) return "";
+  const payload = toBase64Url(`${token}|${gistId}|${CFG.autoSync ? "1" : "0"}`);
+  const base = `${location.origin}${location.pathname}`;
+  return `${base}#athsync=${payload}`;
+}
+
+let _pendingPairedPull = false;
+function consumePairingHash() {
+  try {
+    const hash = location.hash || "";
+    const m = hash.match(/athsync=([A-Za-z0-9_-]+)/);
+    if (!m) return false;
+    // トークンを含むフラグメントをアドレスバー・履歴から即座に消去
+    try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+    const decoded = fromBase64Url(m[1]);
+    const parts = decoded.split("|");
+    if (parts.length < 2 || !parts[0] || !parts[1]) return false;
+    CFG.token = parts[0].trim();
+    CFG.gistId = parts[1].trim();
+    if (parts[2] === "1") CFG.autoSync = true;
+    else if (parts[2] === "0") CFG.autoSync = false;
+    saveSyncCfg(CFG);
+    _statusMsg = "スマホ連携を受信しました";
+    _pendingPairedPull = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// スクリプト読込直後にURLフラグメントを回収・消去
+consumePairingHash();
+
+let _qrVisible = false;
+let _qrHideTimer = null;
 let _mountedContainer = null;
 function refreshPanelIfMounted() {
   if (_mountedContainer && document.body.contains(_mountedContainer)) {
@@ -323,8 +704,24 @@ function renderSyncPanel(container) {
         <button class="btn btn-sm" id="btnSaveSyncCfg" type="button">設定を保存</button>
         <button class="btn btn-sm btn-accent" id="btnSyncPush" type="button" ${_isBusy ? "disabled" : ""}>${hasGist ? "↑ クラウドへ保存 (Push)" : "↑ 非公開Gistを作成して保存"}</button>
         <button class="btn btn-sm btn-ghost" id="btnSyncPull" type="button" ${(!hasToken || !hasGist || _isBusy) ? "disabled" : ""}>↓ クラウドから安全統合 (Pull)</button>
+        ${(hasToken && hasGist) ? `<button class="btn btn-sm btn-ghost" id="btnToggleSyncQr" type="button">${_qrVisible ? "✕ 連携QRを閉じる" : "⊞ スマホ連携QRを表示"}</button>` : ""}
         ${_statusMsg ? `<span style="font-size:11.5px;color:var(--accent)">${escHtml(_statusMsg)}</span>` : ""}
       </div>
+      ${(_qrVisible && hasToken && hasGist) ? `
+      <div id="syncQrBox" style="margin-top:4px;padding:12px;border:1px dashed var(--rule-strong);border-radius:var(--radius-sm,4px);background:var(--folio);display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <div style="padding:6px;background:#ffffff;border-radius:4px;line-height:0;box-shadow:0 1px 4px rgba(0,0,0,.15)">
+          <canvas id="syncQrCanvas" aria-label="スマホ連携用QRコード"></canvas>
+        </div>
+        <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--ink-soft);line-height:1.6">
+          <div style="color:var(--ink);font-weight:600">スマホのカメラで読み取ると自動連携します</div>
+          <div>URL の <code>#athsync=</code> 経由でブラウザ内完結処理し、読み取り直後にアドレスバーから自動消去されます。外部サーバーには送信されません。</div>
+          <div style="color:var(--seal)">※ Token を含むため画面共有やスクショにご注意ください（60秒後に自動で閉じます）。</div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:2px">
+            <button class="btn btn-sm btn-ghost" id="btnCopyPairingUrl" type="button">連携URLを複写</button>
+            <button class="btn btn-sm btn-ghost" id="btnCloseSyncQr" type="button">閉じる</button>
+          </div>
+        </div>
+      </div>` : ""}
     </div>`;
 
   const readInputs = () => {
@@ -349,6 +746,37 @@ function renderSyncPanel(container) {
   if (btnPush) btnPush.onclick = () => { readInputs(); pushToGist(); };
   const btnPull = container.querySelector("#btnSyncPull");
   if (btnPull) btnPull.onclick = () => { readInputs(); pullFromGist(); };
+
+  const btnQr = container.querySelector("#btnToggleSyncQr");
+  if (btnQr) btnQr.onclick = () => {
+    readInputs();
+    _qrVisible = !_qrVisible;
+    clearTimeout(_qrHideTimer);
+    if (_qrVisible) {
+      _qrHideTimer = setTimeout(() => { _qrVisible = false; refreshPanelIfMounted(); }, 60000);
+    }
+    renderSyncPanel(container);
+  };
+  const btnCloseQr = container.querySelector("#btnCloseSyncQr");
+  if (btnCloseQr) btnCloseQr.onclick = () => {
+    _qrVisible = false;
+    clearTimeout(_qrHideTimer);
+    renderSyncPanel(container);
+  };
+  const btnCopyUrl = container.querySelector("#btnCopyPairingUrl");
+  if (btnCopyUrl) btnCopyUrl.onclick = () => {
+    const url = buildPairingUrl();
+    if (url && typeof copyTextSafe === "function") copyTextSafe(url, "スマホ連携URLをコピーしました（取扱注意）");
+  };
+  const qrCanvas = container.querySelector("#syncQrCanvas");
+  if (_qrVisible && qrCanvas) {
+    try {
+      const url = buildPairingUrl();
+      if (url) drawQrToCanvas(qrCanvas, url, 220);
+    } catch (e) {
+      _statusMsg = "QR生成エラー: " + (e?.message || "URLが長すぎます");
+    }
+  }
 }
 
 // 既存の saveWork / saveQuestion / deleteWork を非破壊ラップして自動同期トリガーを接続
@@ -369,8 +797,15 @@ function hookPersistenceForAutoSync() {
 window.addEventListener("DOMContentLoaded", () => {
   setTimeout(() => {
     hookPersistenceForAutoSync();
-    checkRemoteUpdate();
-  }, 2600);
+    if (_pendingPairedPull) {
+      _pendingPairedPull = false;
+      refreshPanelIfMounted();
+      if (typeof toast === "function") toast("☁ スマホ連携を受信しました。クラウドから蔵書を取り込みます……", 4500);
+      pullFromGist();
+    } else {
+      checkRemoteUpdate();
+    }
+  }, 2000);
 });
 
 window.ATH_SYNC = {
@@ -380,6 +815,8 @@ window.ATH_SYNC = {
   pullFromGist,
   checkRemoteUpdate,
   scheduleAutoPush,
-  renderSyncPanel
+  renderSyncPanel,
+  buildPairingUrl,
+  consumePairingHash
 };
 })();
