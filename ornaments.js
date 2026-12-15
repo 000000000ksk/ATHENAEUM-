@@ -38,15 +38,16 @@ function cornerRosettesHtml() {
     "leithanien": `<path d="M2 18L9 2L16 18M2 12H16M2 8H16" fill="none" stroke="var(--gold)" stroke-width=".95"/><polygon points="9,8 11,10 9,12 7,10" fill="var(--seal)"/>`,
     "laterano": `<circle cx="9" cy="9" r="6" fill="none" stroke="var(--gold)" stroke-width="1.1"/><path d="M9 1V17M1 9H17" fill="none" stroke="var(--accent)" stroke-width=".8"/><circle cx="9" cy="9" r="1.5" fill="var(--seal)"/>`,
     "aegir-iberia": `<path d="M2 14V2H14M6 10A4 4 0 1 1 14 10" fill="none" stroke="var(--accent)" stroke-width="1.05"/><circle cx="10" cy="10" r="1.4" fill="var(--gold)"/>`,
-    "sf-edition": `<path d="M9 2V16M2 9H16" fill="none" stroke="var(--ink-soft)" stroke-width=".75"/><circle cx="9" cy="9" r="5.5" fill="none" stroke="var(--accent)" stroke-width=".85" stroke-dasharray="2,2"/><circle cx="14.5" cy="9" r="1.3" fill="var(--seal)"/>`
+    "sf-edition": `<path d="M9 2V16M2 9H16" fill="none" stroke="var(--ink-soft)" stroke-width=".75"/><circle cx="9" cy="9" r="5.5" fill="none" stroke="var(--accent)" stroke-width=".85" stroke-dasharray="2,2"/><circle cx="14.5" cy="9" r="1.3" fill="var(--seal)"/>`,
+    "sagrada-gaudi": ``
   };
   const inner = motifs[STATE.style] ?? motifs.persian;
   if (!inner) return "";
   const svg = `<svg viewBox="0 0 20 20" width="18" height="18">${inner}</svg>`;
   return `<span class="rosette tl">${svg}</span><span class="rosette tr">${svg}</span><span class="rosette bl">${svg}</span><span class="rosette br">${svg}</span>`;
 }
-const dividerGlyph = () => ({ persian:"❖", hellenic:"△", sinosphere:"回", "ming-garden":"✿", washi:"〰", venetian:"❦", celtic:"✣", mesopotamia:"◈", british:"❧", german:"§", egypt:"☥", mongol:"❖", islam:"۞", india:"✿", israel:"✡", byzantine:"✥", astrolabe:"⊕", mesoamerica:"❖", tibetan:"◈", botanical:"❧", incunabula:"¶", "swiss-grid":"＋", "lone-trail":"∞", "siracusa-carnival":"♦", "kjerag":"◈", "boreal-sami":"✧", "leithanien":"|:⚜:|", "laterano":"☀", "aegir-iberia":"⌖", "sf-edition":"◎" }[STATE.style] || "❖");
-const STYLE_LABELS = { persian:"ペルシア・イスファハン", hellenic:"古典ギリシャ・デルフォイ", sinosphere:"宋版・木版刊本", "ming-garden":"明清・蘇州園林", washi:"平安・和本と書院造", venetian:"ヴェネツィア古典活版", celtic:"中世ケルト・ケルズの書", mesopotamia:"バビロン・王立粘土板", british:"英国・ボドリアン革装本", german:"独逸・ライプツィヒ学術版", egypt:"古代エジプト・アレクサンドリア", mongol:"モンゴル・草原の伝統写本", islam:"イスラム黄金期・知恵の館", india:"古代インド・ナーランダ貝葉経", israel:"古代イスラエル・ソロモンの書庫", byzantine:"ビザンツ帝国・コンスタンティノープル", astrolabe:"天球儀・アストロラーベ測量術", mesoamerica:"マヤ・アステカ絵文書", tibetan:"チベット・雪山の紺紙経典", botanical:"19世紀・博物誌と植物図鑑", incunabula:"初期活版・インキュナブラ", "swiss-grid":"スイス・グリッド", "lone-trail":"孤星・軌道測量", "siracusa-carnival":"シラクーザ・カルネヴァーレ", "kjerag":"聖山イェラグ・カランド", "boreal-sami":"極北・サーミ", "leithanien":"高塔・リターニア", "laterano":"白亜・ラテラーノ", "aegir-iberia":"深海・エーギル", "sf-edition":"ハヤカワSF装丁・相変臨界" };
+const dividerGlyph = () => ({ persian:"❖", hellenic:"△", sinosphere:"回", "ming-garden":"✿", washi:"〰", venetian:"❦", celtic:"✣", mesopotamia:"◈", british:"❧", german:"§", egypt:"☥", mongol:"❖", islam:"۞", india:"✿", israel:"✡", byzantine:"✥", astrolabe:"⊕", mesoamerica:"❖", tibetan:"◈", botanical:"❧", incunabula:"¶", "swiss-grid":"＋", "lone-trail":"∞", "siracusa-carnival":"♦", "kjerag":"◈", "boreal-sami":"✧", "leithanien":"|:⚜:|", "laterano":"☀", "aegir-iberia":"⌖", "sf-edition":"◎", "sagrada-gaudi":"✦" }[STATE.style] || "❖");
+const STYLE_LABELS = { persian:"ペルシア・イスファハン", hellenic:"古典ギリシャ・デルフォイ", sinosphere:"宋版・木版刊本", "ming-garden":"明清・蘇州園林", washi:"平安・和本と書院造", venetian:"ヴェネツィア古典活版", celtic:"中世ケルト・ケルズの書", mesopotamia:"バビロン・王立粘土板", british:"英国・ボドリアン革装本", german:"独逸・ライプツィヒ学術版", egypt:"古代エジプト・アレクサンドリア", mongol:"モンゴル・草原の伝統写本", islam:"イスラム黄金期・知恵の館", india:"古代インド・ナーランダ貝葉経", israel:"古代イスラエル・ソロモンの書庫", byzantine:"ビザンツ帝国・コンスタンティノープル", astrolabe:"天球儀・アストロラーベ測量術", mesoamerica:"マヤ・アステカ絵文書", tibetan:"チベット・雪山の紺紙経典", botanical:"19世紀・博物誌と植物図鑑", incunabula:"初期活版・インキュナブラ", "swiss-grid":"スイス・グリッド", "lone-trail":"孤星・軌道測量", "siracusa-carnival":"シラクーザ・カルネヴァーレ", "kjerag":"聖山イェラグ・カランド", "boreal-sami":"極北・サーミ", "leithanien":"高塔・リターニア", "laterano":"白亜・ラテラーノ", "aegir-iberia":"深海・エーギル", "sf-edition":"ハヤカワSF装丁・相変臨界", "sagrada-gaudi":"聖家族・ガウディの光堂" };
 let _mongolSupportCache = null;
 function supportsMongolianScript() {
   if (_mongolSupportCache !== null) return _mongolSupportCache;
@@ -94,7 +95,8 @@ const STYLE_BRAND = {
   "leithanien": { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cinzel Decorative", "Cormorant Garamond", serif' },
   "laterano": { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cinzel", "Playfair Display", serif' },
   "aegir-iberia": { name:"ATHENAEUM // DEPTH", dir:"ltr", showLatinTag:false, canvasFont:'"IBM Plex Mono", "Noto Sans JP", monospace' },
-  "sf-edition": { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Shippori Mincho", "Cormorant Garamond", serif' }
+  "sf-edition": { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Shippori Mincho", "Cormorant Garamond", serif' },
+  "sagrada-gaudi": { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cinzel", "Cormorant Garamond", "Shippori Mincho", serif' }
 };
 function getStyleBrand(style) {
   const b = STYLE_BRAND[style] || STYLE_BRAND.persian;
@@ -191,25 +193,37 @@ function drawSolarEmblemCanvas(ctx, termId, cx, cy, r, goldCol, accentCol, sealC
   ctx.beginPath(); ctx.arc(0, 0, r * 0.14, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
+function sanitizeHttpUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    return (u.protocol === "http:" || u.protocol === "https:") ? u.href : "";
+  } catch {
+    return "";
+  }
+}
 function renderExternalLinksHtml(w) {
   const rawTitle = String(w.title || "").trim(), qTitle = encodeURIComponent(rawTitle), qFull = encodeURIComponent(`${rawTitle} ${w.author || ""}`.trim());
   const hasJa = /[぀-ヿ㐀-鿿]/.test(rawTitle);
   const yNum = Number(String(w.year || "").match(/-?\d+/)?.[0] || NaN);
   const isVideo = w.media === "学問系YouTube" || Boolean(w.youtubeId);
   const isPaper = w.media === "論文・一次資料";
+  const safeUrl = sanitizeHttpUrl(w.url);
+  const safeOaUrl = sanitizeHttpUrl(w.oaUrl);
   const primary = [], spec = [];
 
   // 1. Primary / Core links tailored to media
   if (isVideo) {
-    const ytHref = w.youtubeId ? `https://www.youtube.com/watch?v=${encodeURIComponent(w.youtubeId)}` : (w.url || `https://www.youtube.com/results?search_query=${qFull}`);
-    primary.push(`<a class="ext-link primary" href="${esc(ytHref)}" target="_blank" rel="noopener">YouTube ↗</a>`);
+    const ytHref = w.youtubeId ? `https://www.youtube.com/watch?v=${encodeURIComponent(w.youtubeId)}` : (safeUrl || `https://www.youtube.com/results?search_query=${qFull}`);
+    primary.push(`<a class="ext-link primary" href="${esc(ytHref)}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>`);
   }
-  if (w.oaUrl) primary.push(`<a class="ext-link primary" href="${esc(w.oaUrl)}" target="_blank" rel="noopener">公開PDF / OA ↗</a>`);
-  else if (w.openalexId) primary.push(`<a class="ext-link primary" href="https://openalex.org/${encodeURIComponent(w.openalexId)}" target="_blank" rel="noopener">OpenAlex ↗</a>`);
-  else if (!isVideo) primary.push(`<a class="ext-link" href="https://openalex.org/works?page=1&filter=default.search:${qTitle}" target="_blank" rel="noopener">OpenAlex ↗</a>`);
-  if (w.doi) primary.push(`<a class="ext-link" href="https://doi.org/${encodeURIComponent(w.doi)}" target="_blank" rel="noopener">DOI ↗</a>`);
-  if (w.url && !/youtube\.com|doi\.org|openalex\.org/i.test(w.url) && w.url !== w.oaUrl) {
-    primary.push(`<a class="ext-link primary" href="${esc(w.url)}" target="_blank" rel="noopener">公式頁 ↗</a>`);
+  if (safeOaUrl) primary.push(`<a class="ext-link primary" href="${esc(safeOaUrl)}" target="_blank" rel="noopener noreferrer">公開PDF / OA ↗</a>`);
+  else if (w.openalexId) primary.push(`<a class="ext-link primary" href="https://openalex.org/${encodeURIComponent(w.openalexId)}" target="_blank" rel="noopener noreferrer">OpenAlex ↗</a>`);
+  else if (!isVideo) primary.push(`<a class="ext-link" href="https://openalex.org/works?page=1&filter=default.search:${qTitle}" target="_blank" rel="noopener noreferrer">OpenAlex ↗</a>`);
+  if (w.doi) primary.push(`<a class="ext-link" href="https://doi.org/${encodeURIComponent(w.doi)}" target="_blank" rel="noopener noreferrer">DOI ↗</a>`);
+  if (safeUrl && !/youtube\.com|doi\.org|openalex\.org/i.test(safeUrl) && safeUrl !== safeOaUrl) {
+    primary.push(`<a class="ext-link primary" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">公式頁 ↗</a>`);
   }
   primary.push(`<a class="ext-link" href="https://scholar.google.com/scholar?q=${qFull}" target="_blank" rel="noopener">Scholar ↗</a>`);
   if (!isPaper) primary.push(`<a class="ext-link" href="https://www.amazon.co.jp/s?k=${qFull}" target="_blank" rel="noopener">Amazon ↗</a>`);

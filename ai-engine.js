@@ -372,20 +372,21 @@ async function callAI(prompt, opts = {}) {
       errors.push(e.message);
       if (pid === "gemini" && (e.code === "NOT_FOUND" || e.code === "RATE_LIMIT")) {
         const orig = CONFIG.providers.gemini.model;
+        const savedCustom = CONFIG.providers.gemini.customModel;
         const backups = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"].filter(m => m !== orig);
         for (const bm of backups) {
           try {
             pushDiag("FALLBACK", `gemini モデル切替試行 -> ${bm}`);
-            const savedCustom = CONFIG.providers.gemini.customModel;
             CONFIG.providers.gemini.model = bm;
             CONFIG.providers.gemini.customModel = "";
             const res = await callSingleProviderOnce("gemini", prompt, { ...opts, timeoutMs });
-            CONFIG.providers.gemini.model = orig;
-            CONFIG.providers.gemini.customModel = savedCustom;
             PROVIDER_STATUS.gemini = { state: "warn", msg: `予備モデル ${bm} で成功` };
             return res;
           } catch {
+            // 次の予備モデルへ
+          } finally {
             CONFIG.providers.gemini.model = orig;
+            CONFIG.providers.gemini.customModel = savedCustom;
           }
         }
       }
@@ -659,6 +660,8 @@ ${srcText || "（なし。書名・著者・学術史上の位置づけから核
 }
 
 /* --- Settings Modal UI Builder (Renders inside #aiSettingsRoot) --- */
+const escapeHtmlLocal = s => String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
 function renderSettingsPanel(container, { onSaved, toast }) {
   if (!container) return;
   const activeCount = getActiveProviders().length;
@@ -701,7 +704,7 @@ function renderSettingsPanel(container, { onSaved, toast }) {
       <input type="text" data-ai-cmodel="${pid}" value="${String(p.customModel || "").replace(/"/g, "&quot;")}" placeholder="任意モデルID（入力時は上の選択より優先：例 claude-3.7-sonnet / gemini-2.5-flash）" style="font-size:11.5px;padding:5px 9px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px">
         ${pid === "gemini" ? `<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--ink-soft)"><input type="checkbox" data-ai-ground="gemini" ${p.grounding ? "checked" : ""} style="width:13px;height:13px;accent-color:var(--accent)"> Google Search Grounding（Web実在確認）</label>` : `<span></span>`}
-        <span class="numeral" data-ai-st="${pid}" style="color:var(--ink-faint)">${statusTxt}</span>
+        <span class="numeral" data-ai-st="${pid}" style="color:var(--ink-faint)">${escapeHtmlLocal(statusTxt)}</span>
       </div>
     </div>`;
   }).join("");
@@ -729,7 +732,7 @@ function renderSettingsPanel(container, { onSaved, toast }) {
       <button class="btn btn-accent btn-sm" id="btnSaveMultiAi" type="button">✦ AI・検索設定を保存</button>
       <button class="btn btn-sm" id="btnTestMultiAi" type="button">⚡ 接続テスト（疎通・速度・JSON検証）</button>
     </div>
-    <div id="aiDiagLog" class="ai-diag-log">${DIAG_LOG.length ? DIAG_LOG.join("\n") : "診断ログ：未実行（「⚡ 接続テスト」またはAI実行時に結果が表示されます）"}</div>
+    <div id="aiDiagLog" class="ai-diag-log">${DIAG_LOG.length ? escapeHtmlLocal(DIAG_LOG.join("\n")) : "診断ログ：未実行（「⚡ 接続テスト」またはAI実行時に結果が表示されます）"}</div>
   </div>`;
 
   const collectFromDom = () => {
