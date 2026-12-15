@@ -421,7 +421,7 @@ function renderStudyDisputatio(w) {
           renderLocalSheet("AI応答が空だったため構造比較シートを表示しました。");
         }
       } catch (e) {
-        renderLocalSheet(`Gemini接続を見送ったため構造比較シートへ切り替えました（${e.message}）。`);
+        renderLocalSheet(`AI接続を見送ったため構造比較シートへ切り替えました（${e.message}）。`);
       } finally {
         $("btnRunColloquium").disabled = false;
       }
@@ -539,7 +539,7 @@ ${AI_QUALITY_GUARD}
                 prereqs: Array.isArray(cw.prereqs) ? cw.prereqs.slice(0, 3) : [], url: ""
               });
             }
-            statusNotes.push("Gemini により上位専門書・異分野接続文献を提案");
+            statusNotes.push("AI により上位専門書・異分野接続文献を提案");
           }
         } catch (e) {
           statusNotes.push(`AI提案を見送り公開APIへフォールバック（${e.message}）`);

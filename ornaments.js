@@ -12,21 +12,9 @@ function cornerRosettesHtml() {
     persian: `<path d="M2 18V5Q2 2 5 2H18M3 11L11 3M5 5L8 8M7 2L2 7" fill="none" stroke="var(--gold)" stroke-width=".95"/><circle cx="6" cy="6" r="1.4" fill="var(--accent)"/>`,
     hellenic: `<path d="M2 18V2H18M6 14V6H14V10H10" fill="none" stroke="var(--gold)" stroke-width="1.1"/>`,
     sinosphere: `<path d="M2 18V2H18M5 15V5H15M5 10H10V5" fill="none" stroke="var(--gold)" stroke-width="1"/><rect x="2" y="2" width="3" height="3" fill="var(--seal)" opacity=".7"/>`,
-    "ming-garden": `<path d="M2 18V8Q2 2 8 2H18M2 12L9 2M6 16L13 6" fill="none" stroke="var(--gold)" stroke-width=".9"/><circle cx="5.5" cy="5.5" r="1.1" fill="var(--accent)"/>`,
     washi: `<path d="M2 16A14 14 0 0 1 16 2M2 11A9 9 0 0 1 11 2M2 6A4 4 0 0 1 6 2" fill="none" stroke="var(--accent)" stroke-width=".85" opacity=".78"/>`,
-    venetian: `<path d="M2 18C2 8 8 2 18 2M4 11C7 11 11 7 11 4M6 6C8 4 10 6 8 8C6 10 4 8 6 6Z" fill="none" stroke="var(--gold)" stroke-width=".95"/>`,
-    celtic: `<path d="M2 18V6C2 3 5 2 8 4C11 6 8 10 5 8C3 6.5 5 3 9 2H18" fill="none" stroke="var(--gold)" stroke-width="1.15"/><circle cx="6.2" cy="6.2" r="1" fill="var(--seal)"/>`,
-    mesopotamia: `<path d="M2 18V11H6V6H11V2H18M4 14H8V9H13V4" fill="none" stroke="var(--gold)" stroke-width="1.05"/>`,
-    british: `<path d="M2 18V2H18M2 7L7 2M5 11L11 5" fill="none" stroke="var(--gold)" stroke-width=".95"/><rect x="3.5" y="3.5" width="2.2" height="2.2" fill="var(--gold)"/>`,
-    german: ``,
-    egypt: `<path d="M2 18V9Q2 2 9 2H18M5 12Q5 5 12 5M6 10L10 6" fill="none" stroke="var(--gold)" stroke-width="1"/><circle cx="7.5" cy="7.5" r="1.6" fill="none" stroke="var(--accent)" stroke-width=".9"/>`,
-    mongol: `<path d="M2 18V6H6V2H18M4 12L8 8L12 12L8 16Z" fill="none" stroke="var(--gold)" stroke-width=".95"/><circle cx="8" cy="12" r="1.2" fill="var(--seal)"/>`,
-    islam: `<rect x="4" y="4" width="8" height="8" fill="none" stroke="var(--gold)" stroke-width=".95"/><rect x="4" y="4" width="8" height="8" transform="rotate(45 8 8)" fill="none" stroke="var(--gold)" stroke-width=".95"/><circle cx="8" cy="8" r="1.3" fill="var(--accent)"/>`,
-    india: `<path d="M2 18V6Q6 6 6 2H18M4 12Q8 10 10 4Q12 8 16 6" fill="none" stroke="var(--gold)" stroke-width=".95"/><circle cx="7" cy="7" r="1.4" fill="var(--seal)"/>`,
-    israel: `<path d="M2 18V2H18M9 3.5L13.5 11H4.5ZM9 12.5L13.5 5H4.5Z" fill="none" stroke="var(--gold)" stroke-width=".9"/>`,
     byzantine: `<path d="M2 18V8A6 6 0 0 1 8 2H18M8 5V13M4 9H12" fill="none" stroke="var(--gold)" stroke-width="1"/><circle cx="8" cy="9" r="3.6" fill="none" stroke="var(--accent)" stroke-width=".85"/>`,
     astrolabe: `<circle cx="9" cy="9" r="6.5" fill="none" stroke="var(--gold)" stroke-width=".9"/><circle cx="9" cy="9" r="2.2" fill="none" stroke="var(--accent)" stroke-width=".9"/><path d="M9 1V17M1 9H17" fill="none" stroke="var(--gold)" stroke-width=".75"/>`,
-    mesoamerica: `<path d="M2 18V2H18M6 14V6H14M6 10H10V6" fill="none" stroke="var(--gold)" stroke-width="1.2"/><circle cx="13" cy="13" r="1.4" fill="var(--seal)"/>`,
     tibetan: `<path d="M2 18V6H6V2H18M5 10L9 6L13 10L9 14Z" fill="none" stroke="var(--gold)" stroke-width="1"/><circle cx="9" cy="10" r="1.5" fill="var(--seal)"/>`,
     botanical: `<path d="M2 18V4Q2 2 4 2H18M3 14Q7 6 15 3M6 11L9 12M9 7L12 8" fill="none" stroke="var(--gold)" stroke-width=".9"/><circle cx="15" cy="3" r="1.1" fill="var(--accent)"/>`,
     incunabula: `<path d="M2 18V2H18M5 15V5H15" fill="none" stroke="var(--seal)" stroke-width="1.1"/><circle cx="5" cy="5" r="1.6" fill="var(--seal)"/>`,
@@ -50,44 +38,16 @@ function cornerRosettesHtml() {
   const svg = `<svg viewBox="0 0 20 20" width="18" height="18">${inner}</svg>`;
   return `<span class="rosette tl">${svg}</span><span class="rosette tr">${svg}</span><span class="rosette bl">${svg}</span><span class="rosette br">${svg}</span>`;
 }
-const dividerGlyph = () => ({ persian:"❖", hellenic:"△", sinosphere:"回", "ming-garden":"✿", washi:"〰", venetian:"❦", celtic:"✣", mesopotamia:"◈", british:"❧", german:"§", egypt:"☥", mongol:"❖", islam:"۞", india:"✿", israel:"✡", byzantine:"✥", astrolabe:"⊕", mesoamerica:"❖", tibetan:"◈", botanical:"❧", incunabula:"¶", "swiss-grid":"＋", "lone-trail":"∞", "siracusa-carnival":"♦", "kjerag":"◈", "boreal-sami":"✧", "leithanien":"|:⚜:|", "laterano":"☀", "aegir-iberia":"⌖", "sf-edition":"◎", "sagrada-gaudi":"✦", "vangogh-impasto":"✹", "seurat-pointillism":"◌", "dune-aeolian":"≈", "solaris-caustics":"◈" }[STATE.style] || "❖");
-const STYLE_LABELS = { persian:"ペルシア・イスファハン", hellenic:"古典ギリシャ・デルフォイ", sinosphere:"宋版・木版刊本", "ming-garden":"明清・蘇州園林", washi:"平安・和本と書院造", venetian:"ヴェネツィア古典活版", celtic:"中世ケルト・ケルズの書", mesopotamia:"バビロン・王立粘土板", british:"英国・ボドリアン革装本", german:"独逸・ライプツィヒ学術版", egypt:"古代エジプト・アレクサンドリア", mongol:"モンゴル・草原の伝統写本", islam:"イスラム黄金期・知恵の館", india:"古代インド・ナーランダ貝葉経", israel:"古代イスラエル・ソロモンの書庫", byzantine:"ビザンツ帝国・コンスタンティノープル", astrolabe:"天球儀・アストロラーベ測量術", mesoamerica:"マヤ・アステカ絵文書", tibetan:"チベット・雪山の紺紙経典", botanical:"19世紀・博物誌と植物図鑑", incunabula:"初期活版・インキュナブラ", "swiss-grid":"スイス・グリッド", "lone-trail":"孤星・軌道測量", "siracusa-carnival":"シラクーザ・カルネヴァーレ", "kjerag":"聖山イェラグ・カランド", "boreal-sami":"極北・サーミ", "leithanien":"高塔・リターニア", "laterano":"白亜・ラテラーノ", "aegir-iberia":"深海・エーギル", "sf-edition":"ハヤカワSF装丁・相変臨界", "sagrada-gaudi":"聖家族・ガウディの光堂", "vangogh-impasto":"ゴッホ・渦流インパスト", "seurat-pointillism":"スーラ・新印象派光学点描", "dune-aeolian":"デューン・風成砂紋パステル", "solaris-caustics":"ソラリス・二重太陽コースティクス" };
-let _mongolSupportCache = null;
-function supportsMongolianScript() {
-  if (_mongolSupportCache !== null) return _mongolSupportCache;
-  try {
-    const cv = document.createElement("canvas"); cv.width = 40; cv.height = 40;
-    const ctx = cv.getContext("2d");
-    const drawSig = ch => {
-      ctx.clearRect(0, 0, 40, 40);
-      ctx.font = '24px "Mongolian Baiti", "Noto Sans Mongolian", serif';
-      ctx.fillStyle = "#000"; ctx.fillText(ch, 4, 28);
-      return cv.toDataURL();
-    };
-    const sigTarget = drawSig("ᠠ"), sigNotdef = drawSig("\uFFFF"), sigBlank = drawSig(" ");
-    _mongolSupportCache = sigTarget !== sigNotdef && sigTarget !== sigBlank;
-  } catch { _mongolSupportCache = false; }
-  return _mongolSupportCache;
-}
+const dividerGlyph = () => ({ persian:"❖", hellenic:"△", sinosphere:"回", washi:"〰", byzantine:"✥", astrolabe:"⊕", tibetan:"◈", botanical:"❧", incunabula:"¶", "swiss-grid":"＋", "lone-trail":"∞", "siracusa-carnival":"♦", "kjerag":"◈", "boreal-sami":"✧", "leithanien":"|:⚜:|", "laterano":"☀", "aegir-iberia":"⌖", "sf-edition":"◎", "sagrada-gaudi":"✦", "vangogh-impasto":"✹", "seurat-pointillism":"◌", "dune-aeolian":"≈", "solaris-caustics":"◈" }[STATE.style] || "❖");
+const STYLE_LABELS = { persian:"ペルシア・イスファハン", hellenic:"古典ギリシャ・デルフォイ", sinosphere:"宋版・木版刊本", washi:"平安・和本と書院造", byzantine:"ビザンツ帝国・コンスタンティノープル", astrolabe:"天球儀・アストロラーベ測量術", tibetan:"チベット・雪山の紺紙経典", botanical:"19世紀・博物誌と植物図鑑", incunabula:"初期活版・インキュナブラ", "swiss-grid":"スイス・グリッド", "lone-trail":"孤星・軌道測量", "siracusa-carnival":"シラクーザ・カルネヴァーレ", "kjerag":"聖山イェラグ・カランド", "boreal-sami":"極北・サーミ", "leithanien":"高塔・リターニア", "laterano":"白亜・ラテラーノ", "aegir-iberia":"深海・エーギル", "sf-edition":"ハヤカワSF装丁・相変臨界", "sagrada-gaudi":"聖家族・ガウディの光堂", "vangogh-impasto":"ゴッホ・渦流インパスト", "seurat-pointillism":"スーラ・新印象派光学点描", "dune-aeolian":"デューン・風成砂紋パステル", "solaris-caustics":"ソラリス・二重太陽コースティクス" };
+const DEFAULT_STYLE_BRAND = { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cormorant Garamond", "Shippori Mincho", serif' };
 const STYLE_BRAND = {
   persian: { name:"آتنیوم", dir:"rtl", showLatinTag:true, canvasFont:'"Amiri", "Shippori Mincho", "Noto Serif JP", serif' },
   hellenic: { name:"ΑΘΗΝΑΙΟΝ", dir:"ltr", showLatinTag:true, canvasFont:'"Cinzel", "Zen Old Mincho", "Noto Serif JP", serif' },
   sinosphere: { name:"阿典閣", dir:"ltr", showLatinTag:true, canvasFont:'"Zen Old Mincho", "Shippori Mincho", "Noto Serif JP", serif' },
-  "ming-garden": { name:"雅典書院", dir:"ltr", showLatinTag:true, canvasFont:'"Klee One", "Shippori Mincho", "Noto Serif JP", serif' },
   washi: { name:"あてねうむ", dir:"ltr", showLatinTag:true, canvasFont:'"Yuji Syuku", "Shippori Mincho", "Noto Serif JP", serif' },
-  venetian: { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"IM Fell English", "Cormorant Garamond", serif' },
-  celtic: { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Uncial Antiqua", "EB Garamond", serif' },
-  mesopotamia: { name:"◂ ATHENAEUM ▸", dir:"ltr", showLatinTag:false, canvasFont:'"Cinzel Decorative", "Cinzel", serif' },
-  british: { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Playfair Display", "Shippori Mincho", serif' },
-  german: { name:"Athenaeum", dir:"ltr", showLatinTag:false, canvasFont:'"UnifrakturMaguntia", "Cinzel", serif' },
-  egypt: { name:"☥ ΑΘΗΝΑΙΟΝ ☥", dir:"ltr", showLatinTag:true, canvasFont:'"Cinzel", "Cormorant Garamond", "Noto Serif JP", serif' },
-  mongol: { name:"АТЕНЕУМ", traditional:"ᠠᠲᠧᠨᠧᠦᠮ", dir:"ltr", showLatinTag:true, canvasFont:'"Cormorant Garamond", "Zen Old Mincho", "Noto Serif JP", serif' },
-  islam: { name:"أثينيوم", dir:"rtl", showLatinTag:true, canvasFont:'"Amiri", "Shippori Mincho", "Noto Serif JP", serif' },
-  india: { name:"अथेनियम", dir:"ltr", showLatinTag:true, canvasFont:'"Noto Serif Devanagari", "Shippori Mincho", "Noto Serif JP", serif' },
-  israel: { name:"אתנאום", dir:"rtl", showLatinTag:true, canvasFont:'"Noto Serif Hebrew", "Zen Old Mincho", "Noto Serif JP", serif' },
   byzantine: { name:"ΑΘΗΝΑΙΟΝ", dir:"ltr", showLatinTag:true, canvasFont:'"Cinzel Decorative", "Cinzel", "Noto Serif JP", serif' },
   astrolabe: { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cinzel", "Cormorant Garamond", "Noto Serif JP", serif' },
-  mesoamerica: { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cinzel", "Zen Old Mincho", "Noto Serif JP", serif' },
   tibetan: { name:"ཨ་ཐེ་ནེ་འུམ", dir:"ltr", showLatinTag:true, canvasFont:'"Noto Serif Tibetan", "Zen Old Mincho", "Noto Serif JP", serif' },
   botanical: { name:"ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"Cormorant Garamond", "Shippori Mincho", serif' },
   incunabula: { name:"¶ ATHENAEUM", dir:"ltr", showLatinTag:false, canvasFont:'"IM Fell English", "EB Garamond", serif' },
@@ -107,13 +67,7 @@ const STYLE_BRAND = {
   "solaris-caustics": { name:"ATHENAEUM // SOLARIS", dir:"ltr", showLatinTag:false, canvasFont:'"IBM Plex Mono", "Shippori Mincho", monospace' }
 };
 function getStyleBrand(style) {
-  const b = STYLE_BRAND[style] || STYLE_BRAND.persian;
-  if (style === "mongol") {
-    return supportsMongolianScript()
-      ? { ...b, name:b.traditional, canvasFont:'"Mongolian Baiti", "Noto Sans Mongolian", "Cormorant Garamond", serif' }
-      : b;
-  }
-  return b;
+  return STYLE_BRAND[style] || DEFAULT_STYLE_BRAND;
 }
 
 function peakEmblemSvg(domainId, size = 16) {

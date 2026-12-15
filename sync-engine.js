@@ -10,7 +10,50 @@
 "use strict";
 
 const SYNC_LS_KEY = "athenaeum_gist_sync_v1";
+const TOMBSTONE_LS_KEY = "athenaeum_sync_tombstones_v1";
+const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const GIST_FILENAME = "athenaeum-library.json";
+
+function pruneTombstones(tb) {
+  const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+  const clean = { works: {}, questions: {} };
+  for (const kind of ["works", "questions"]) {
+    const src = (tb && tb[kind] && typeof tb[kind] === "object") ? tb[kind] : {};
+    for (const [id, iso] of Object.entries(src)) {
+      const ts = Date.parse(String(iso || ""));
+      if (id && !isNaN(ts) && ts >= cutoff) clean[kind][id] = new Date(ts).toISOString();
+    }
+  }
+  return clean;
+}
+
+function loadTombstones() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TOMBSTONE_LS_KEY) || "null");
+    return pruneTombstones(raw);
+  } catch {
+    return { works: {}, questions: {} };
+  }
+}
+
+let TOMBSTONES = loadTombstones();
+
+function saveTombstones(next = TOMBSTONES) {
+  TOMBSTONES = pruneTombstones(next);
+  try { localStorage.setItem(TOMBSTONE_LS_KEY, JSON.stringify(TOMBSTONES)); } catch {}
+}
+
+function recordTombstone(kind, id) {
+  if (!id || (kind !== "works" && kind !== "questions")) return;
+  TOMBSTONES[kind][String(id)] = new Date().toISOString();
+  saveTombstones(TOMBSTONES);
+}
+
+function clearTombstone(kind, id) {
+  if (!id || !TOMBSTONES[kind] || !TOMBSTONES[kind][String(id)]) return;
+  delete TOMBSTONES[kind][String(id)];
+  saveTombstones(TOMBSTONES);
+}
 
 let _autoTimer = null;
 let _isBusy = false;
@@ -81,6 +124,7 @@ async function fetchWithTimeout(url, opts = {}, ms = 18000) {
 }
 
 function buildLibraryPayload() {
+  TOMBSTONES = pruneTombstones(TOMBSTONES);
   return JSON.stringify({
     app: "ATHENAEUM",
     version: 3,
@@ -88,8 +132,37 @@ function buildLibraryPayload() {
     deviceId: CFG.deviceId,
     questions: (typeof STATE !== "undefined" && Array.isArray(STATE.questions)) ? STATE.questions : [],
     works: (typeof STATE !== "undefined" && Array.isArray(STATE.works)) ? STATE.works : [],
-    activityDates: (typeof STATE !== "undefined" && Array.isArray(STATE.activityDates)) ? STATE.activityDates : []
+    activityDates: (typeof STATE !== "undefined" && Array.isArray(STATE.activityDates)) ? STATE.activityDates : [],
+    deletedWorks: TOMBSTONES.works,
+    deletedQuestions: TOMBSTONES.questions
   }, null, 2);
+}
+
+async function fetchRemoteGistPayload(token, gistId) {
+  const res = await fetchWithTimeout(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+    method: "GET",
+    headers: gistHeaders(token)
+  });
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try { const j = await res.json(); if (j?.message) msg += ` (${j.message})`; } catch {}
+    throw new Error(msg);
+  }
+  const gist = await res.json();
+  const fileObj = gist?.files?.[GIST_FILENAME] || Object.values(gist?.files || {}).find(f => /\.json$/i.test(f?.filename || ""));
+  if (!fileObj) throw new Error("Gist 内に蔵書 JSON ファイルが見つかりません");
+  let text = fileObj.content || "";
+  if (fileObj.truncated && fileObj.raw_url) {
+    const rRaw = await fetchWithTimeout(fileObj.raw_url, {}, 18000);
+    if (!rRaw.ok) throw new Error(`RAW 取得失敗 (HTTP ${rRaw.status})`);
+    text = await rRaw.text();
+  }
+  return { gist, parsed: JSON.parse(text) };
+}
+
+function isoToMs(iso) {
+  const t = Date.parse(String(iso || ""));
+  return isNaN(t) ? 0 : t;
 }
 
 async function mergeIncomingLibrary(data) {
@@ -98,21 +171,82 @@ async function mergeIncomingLibrary(data) {
   }
   const inQ = Array.isArray(data.questions) ? data.questions : [];
   const inW = Array.isArray(data.works) ? data.works : (Array.isArray(data) ? data : []);
-  let aq = 0, aw = 0, uw = 0;
-  const qSet = new Set(STATE.questions.map(q => q.id));
+  const remDelW = (data && data.deletedWorks && typeof data.deletedWorks === "object") ? data.deletedWorks : {};
+  const remDelQ = (data && data.deletedQuestions && typeof data.deletedQuestions === "object") ? data.deletedQuestions : {};
+
+  // 1. Merge remote tombstones into local tombstones (newest deletion timestamp wins)
+  for (const [id, iso] of Object.entries(remDelW)) {
+    if (isoToMs(iso) > isoToMs(TOMBSTONES.works[id])) TOMBSTONES.works[id] = iso;
+  }
+  for (const [id, iso] of Object.entries(remDelQ)) {
+    if (isoToMs(iso) > isoToMs(TOMBSTONES.questions[id])) TOMBSTONES.questions[id] = iso;
+  }
+  saveTombstones(TOMBSTONES);
+
+  let aq = 0, uq = 0, aw = 0, uw = 0, dw = 0, dq = 0;
 
   _isPulling = true;
   try {
-    for (const q of inQ) {
-      if (q?.id && q.title && !qSet.has(q.id)) {
-        await saveQuestion(q);
-        qSet.add(q.id);
-        aq++;
+    // 2. Apply work & question tombstones to existing local records
+    for (const [id, delIso] of Object.entries(TOMBSTONES.works)) {
+      const ex = STATE.works.find(x => x.id === id);
+      if (ex && isoToMs(delIso) > Math.max(isoToMs(ex.updatedAt), isoToMs(ex.createdAt))) {
+        if (typeof deleteWork === "function") {
+          await deleteWork(id);
+        } else {
+          STATE.works = STATE.works.filter(x => x.id !== id);
+        }
+        dw++;
       }
     }
+    for (const [id, delIso] of Object.entries(TOMBSTONES.questions)) {
+      const exQ = STATE.questions.find(x => x.id === id);
+      if (exQ && isoToMs(delIso) > Math.max(isoToMs(exQ.updatedAt), isoToMs(exQ.createdAt))) {
+        if (typeof deleteQuestion === "function") {
+          await deleteQuestion(id);
+        } else {
+          STATE.questions = STATE.questions.filter(x => x.id !== id);
+          if (typeof idbDelete === "function") { try { await idbDelete("questions", id); } catch {} }
+        }
+        dq++;
+      }
+    }
+
+    // 3. Merge incoming questions (add new + update existing if newer)
+    const qMap = new Map(STATE.questions.map(q => [q.id, q]));
+    for (const q of inQ) {
+      if (!q?.id || !q.title) continue;
+      const qTime = Math.max(isoToMs(q.updatedAt), isoToMs(q.createdAt));
+      const delTime = isoToMs(TOMBSTONES.questions[q.id]);
+      if (delTime && delTime >= qTime) continue;
+      if (delTime && qTime > delTime) clearTombstone("questions", q.id);
+
+      const exQ = qMap.get(q.id);
+      if (!exQ) {
+        await saveQuestion(q);
+        qMap.set(q.id, q);
+        aq++;
+      } else {
+        const exTime = Math.max(isoToMs(exQ.updatedAt), isoToMs(exQ.createdAt));
+        const changed = (q.title !== exQ.title) || ((q.desc || "") !== (exQ.desc || "")) || ((q.domain || "") !== (exQ.domain || ""));
+        if (changed && qTime > exTime) {
+          const mergedQ = { ...exQ, ...q, id: exQ.id };
+          await saveQuestion(mergedQ);
+          qMap.set(q.id, mergedQ);
+          uq++;
+        }
+      }
+    }
+
+    // 4. Merge incoming works (add new + field-level & marginalia/aporia union merge)
     for (const rawW of inW) {
       if (!rawW?.title) continue;
       const w = typeof normalizeWork === "function" ? normalizeWork({ ...rawW }) : { ...rawW };
+      const wTime = Math.max(isoToMs(w.updatedAt), isoToMs(w.createdAt));
+      const delTime = w.id ? isoToMs(TOMBSTONES.works[w.id]) : 0;
+      if (delTime && delTime >= wTime) continue;
+      if (delTime && wTime > delTime) clearTombstone("works", w.id);
+
       const ex = STATE.works.find(x => x.id === w.id || (typeof normKey === "function" && normKey(x.title, x.author) === normKey(w.title, w.author)));
       if (ex) {
         const mergedMarg = [...(ex.marginalia || [])];
@@ -142,7 +276,7 @@ async function mergeIncomingLibrary(data) {
   } finally {
     _isPulling = false;
   }
-  return { aq, aw, uw };
+  return { aq, uq, aw, uw, dw, dq };
 }
 
 async function pushToGist({ silent = false } = {}) {
@@ -156,8 +290,32 @@ async function pushToGist({ silent = false } = {}) {
   _statusMsg = "クラウドへ保存中……";
   refreshPanelIfMounted();
   try {
-    const content = buildLibraryPayload();
     const isCreate = !(CFG.gistId || "").trim();
+    let mergedBeforePush = false;
+
+    // Pull-before-Push ガード: 他端末が先に更新していたら自動で統合してから保存（上書き消失を防止）
+    if (!isCreate) {
+      try {
+        const { gist, parsed } = await fetchRemoteGistPayload(token, CFG.gistId.trim());
+        const remoteUpd = gist?.updated_at || "";
+        const localRef = CFG.lastRemoteUpdatedAt || CFG.lastSyncedAt || "";
+        if (remoteUpd && (!localRef || isoToMs(remoteUpd) > isoToMs(localRef))) {
+          _statusMsg = "他端末の更新を検出・自動統合中……";
+          refreshPanelIfMounted();
+          await mergeIncomingLibrary(parsed);
+          CFG.lastRemoteUpdatedAt = remoteUpd;
+          mergedBeforePush = true;
+          if (typeof switchRoom === "function" && typeof STATE !== "undefined") {
+            switchRoom(STATE.room, false);
+          }
+        }
+      } catch (preErr) {
+        // 404等の致命エラーのみ伝播し、一時的な解析不可時はそのまま上書き継続
+        if (/HTTP (401|403|404)/.test(String(preErr?.message || ""))) throw preErr;
+      }
+    }
+
+    const content = buildLibraryPayload();
     const url = isCreate
       ? "https://api.github.com/gists"
       : `https://api.github.com/gists/${encodeURIComponent(CFG.gistId.trim())}`;
@@ -181,9 +339,13 @@ async function pushToGist({ silent = false } = {}) {
     CFG.lastRemoteUpdatedAt = data?.updated_at || CFG.lastSyncedAt;
     saveSyncCfg(CFG);
     if (typeof markBackupExported === "function") markBackupExported();
-    _statusMsg = isCreate ? "非公開 Gist を作成し同期しました" : "クラウドへ保存しました";
+    _statusMsg = isCreate
+      ? "非公開 Gist を作成し同期しました"
+      : (mergedBeforePush ? "他端末の更新を統合してクラウドへ保存しました" : "クラウドへ保存しました");
     if (!silent && typeof toast === "function") {
-      toast(isCreate ? `☁ 非公開 Gist を作成して同期しました（ID: ${CFG.gistId.slice(0, 8)}…）` : "☁ 蔵書台帳を GitHub Gist へ保存しました");
+      toast(isCreate
+        ? `☁ 非公開 Gist を作成して同期しました（ID: ${CFG.gistId.slice(0, 8)}…）`
+        : (mergedBeforePush ? "☁ 他端末の更新を統合してクラウドへ保存しました" : "☁ 蔵書台帳を GitHub Gist へ保存しました"));
     }
     return true;
   } catch (e) {
@@ -208,33 +370,16 @@ async function pullFromGist({ silent = false } = {}) {
   _statusMsg = "クラウドから取得中……";
   refreshPanelIfMounted();
   try {
-    const res = await fetchWithTimeout(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
-      method: "GET",
-      headers: gistHeaders(token)
-    });
-    if (!res.ok) {
-      let msg = `HTTP ${res.status}`;
-      try { const j = await res.json(); if (j?.message) msg += ` (${j.message})`; } catch {}
-      throw new Error(msg);
-    }
-    const gist = await res.json();
-    const fileObj = gist?.files?.[GIST_FILENAME] || Object.values(gist?.files || {}).find(f => /\.json$/i.test(f?.filename || ""));
-    if (!fileObj) throw new Error("Gist 内に蔵書 JSON ファイルが見つかりません");
-
-    let text = fileObj.content || "";
-    if (fileObj.truncated && fileObj.raw_url) {
-      const rRaw = await fetchWithTimeout(fileObj.raw_url, {}, 18000);
-      if (!rRaw.ok) throw new Error(`RAW 取得失敗 (HTTP ${rRaw.status})`);
-      text = await rRaw.text();
-    }
-    const parsed = JSON.parse(text);
-    const { aq, aw, uw } = await mergeIncomingLibrary(parsed);
+    const { gist, parsed } = await fetchRemoteGistPayload(token, gistId);
+    const { aq, uq, aw, uw, dw, dq } = await mergeIncomingLibrary(parsed);
     CFG.lastSyncedAt = new Date().toISOString();
     CFG.lastRemoteUpdatedAt = gist?.updated_at || CFG.lastSyncedAt;
     saveSyncCfg(CFG);
-    _statusMsg = `統合完了（新規+${aw} / 更新${uw} / 問い+${aq}）`;
+    const delPart = (dw + dq) > 0 ? ` / 削除${dw + dq}` : "";
+    const qPart = uq > 0 ? ` / 問い+${aq}・更新${uq}` : ` / 問い+${aq}`;
+    _statusMsg = `統合完了（新規+${aw} / 更新${uw}${qPart}${delPart}）`;
     if (!silent && typeof toast === "function") {
-      toast(`☁ クラウド統合完了：新規 +${aw} 件 / 更新 ${uw} 件 / 問い +${aq} 件`, 4200);
+      toast(`☁ クラウド統合完了：新規 +${aw} 件 / 更新 ${uw} 件${qPart}${delPart}`, 4200);
     }
     if (typeof switchRoom === "function" && typeof STATE !== "undefined") {
       switchRoom(STATE.room, false);
@@ -779,13 +924,19 @@ function renderSyncPanel(container) {
   }
 }
 
-// 既存の saveWork / saveQuestion / deleteWork を非破壊ラップして自動同期トリガーを接続
+// 既存の saveWork / saveQuestion / deleteWork / deleteQuestion を非破壊ラップして自動同期＆削除記録を接続
 function hookPersistenceForAutoSync() {
-  ["saveWork", "saveQuestion", "deleteWork"].forEach(fnName => {
+  ["saveWork", "saveQuestion", "deleteWork", "deleteQuestion"].forEach(fnName => {
     const orig = window[fnName];
     if (typeof orig !== "function" || orig.__athSyncWrapped) return;
     const wrapped = async function (...args) {
       const res = await orig.apply(this, args);
+      if (!_isPulling) {
+        if (fnName === "deleteWork" && args[0]) recordTombstone("works", typeof args[0] === "object" ? args[0].id : args[0]);
+        else if (fnName === "deleteQuestion" && args[0]) recordTombstone("questions", typeof args[0] === "object" ? args[0].id : args[0]);
+        else if (fnName === "saveWork" && args[0]?.id) clearTombstone("works", args[0].id);
+        else if (fnName === "saveQuestion" && args[0]?.id) clearTombstone("questions", args[0].id);
+      }
       scheduleAutoPush();
       return res;
     };
