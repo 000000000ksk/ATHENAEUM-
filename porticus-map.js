@@ -617,6 +617,14 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
               .filter(o => o.d <= 24 / STATE.mapZoom)
               .sort((a, b) => a.d - b.d)
               .map(o => o.id);
+            window.ATH_SOUND?.play("pin", { alt: w.altitude || 600 });
+            const rWrap = wrap.getBoundingClientRect();
+            const rip = document.createElement("span");
+            rip.className = "map-tap-ripple";
+            rip.style.left = `${(e.clientX - rWrap.left).toFixed(1)}px`;
+            rip.style.top = `${(e.clientY - rWrap.top).toFixed(1)}px`;
+            wrap.appendChild(rip);
+            setTimeout(() => rip.remove(), 560);
             handleMapPinTap(w.id, nearby);
           }
           lastTapTime = 0;

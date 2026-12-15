@@ -1082,3 +1082,154 @@ html body.view-sp .folio-art-layer .art-math-plate {
     font-size: 12px;
   }
 }
+
+/* === V20_CONSTELLATION_SOUND_AND_FEEDBACK === */
+.map-zoom-hud .mzh-constellation {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-family: var(--font-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.1s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.map-zoom-hud .mzh-constellation.is-on {
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent);
+}
+.map-zoom-hud .mzh-constellation:active { transform: scale(0.93); }
+.map-zoom-hud .mzh-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--rule-strong);
+  margin: 0 2px;
+  opacity: 0.65;
+}
+
+@media (max-width: 780px), (pointer: coarse) {
+  .map-zoom-hud .mzh-constellation {
+    height: 36px;
+    padding: 0 11px;
+    font-size: 11.5px;
+  }
+}
+
+/* Expanding golden survey ripple on 2D/3D pin tap */
+.map-tap-ripple {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--gold) 50%, transparent);
+  pointer-events: none;
+  z-index: 8;
+  animation: athMapRipple 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes athMapRipple {
+  0%   { transform: scale(0.5); opacity: 0.92; }
+  100% { transform: scale(3.4); opacity: 0; }
+}
+
+/* Tactile button & loupe micro-transitions */
+.tab-chip, .util-btn, .btn {
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+.tab-chip:active, .util-btn:active, .btn:active {
+  transform: scale(0.96);
+}
+#btnTopSound.is-amb-on {
+  border-color: var(--gold);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--gold) 16%, var(--folio));
+}
+
+/* Sound & Ambience Popover */
+.sound-popover {
+  position: fixed;
+  z-index: 1200;
+  width: 268px;
+  padding: 12px 14px;
+  background: var(--folio);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  border-radius: 4px;
+  font-family: var(--font-ui, sans-serif);
+  font-size: 12px;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sound-popover.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.sound-popover .sp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.sound-popover .sp-prof {
+  font-size: 10.5px;
+  color: var(--gold);
+  font-weight: 600;
+}
+.sound-popover .sp-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  cursor: pointer;
+}
+.sound-popover .sp-vol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--rule);
+}
+.sound-popover .sp-vol input[type="range"] {
+  width: 100%;
+  accent-color: var(--gold);
+}
+.sound-popover .sp-demos {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+.sound-popover .sp-demos button {
+  flex: 1 1 auto;
+  padding: 4px 6px;
+  font-size: 11px;
+  background: var(--desk);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.sound-popover .sp-demos button:hover {
+  border-color: var(--gold);
+}
