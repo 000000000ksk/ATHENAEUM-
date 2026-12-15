@@ -2350,9 +2350,9 @@ function drawPortolanPlate(ctx, pal, variant) {
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.lineTo(rx, ry); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
   };
-  drawStarTier(16, 62, 16, Math.PI / 16, rgba(pal.inkFaint, 0.32), rgba(pal.gold, 0.14));
-  drawStarTier(8,  92, 22, Math.PI / 8,  rgba(pal.gold, 0.52), rgba(pal.ink, 0.10));
-  drawStarTier(4, 122, 24, -Math.PI / 2, rgba(pal.ink, 0.72), rgba(pal.accent, 0.24));
+  drawStarTier(16, 62, 16, Math.PI / 16, rgba(pal.inkFaint, 0.16), rgba(pal.gold, 0.08));
+  drawStarTier(8,  92, 22, Math.PI / 8,  rgba(pal.gold, 0.26), rgba(pal.ink, 0.06));
+  drawStarTier(4, 122, 24, -Math.PI / 2, rgba(pal.ink, 0.34), rgba(pal.accent, 0.14));
 
   // Center jewel
   ctx.fillStyle = rgba(pal.seal || pal.accent, 0.88);
@@ -2468,8 +2468,9 @@ function renderMathPlateDataUrl(modelId, variant, pal, finish, seed) {
     for (let i = 3; i < d.length; i += 4) {
       const a = d[i];
       if (a > 0) {
-        const boosted = Math.pow(a / 255, 0.76) * 326;
-        d[i] = boosted > 255 ? 255 : (boosted | 0);
+        const u = a / 255;
+        const boosted = (Math.pow(u, 0.84) * 0.74 + u * 0.08) * 255;
+        d[i] = boosted > 205 ? 205 : (boosted | 0);
       }
     }
     ctx.putImageData(imgData, 0, 0);
