@@ -955,19 +955,25 @@ function renderBird3dMap(pool, activeWork, targetWrapId = "birdSvgWrap", canvasI
           const rect = canvas.getBoundingClientRect();
           const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
           const hits = ctrl.pts
-            .map(o => ({ id: o.id, d: Math.hypot(o.x - cx, o.y - cy), z: o.z, hidden: o.hidden }))
+            .map(o => ({ id: o.id, ids: o.ids, isCluster: Boolean(o.isCluster), x: o.x, y: o.y, d: Math.hypot(o.x - cx, o.y - cy), z: o.z, hidden: o.hidden }))
             .filter(o => o.d <= 26)
             .sort((a, b) => (a.hidden ? 1 : 0) - (b.hidden ? 1 : 0) || (a.d + a.z * 5) - (b.d + b.z * 5));
           if (hits.length) {
-            const tw = typeof getWorkById === "function" ? getWorkById(hits[0].id) : null;
-            window.ATH_SOUND?.play("pin", { alt: tw?.altitude || 600 });
+            const topHit = hits[0];
+            const tw = typeof getWorkById === "function" ? getWorkById(topHit.id) : null;
+            window.ATH_SOUND?.play("pin", { alt: tw?.altitude || 750 });
             const rip = document.createElement("span");
             rip.className = "map-tap-ripple";
-            rip.style.left = `${hits[0].x.toFixed(1)}px`;
-            rip.style.top = `${hits[0].y.toFixed(1)}px`;
+            rip.style.left = `${topHit.x.toFixed(1)}px`;
+            rip.style.top = `${topHit.y.toFixed(1)}px`;
             wrap.appendChild(rip);
             setTimeout(() => rip.remove(), 560);
-            handleMapPinTap(hits[0].id, hits.map(h => h.id));
+            if (topHit.isCluster && Array.isArray(topHit.ids) && topHit.ids.length) {
+              if (STATE.mapZoom < 2.05) ctrl.zoomTo(Math.min(MAX_BZ, Math.max(STATE.mapZoom * 1.55, 1.95)), true);
+              handleMapPinTap(topHit.ids[0], topHit.ids.slice(0, 6));
+            } else {
+              handleMapPinTap(topHit.id, hits.flatMap(h => h.ids || [h.id]));
+            }
             lastTapTime = 0;
           } else if (now - lastTapTime < 310 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 34) {
             if (STATE.mapZoom < 1.45) ctrl.zoomTo(1.85, true);
@@ -1233,11 +1239,13 @@ function drawBird3dCanvas(ctrl) {
   }
   pinList.sort((a, b) => b.pt.z - a.pt.z);
 
-  // 2-pass gentle screen-space de-clumping for visible pins to prevent pile-ups on mobile
+  // 2-pass gentle screen-space de-clumping (for moderate counts) & O(N) clustering (for dense libraries)
   const visPins = pinList.filter(p => !p.hidden && (!focusRidge || p.ridgeMatch || p.isAct));
+  const curZoom = Math.max(0.65, Number(STATE.mapZoom) || 1.0);
+  const use3dCluster = visPins.length >= 26 && curZoom < 2.15;
   const minPinSep = isCompact ? 7.8 : 8.8;
   const maxDrift = isCompact ? 5.8 : 4.8;
-  if (!lod && visPins.length > 1) {
+  if (!lod && !use3dCluster && visPins.length > 1 && visPins.length <= 120) {
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < visPins.length; i++) {
         const a = visPins[i];
@@ -1286,9 +1294,8 @@ function drawBird3dCanvas(ctrl) {
     ctx.restore();
   }
 
-  for (let k = 0; k < pinList.length; k++) {
-    const { w, pt, basePt, hidden, isAct, ridgeMatch, dx, dy } = pinList[k];
-    if (hidden) continue;
+  const drawSinglePin3d = (item) => {
+    const { w, pt, basePt, isAct, ridgeMatch, dx, dy } = item;
     ctrl.pts.push({ id: w.id, x: dx, y: dy, z: pt.z, hidden: false });
     const inPool = poolIds.has(w.id);
     const st = normalizeStatus(w.status);
@@ -1301,7 +1308,6 @@ function drawBird3dCanvas(ctrl) {
 
     ctx.save();
     ctx.globalAlpha = depthAlpha;
-    // Subtle vertical survey stem for active or pinned works
     if ((isAct || w.pinned) && Math.hypot(dx - basePt.x, dy - basePt.y) > 4) {
       ctx.strokeStyle = isAct ? seal : gold;
       ctx.lineWidth = 1;
@@ -1334,6 +1340,96 @@ function drawBird3dCanvas(ctrl) {
       ctx.lineWidth = strokeW; ctx.stroke();
     }
     ctx.restore();
+  };
+
+  if (!use3dCluster) {
+    for (let k = 0; k < pinList.length; k++) {
+      if (!pinList[k].hidden) drawSinglePin3d(pinList[k]);
+    }
+  } else {
+    const clusterPx = Math.max(12, (isCompact ? 19 : 23) / Math.max(0.85, curZoom));
+    const cellSize = clusterPx;
+    const gridMap = new Map();
+    const clusters3d = [];
+    const standalone3d = [];
+
+    for (let k = 0; k < pinList.length; k++) {
+      const item = pinList[k];
+      if (item.hidden) continue;
+      if (item.isAct || item.w.pinned) {
+        standalone3d.push(item);
+        continue;
+      }
+      const gx = Math.floor(item.dx / cellSize);
+      const gy = Math.floor(item.dy / cellSize);
+      let joined = null;
+      for (let ox = -1; ox <= 1 && !joined; ox++) {
+        for (let oy = -1; oy <= 1 && !joined; oy++) {
+          const bucket = gridMap.get(`${gx + ox},${gy + oy}`);
+          if (!bucket) continue;
+          for (let bi = 0; bi < bucket.length; bi++) {
+            const cl = bucket[bi];
+            if (cl.ridgeMatch !== item.ridgeMatch) continue;
+            if (Math.hypot(cl.cx - item.dx, cl.cy - item.dy) <= clusterPx) {
+              joined = cl;
+              break;
+            }
+          }
+        }
+      }
+      if (joined) {
+        const n = joined.items.length;
+        joined.cx = (joined.cx * n + item.dx) / (n + 1);
+        joined.cy = (joined.cy * n + item.dy) / (n + 1);
+        joined.zSum += item.pt.z;
+        joined.items.push(item);
+        if (poolIds.has(item.w.id)) joined.inPoolCount++;
+      } else {
+        const cl = {
+          cx: item.dx, cy: item.dy, zSum: item.pt.z,
+          ridgeMatch: item.ridgeMatch,
+          items: [item],
+          inPoolCount: poolIds.has(item.w.id) ? 1 : 0
+        };
+        clusters3d.push(cl);
+        const key = `${gx},${gy}`;
+        if (!gridMap.has(key)) gridMap.set(key, []);
+        gridMap.get(key).push(cl);
+      }
+    }
+
+    for (let c = 0; c < clusters3d.length; c++) {
+      const cl = clusters3d[c];
+      if (cl.items.length === 1) {
+        drawSinglePin3d(cl.items[0]);
+        continue;
+      }
+      const count = cl.items.length;
+      const avgZ = cl.zSum / count;
+      const ids = cl.items.map(it => it.w.id);
+      ctrl.pts.push({ id: ids[0], ids, isCluster: true, x: cl.cx, y: cl.cy, z: avgZ, hidden: false });
+      const r = (isCompact ? 6.8 : 7.8) + Math.min(4.6, Math.log2(count) * 1.7);
+      const ringCol = cl.inPoolCount > 0 ? activeRingCol : gold;
+      const alpha = (cl.ridgeMatch ? Math.max(0.74, Math.min(1, 0.96 - avgZ * 0.2)) : 0.24);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = ringCol; ctx.lineWidth = 0.9; ctx.setLineDash([2.4, 1.8]);
+      ctx.beginPath(); ctx.arc(cl.cx, cl.cy, r + 2.6, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = mapBg;
+      ctx.strokeStyle = ringCol; ctx.lineWidth = 1.65;
+      ctx.beginPath(); ctx.arc(cl.cx, cl.cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.font = `700 ${count >= 10 ? (isCompact ? 8.5 : 9.2) : (isCompact ? 9.2 : 10)}px "IBM Plex Mono", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(count), cl.cx, cl.cy + 0.5);
+      ctx.restore();
+    }
+
+    for (let i = 0; i < standalone3d.length; i++) {
+      drawSinglePin3d(standalone3d[i]);
+    }
   }
 
   // LAYER 4: Peak markers & wide-clearance 2D collision-avoided haloed labels

@@ -195,7 +195,7 @@ function handleMapPinTap(workId, nearbyIds = []) {
     return;
   }
   STATE.loupeWorkId = w.id;
-  STATE.loupeNearby = nearbyIds.length ? nearbyIds.slice(0, 4) : [w.id];
+  STATE.loupeNearby = nearbyIds.length ? nearbyIds.slice(0, 6) : [w.id];
   selectWorkOnAtlas(w.id, { direct: true });
   renderMapLoupe("mapLoupeSlot");
   if (STATE.mapExpanded) renderExpandedMap();
@@ -255,6 +255,91 @@ function resetPlanViewSmooth(targetWrapId) {
   return handled;
 }
 
+
+function buildPlanPinLayerHtml(pool, activeWork, zoom) {
+  const poolSet = new Set(pool.map(x => x.id));
+  const activeId = activeWork?.id || "";
+  const loupeId = STATE.loupeWorkId || "";
+  const focusRidge = STATE.ridgeFocus || "";
+  const works = STATE.works || [];
+  const z = Math.max(1.0, Number(zoom) || 1.0);
+  const useCluster = works.length >= 26 && z < 2.35;
+  const clusterR = Math.max(10, 22 / z);
+
+  if (!useCluster) {
+    let out = "";
+    works.forEach(w => {
+      out += renderPlotDot(w.x, w.y, w, activeId === w.id || loupeId === w.id, poolSet.has(w.id), "data-map-work");
+    });
+    return out;
+  }
+
+  const standalone = [];
+  const candidates = [];
+  for (let i = 0; i < works.length; i++) {
+    const w = works[i];
+    const isAct = activeId === w.id || loupeId === w.id;
+    if (isAct || w.pinned) standalone.push({ w, isAct });
+    else candidates.push(w);
+  }
+
+  // Greedy spatial clustering grouped by ridge focus visibility
+  const clusters = [];
+  for (let i = 0; i < candidates.length; i++) {
+    const w = candidates[i];
+    const wx = Number(w.x) || 0, wy = Number(w.y) || 0;
+    const ridgeMatch = !focusRidge || w.domain === focusRidge;
+    let joined = false;
+    for (let c = 0; c < clusters.length; c++) {
+      const cl = clusters[c];
+      if (cl.ridgeMatch !== ridgeMatch) continue;
+      if (Math.hypot(cl.cx - wx, cl.cy - wy) <= clusterR) {
+        const n = cl.items.length;
+        cl.cx = (cl.cx * n + wx) / (n + 1);
+        cl.cy = (cl.cy * n + wy) / (n + 1);
+        cl.items.push(w);
+        if (poolSet.has(w.id)) cl.inPoolCount++;
+        joined = true;
+        break;
+      }
+    }
+    if (!joined) {
+      clusters.push({ cx: wx, cy: wy, ridgeMatch, items: [w], inPoolCount: poolSet.has(w.id) ? 1 : 0 });
+    }
+  }
+
+  let out = "";
+  const scaleInv = Math.max(0.58, Math.min(1.0, 1 / Math.sqrt(z)));
+  for (let c = 0; c < clusters.length; c++) {
+    const cl = clusters[c];
+    if (cl.items.length === 1) {
+      const w = cl.items[0];
+      out += renderPlotDot(w.x, w.y, w, false, poolSet.has(w.id), "data-map-work");
+      continue;
+    }
+    const dimmed = !cl.ridgeMatch;
+    const count = cl.items.length;
+    const r = (7.2 + Math.min(4.8, Math.log2(count) * 1.9)) * scaleInv;
+    const ringCol = cl.inPoolCount > 0 ? "var(--accent)" : "var(--gold)";
+    const idsAttr = cl.items.map(x => x.id).join(",");
+    const minAlt = Math.min(...cl.items.map(x => Number(x.altitude) || 0));
+    const maxAlt = Math.max(...cl.items.map(x => Number(x.altitude) || 0));
+    const fSize = (count >= 10 ? 7.6 : 8.4) * scaleInv;
+    out += `<g class="map-cluster-pin" opacity="${dimmed ? 0.24 : 0.96}" style="cursor:pointer" data-map-cluster="${esc(idsAttr)}" data-cluster-alt="${minAlt}-${maxAlt}">` +
+      `<circle cx="${cl.cx.toFixed(1)}" cy="${cl.cy.toFixed(1)}" r="${(r + 2.4 * scaleInv).toFixed(1)}" fill="none" stroke="${ringCol}" stroke-width="${(0.85 * scaleInv).toFixed(2)}" stroke-dasharray="2.4,1.8" opacity=".75" pointer-events="none"/>` +
+      `<circle cx="${cl.cx.toFixed(1)}" cy="${cl.cy.toFixed(1)}" r="${r.toFixed(1)}" fill="var(--map-bg)" stroke="${ringCol}" stroke-width="${(1.55 * scaleInv).toFixed(2)}" pointer-events="none"/>` +
+      `<text x="${cl.cx.toFixed(1)}" y="${(cl.cy + fSize * 0.36).toFixed(1)}" text-anchor="middle" fill="var(--ink)" font-size="${fSize.toFixed(1)}" font-weight="700" font-family="var(--font-mono)" pointer-events="none">${count}</text>` +
+      `<circle cx="${cl.cx.toFixed(1)}" cy="${cl.cy.toFixed(1)}" r="${Math.max(15, r + 6).toFixed(1)}" fill="transparent" data-map-cluster="${esc(idsAttr)}" data-cluster-alt="${minAlt}-${maxAlt}"/>` +
+      `</g>`;
+  }
+
+  for (let i = 0; i < standalone.length; i++) {
+    const { w, isAct } = standalone[i];
+    out += renderPlotDot(w.x, w.y, w, isAct, poolSet.has(w.id), "data-map-work");
+  }
+  return out;
+}
+
 function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "planMapSvg") {
   const wrap = $(targetWrapId); if (!wrap) return;
   const tol = STATE.bandTol, targetAlt = STATE.altitude;
@@ -298,8 +383,8 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   if (dBandMinor) svg += `<path d="${dBandMinor}" fill="none" stroke="${isLoneMap?"#111312":"var(--accent-line)"}" stroke-width="${isLoneMap?0.82:0.72}" opacity="${isLoneMap?0.88:0.80}" pointer-events="none"/>`;
   if (dBandIndex) svg += `<path d="${dBandIndex}" fill="none" stroke="${isLoneMap?"#111312":"var(--accent-line)"}" stroke-width="${isLoneMap?1.75:1.65}" opacity="${isLoneMap?0.92:0.84}" pointer-events="none"/>`;
   if (dExact) svg += `<path d="${dExact}" fill="none" stroke="${isLoneMap?"#f29100":"var(--accent)"}" stroke-width="${isLoneMap?2.9:2.3}" opacity="${isLoneMap?1:0.98}" pointer-events="none"/>`;
-  // 3. Book pins (drawn beneath peak halos so peak names always remain readable)
-  STATE.works.forEach(w => { svg += renderPlotDot(w.x, w.y, w, activeWork?.id === w.id || STATE.loupeWorkId === w.id, pool.some(x => x.id === w.id), "data-map-work"); });
+  // 3. Book pins & zoom-adaptive clusters (drawn beneath peak halos so peak names always remain readable)
+  svg += `<g id="${svgId}_pins">${buildPlanPinLayerHtml(pool, activeWork, STATE.mapZoom)}</g>`;
   // 4. All 6 Peaks with uniform clarity & background halo
   const haloStyle = 'paint-order:stroke;stroke:var(--map-bg);stroke-width:4px;stroke-linejoin:round';
   PARNASSUS_PEAKS.forEach(p => {
@@ -369,12 +454,45 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
     return { x: c.vx + ux * c.cw, y: c.vy + uy * c.ch, ux, uy, scale };
   };
 
+  let lastClusterBucket = Math.round(STATE.mapZoom * 4);
+  const bindPinTooltips = () => {
+    if (!tip) return;
+    wrap.querySelectorAll("[data-map-work]").forEach(el => {
+      const w = getWorkById(el.dataset.mapWork);
+      el.addEventListener("pointerenter", () => {
+        if (!w) return;
+        tip.innerHTML = `<span><strong>${esc(w.title)}</strong>（${esc(w.status)}）</span><span class="numeral" style="color:var(--gold)">${fmtAlt(w.altitude)}</span>`;
+        tip.classList.add("show");
+      });
+      el.addEventListener("pointerleave", () => tip.classList.remove("show"));
+    });
+    wrap.querySelectorAll("[data-map-cluster]").forEach(el => {
+      el.addEventListener("pointerenter", () => {
+        const ids = String(el.dataset.mapCluster || "").split(",").filter(Boolean);
+        const altRng = el.dataset.clusterAlt || "";
+        tip.innerHTML = `<span><strong>${ids.length} 件の蔵書クラスター</strong>（タップで展開）</span><span class="numeral" style="color:var(--gold)">${altRng ? altRng + "m" : ""}</span>`;
+        tip.classList.add("show");
+      });
+      el.addEventListener("pointerleave", () => tip.classList.remove("show"));
+    });
+  };
+  const refreshClusterLayerIfNeeded = () => {
+    const bucket = Math.round(STATE.mapZoom * 4);
+    if (bucket === lastClusterBucket) return;
+    lastClusterBucket = bucket;
+    const pinGroup = $(`${svgId}_pins`);
+    if (pinGroup && STATE.works.length >= 26) {
+      pinGroup.innerHTML = buildPlanPinLayerHtml(pool, activeWork, STATE.mapZoom);
+      bindPinTooltips();
+    }
+  };
   const applyViewBox = () => {
     const c = clampPan(STATE.mapZoom, STATE.mapPanX, STATE.mapPanY);
     STATE.mapPanX = c.panX;
     STATE.mapPanY = c.panY;
     mapEl.setAttribute("viewBox", `${c.vx.toFixed(2)} ${c.vy.toFixed(2)} ${c.cw.toFixed(2)} ${c.ch.toFixed(2)}`);
     if (readoutEl) readoutEl.textContent = `${STATE.mapZoom.toFixed(1)}×`;
+    refreshClusterLayerIfNeeded();
   };
 
   const ctrl = {
@@ -470,18 +588,8 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   };
   PLAN_CONTROLLERS.set(targetWrapId, ctrl);
 
-  // Hover tooltips for pins (desktop)
-  if (tip) {
-    wrap.querySelectorAll("[data-map-work]").forEach(el => {
-      const w = getWorkById(el.dataset.mapWork);
-      el.addEventListener("pointerenter", () => {
-        if (!w) return;
-        tip.innerHTML = `<span><strong>${esc(w.title)}</strong>（${esc(w.status)}）</span><span class="numeral" style="color:var(--gold)">${fmtAlt(w.altitude)}</span>`;
-        tip.classList.add("show");
-      });
-      el.addEventListener("pointerleave", () => tip.classList.remove("show"));
-    });
-  }
+  // Hover tooltips for pins & clusters (desktop)
+  bindPinTooltips();
 
   // HUD button handlers (stop propagation so map pan never triggers)
   hud.addEventListener("pointerdown", e => e.stopPropagation());
@@ -496,7 +604,7 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   // Multi-touch pointer engine: 1-finger pan + inertia, 2-finger pinch-zoom + pan, tap-to-pin, double-tap zoom
   const pointers = new Map();
   let gestureMode = "none"; // "single" | "pinch"
-  let downX = 0, downY = 0, downTime = 0, downPinId = "";
+  let downX = 0, downY = 0, downTime = 0, downPinId = "", downClusterIds = "";
   let totalMoved = 0;
   let lastSingleX = 0, lastSingleY = 0, lastMoveTime = 0;
   let prevPinchDist = 0, prevMidX = 0, prevMidY = 0;
@@ -527,10 +635,12 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
       downTime = lastMoveTime = performance.now();
       totalMoved = 0;
       downPinId = e.target?.getAttribute?.("data-map-work") || "";
+      downClusterIds = e.target?.getAttribute?.("data-map-cluster") || e.target?.closest?.("[data-map-cluster]")?.getAttribute("data-map-cluster") || "";
       mapEl.classList.add("is-dragging");
     } else if (pointers.size >= 2) {
       gestureMode = "pinch";
       downPinId = "";
+      downClusterIds = "";
       totalMoved = 999;
       const m = getPinchMetrics();
       prevPinchDist = m.dist;
@@ -609,7 +719,22 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
       gestureMode = "none";
 
       if (wasTap) {
-        if (downPinId) {
+        if (downClusterIds) {
+          const ids = downClusterIds.split(",").filter(Boolean);
+          window.ATH_SOUND?.play("pin", { alt: 900 });
+          const rWrap = wrap.getBoundingClientRect();
+          const rip = document.createElement("span");
+          rip.className = "map-tap-ripple";
+          rip.style.left = `${(e.clientX - rWrap.left).toFixed(1)}px`;
+          rip.style.top = `${(e.clientY - rWrap.top).toFixed(1)}px`;
+          wrap.appendChild(rip);
+          setTimeout(() => rip.remove(), 560);
+          if (STATE.mapZoom < 2.25) {
+            ctrl.zoomTo(Math.min(MAX_Z, Math.max(STATE.mapZoom * 1.65, 2.35)), e.clientX, e.clientY, true);
+          }
+          if (ids.length) handleMapPinTap(ids[0], ids.slice(0, 6));
+          lastTapTime = 0;
+        } else if (downPinId) {
           const w = getWorkById(downPinId);
           if (w) {
             const nearby = STATE.works
