@@ -1,6 +1,6 @@
 /**
  * @file js/ui/appearance.js
- * @role 18意匠・5骨格アーキタイプ・日時計/十二節気モード・装丁プレビュー・レイアウト切替・部屋切替・初登攀ガイド
+ * @role 23意匠・5骨格アーキタイプ・日時計/十二節気モード・装丁プレビュー・レイアウト切替・部屋切替・初登攀ガイド
  * @depends state-utils.js, ornaments.js, engines/art-engine.js (ATH_ART), porticus-bird3d.js（実行時参照）
  * @provides VALID_STYLES, STYLE_ARCH_MAP, THEME_META, SOLAR_TERMS, THEME_LABELS, applyStyle, applyTheme, applyViewMode, applyAppearanceBySchedule, renderAppearanceModePanel, renderAppearancePreview, switchRoom, openInScriptorium, openModal, closeModal, GUIDE_STEPS, renderGuideStep, openFirstAscentGuide
  * @do-not-break localStorageキー(athenaeum_style_v6, athenaeum_theme_v6, athenaeum_view_v6, athenaeum_horo_v7, athenaeum_solar_*_v7, athenaeum_hide_guide_v1), data-style/data-theme/data-arch属性
@@ -8,7 +8,7 @@
 "use strict";
 
 /* === 8. APPEARANCE, FIRST ASCENT GUIDE & NAVIGATION === */
-const VALID_STYLES = ["lone-trail","siracusa-carnival","kjerag","sf-edition","boreal-sami","leithanien","laterano","sagrada-gaudi","aegir-iberia","swiss-grid","astrolabe","hellenic","botanical","incunabula","persian","byzantine","washi","sinosphere","tibetan"];
+const VALID_STYLES = ["lone-trail","siracusa-carnival","kjerag","sf-edition","boreal-sami","leithanien","laterano","sagrada-gaudi","vangogh-impasto","seurat-pointillism","dune-aeolian","solaris-caustics","aegir-iberia","swiss-grid","astrolabe","hellenic","botanical","incunabula","persian","byzantine","washi","sinosphere","tibetan"];
 const LEGACY_STYLE_MAP = {
   "ming-garden":"washi", "venetian":"incunabula", "celtic":"botanical", "mesopotamia":"hellenic",
   "british":"botanical", "german":"swiss-grid", "egypt":"persian", "mongol":"sinosphere",
@@ -16,15 +16,16 @@ const LEGACY_STYLE_MAP = {
 };
 const STYLE_ARCH_MAP = {
   "lone-trail":"swiss-industrial", "siracusa-carnival":"swiss-industrial", "aegir-iberia":"swiss-industrial", "swiss-grid":"swiss-industrial",
-  "sf-edition":"drafting-sf", "astrolabe":"drafting-sf",
-  "kjerag":"sacred-geo", "boreal-sami":"sacred-geo", "leithanien":"sacred-geo", "laterano":"sacred-geo", "sagrada-gaudi":"sacred-geo", "persian":"sacred-geo", "byzantine":"sacred-geo",
-  "hellenic":"classical", "botanical":"classical", "incunabula":"classical",
+  "sf-edition":"drafting-sf", "astrolabe":"drafting-sf", "solaris-caustics":"drafting-sf",
+  "kjerag":"sacred-geo", "boreal-sami":"sacred-geo", "leithanien":"sacred-geo", "laterano":"sacred-geo", "sagrada-gaudi":"sacred-geo", "persian":"sacred-geo", "byzantine":"sacred-geo", "dune-aeolian":"sacred-geo",
+  "hellenic":"classical", "botanical":"classical", "incunabula":"classical", "vangogh-impasto":"classical", "seurat-pointillism":"classical",
   "washi":"washo", "sinosphere":"washo", "tibetan":"washo"
 };
 const STYLE_DEFAULT_THEME = {
   "lone-trail":"orbital-telemetry", "siracusa-carnival":"siracusa-masquerade", "kjerag":"karlan-sanctuary", "sf-edition":"exhalation",
   "boreal-sami":"tundra-aurora", "leithanien":"leithanien-gilt", "laterano":"laterano-halo", "sagrada-gaudi":"sagrada-prism",
-  "aegir-iberia":"aegir-abyss", "astrolabe":"cyanotype", "swiss-grid":"silver-gelatin"
+  "aegir-iberia":"aegir-abyss", "astrolabe":"cyanotype", "swiss-grid":"silver-gelatin",
+  "vangogh-impasto":"starry-cobalt", "seurat-pointillism":"grande-jatte", "dune-aeolian":"arrakis-ochre", "solaris-caustics":"solaris-twilight"
 };
 const ARCH_LABELS = {
   "classical":"CLASSICAL · 古典碑文", "washo":"WASHO · 和本天地罫",
@@ -48,7 +49,8 @@ const THEME_META = {
   "cyanotype":"#0f2b46", "kintsugi-raku":"#141312", "candlelight":"#17120e",
   "orbital-telemetry":"#edf0df", "karlan-sanctuary":"#1c3f95", "tundra-aurora":"#081014",
   "leithanien-gilt":"#0d0b0e", "laterano-halo":"#eef2f8", "sagrada-prism":"#f5efe3", "aegir-abyss":"#06101a",
-  "three-body":"#07090e", "exhalation":"#f6f7f8", "siracusa-masquerade":"#0f0b14"
+  "three-body":"#07090e", "exhalation":"#f6f7f8", "siracusa-masquerade":"#0f0b14",
+  "starry-cobalt":"#0c172b", "grande-jatte":"#ede8da", "arrakis-ochre":"#efe2c8", "solaris-twilight":"#0a0b10"
 };
 const SOLAR_TERMS = [
   { id:"risshun",   name:"立春", dateLabel:"2/4頃",  kou:"東風解凍", tone:"雪白×鮮紅×浅葱",     dayMeta:"#f4f8fa", nightMeta:"#081620", dayStyle:"washi",      nightStyle:"washi" },
@@ -73,7 +75,8 @@ const THEME_LABELS = {
   "orbital-telemetry":"孤星・軌道測量", "karlan-sanctuary":"聖山イェラグ・カランド",
   "tundra-aurora":"極北・氷原と啓示", "leithanien-gilt":"高塔・黒曜と金律",
   "laterano-halo":"白亜・聖堂光輪", "sagrada-prism":"聖家族・ガウディ光彩", "aegir-abyss":"深海・海図ソナー",
-  "three-body":"深宇宙と三体", "exhalation":"白紙と息吹", "siracusa-masquerade":"白昼夢と仮面劇"
+  "three-body":"深宇宙と三体", "exhalation":"白紙と息吹", "siracusa-masquerade":"白昼夢と仮面劇",
+  "starry-cobalt":"星月夜コバルト", "grande-jatte":"グランド・ジャット点描", "arrakis-ochre":"アラキス昼砂漠", "solaris-twilight":"ソラリス二重太陽"
 };
 function isDaytimeNow(d = new Date()) {
   const h = d.getHours();
@@ -246,10 +249,14 @@ const STYLE_HEADER_MOTTO = {
   "aegir-iberia": "BATHYMETRY // ABYSSAL SONAR",
   "boreal-sami": "SUB AURORA BOREALI",
   "siracusa-carnival": "CASE 00278 // CARNEVALE",
-  astrolabe: "PLANISPHAERIUM · AZIMUTH"
+  astrolabe: "PLANISPHAERIUM · AZIMUTH",
+  "vangogh-impasto": "SAINT-RÉMY · VORTEX IMPASTO · 1889",
+  "seurat-pointillism": "CHROMOLUMINARISME · LA GRANDE JATTE",
+  "dune-aeolian": "ARRAKIS · AEOLIAN RIPPLE FIELD",
+  "solaris-caustics": "SOLARIS // DUAL-SUN CAUSTICS"
 };
 function resolveStyleBrand(st) {
-  if (st === "sagrada-gaudi") return { name: "ATHENAEUM", dir: "ltr", showLatinTag: false };
+  if (["sagrada-gaudi","vangogh-impasto","seurat-pointillism","dune-aeolian","solaris-caustics"].includes(st)) return getStyleBrand(st);
   return getStyleBrand(st);
 }
 function updateBrandHeader() {
@@ -272,7 +279,7 @@ function renderAppearancePreview() {
   if (!slot) return;
   const b = resolveStyleBrand(STATE.style), g = dividerGlyph();
   const sfMark = STATE.arch === "drafting-sf" ? "A" : "";
-  const extraHint = STATE.style === "kjerag" ? " · HALO & BELL" : STATE.style === "lone-trail" ? " · ORBITAL ∞±" : STATE.style === "siracusa-carnival" ? " · CASE 00278" : STATE.style === "sagrada-gaudi" ? " · SAGRADA" : "";
+  const extraHint = STATE.style === "kjerag" ? " · HALO & BELL" : STATE.style === "lone-trail" ? " · ORBITAL ∞±" : STATE.style === "siracusa-carnival" ? " · CASE 00278" : STATE.style === "sagrada-gaudi" ? " · SAGRADA" : STATE.style === "vangogh-impasto" ? " · IMPASTO" : STATE.style === "seurat-pointillism" ? " · POINTILLISM" : STATE.style === "dune-aeolian" ? " · AEOLIAN" : STATE.style === "solaris-caustics" ? " · CAUSTICS" : "";
   slot.innerHTML = `<div class="arch-frieze" style="margin-bottom:6px" aria-hidden="true"></div>
   <div class="codex-folio preview-folio" data-watermark="${sfMark}">
     ${window.ATH_ART ? window.ATH_ART.buildFolioArtLayerHtml(STATE.style, { id: "preview-" + STATE.style, title: "ATHENAEUM", altitude: 500 }) : ""}
