@@ -39,8 +39,8 @@ const VIS_CFG_KEY = "athenaeum_visual_cfg_v1";
 const CUSTOM_IMG_KEY = "athenaeum_custom_art_v1";
 
 const MATH_MODEL_CATALOG = [
-  { id: "auto",         label: "意匠・分野に調和（自動・全17種）" },
-  { id: "all-cycle",    label: "全17種を多様に巡回" },
+  { id: "auto",         label: "意匠・分野に調和（自動・全22種）" },
+  { id: "all-cycle",    label: "全22種を多様に巡回" },
   { id: "lorenz",       label: "カオス理論：ローレンツ・アトラクタと時系列乖離" },
   { id: "blackhole",    label: "相対論：カー・ブラックホールと重力レンズ" },
   { id: "flamm",        label: "一般相対論：フラムの回転放物面（時空曲率）" },
@@ -57,7 +57,12 @@ const MATH_MODEL_CATALOG = [
   { id: "apollonian",   label: "和算算額：アポロニウスの接円群" },
   { id: "radiolaria",   label: "自然博物：ヘッケル放散虫の珪酸骨格" },
   { id: "orbital",      label: "量子力学：水素原子軌道確率密度雲" },
-  { id: "venus",        label: "天体共鳴：金星と地球の会合周期五芒星ロゼット" }
+  { id: "venus",        label: "天体共鳴：金星と地球の会合周期五芒星ロゼット" },
+  { id: "gumowski",     label: "離散力学：グモウスキー・ミラの写像（五翼アトラクタ）" },
+  { id: "chladni",      label: "音響幾何：クラドニ固有振動ノード図形" },
+  { id: "harmonograph", label: "調和振動：減衰二軸ハーモノグラフ銅版網" },
+  { id: "astrolabe_rete", label: "古天球儀：立体射影アストロラーベ星盤と黄道圏" },
+  { id: "portolan",     label: "大航海海図：ポルトラノ32方位風配図と航程線網" }
 ];
 const MATH_MODEL_IDS = MATH_MODEL_CATALOG.slice(2).map(m => m.id);
 
@@ -1966,6 +1971,401 @@ function drawVenusPlate(ctx, pal, variant) {
   drawPlateCaption(ctx, pal, "PLATE XVII", "PENTAGRAM OF VENUS · 8:13", `r_V / r_E = ${ratioR.toFixed(3)},  T_E / T_V ≈ 13:8 · N = ${chords} chords`);
 }
 
+
+/* === V14 NEW PLATES START === */
+function drawGumowskiPlate(ctx, pal, variant) {
+  const presets = [
+    { mu: -0.496, alpha: 0.008, sigma: 0.05, x0: 0.1,  y0: 0.1,  name: "5-WING STAR" },
+    { mu: -0.800, alpha: 0.009, sigma: 0.05, x0: 0.0,  y0: 0.5,  name: "MYTHIC WINGS" },
+    { mu: -0.770, alpha: 0.008, sigma: 0.05, x0: 0.1,  y0: 0.2,  name: "FEATHERED BASIN" },
+    { mu: -0.310, alpha: 0.008, sigma: 0.05, x0: 0.2,  y0: 0.1,  name: "ROSETTE VORTEX" },
+    { mu: -0.050, alpha: 0.009, sigma: 0.05, x0: 0.5,  y0: 0.5,  name: "SEA ANEMONE" }
+  ];
+  const P = presets[variant % presets.length];
+  const g = x => P.mu * x + (2 * (1 - P.mu) * x * x) / (1 + x * x);
+
+  const N = 22000;
+  const xs = new Float32Array(N);
+  const ys = new Float32Array(N);
+  let x = P.x0, y = P.y0;
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+
+  for (let i = 0; i < N; i++) {
+    const nx = y + P.alpha * (1 - P.sigma * y * y) * y + g(x);
+    const ny = -x + g(nx);
+    x = Number.isFinite(nx) ? Math.max(-45, Math.min(45, nx)) : P.x0;
+    y = Number.isFinite(ny) ? Math.max(-45, Math.min(45, ny)) : P.y0;
+    xs[i] = x; ys[i] = y;
+    if (i > 40) {
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+  }
+
+  const bx = 264, by = 32, bw = 388, bh = 322;
+  const spanX = Math.max(4, maxX - minX);
+  const spanY = Math.max(4, maxY - minY);
+  const sc = Math.min((bw - 44) / spanX, (bh - 44) / spanY);
+  const midX = (minX + maxX) * 0.5;
+  const midY = (minY + maxY) * 0.5;
+  const cx = bx + bw * 0.52;
+  const cy = by + bh * 0.50;
+  const toSX = vx => cx + (vx - midX) * sc;
+  const toSY = vy => cy - (vy - midY) * sc;
+
+  drawSubtleSurveyGrid(ctx, pal, bx, by, bw, bh, 48);
+
+  ctx.save();
+  // Engraved phase-plane axes with coordinate ticks (x_n, y_n)
+  ctx.strokeStyle = rgba(pal.inkFaint, 0.42);
+  ctx.lineWidth = 0.65;
+  ctx.beginPath();
+  ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by);
+  ctx.moveTo(bx + bw, by); ctx.lineTo(bx + bw, by + bh);
+  ctx.stroke();
+
+  ctx.fillStyle = rgba(pal.inkFaint, 0.58);
+  ctx.font = '8px "IBM Plex Mono", monospace';
+  for (let t = -30; t <= 30; t += 10) {
+    const sx = toSX(t);
+    if (sx > bx + 14 && sx < bx + bw - 14) {
+      ctx.beginPath(); ctx.moveTo(sx, by); ctx.lineTo(sx, by + 5); ctx.stroke();
+      ctx.fillText(String(t), sx - 6, by + 13);
+    }
+    const sy = toSY(t);
+    if (sy > by + 14 && sy < by + bh - 14) {
+      ctx.beginPath(); ctx.moveTo(bx + bw, sy); ctx.lineTo(bx + bw - 5, sy); ctx.stroke();
+      ctx.fillText(String(t), bx + bw - 18, sy + 3);
+    }
+  }
+
+  // Layer 1: Accent/seal transient trajectory spiraling into the strange attractor basin
+  const tSteps = 34;
+  let tx = 14.5, ty = -11.5;
+  ctx.strokeStyle = rgba(pal.seal || pal.accent, 0.52);
+  ctx.lineWidth = 0.72;
+  ctx.beginPath();
+  let prevX = toSX(tx), prevY = toSY(ty);
+  ctx.moveTo(prevX, prevY);
+  for (let k = 0; k < tSteps; k++) {
+    const nx = ty + P.alpha * (1 - P.sigma * ty * ty) * ty + g(tx);
+    const ny = -tx + g(nx);
+    tx = Math.max(-35, Math.min(35, nx));
+    ty = Math.max(-35, Math.min(35, ny));
+    const curX = Math.max(bx + 8, Math.min(bx + bw - 8, toSX(tx)));
+    const curY = Math.max(by + 8, Math.min(by + bh - 8, toSY(ty)));
+    ctx.lineTo(curX, curY);
+    if (k < 16) {
+      const ang = Math.atan2(curY - prevY, curX - prevX);
+      ctx.moveTo(curX, curY);
+      ctx.lineTo(curX - Math.cos(ang - 0.38) * 5.2, curY - Math.sin(ang - 0.38) * 5.2);
+      ctx.moveTo(curX, curY);
+      ctx.lineTo(curX - Math.cos(ang + 0.38) * 5.2, curY - Math.sin(ang + 0.38) * 5.2);
+      ctx.moveTo(curX, curY);
+    }
+    prevX = curX; prevY = curY;
+  }
+  ctx.stroke();
+
+  // Layer 2: High-density copperplate stippled strange attractor
+  for (let i = 45; i < N; i++) {
+    const px = toSX(xs[i]);
+    const py = toSY(ys[i]);
+    if (px < bx + 4 || px > bx + bw - 4 || py < by + 4 || py > by + bh - 4) continue;
+    const isCore = i % 11 === 0;
+    ctx.fillStyle = isCore ? rgba(pal.gold, 0.44) : rgba(pal.ink, 0.34);
+    ctx.fillRect(px, py, isCore ? 1.05 : 0.82, isCore ? 1.05 : 0.82);
+  }
+  ctx.restore();
+
+  drawPlateCaption(ctx, pal, "PLATE XVIII", `GUMOWSKI–MIRA ATTRACTOR · ${P.name}`, `μ = ${P.mu.toFixed(3)},  α = ${P.alpha},  σ = ${P.sigma} · N = ${N.toLocaleString()} pts`);
+}
+
+function drawChladniPlate(ctx, pal, variant) {
+  const modes = [
+    { n: 3, m: 5, s: -1 },
+    { n: 2, m: 5, s:  1 },
+    { n: 3, m: 7, s: -1 },
+    { n: 4, m: 7, s:  1 },
+    { n: 5, m: 8, s: -1 }
+  ];
+  const M = modes[variant % modes.length];
+  const cx = 468, cy = 198, R = 148;
+  const grid = 96;
+  const step = (R * 2) / grid;
+  const f = (u, v) =>
+    Math.cos(M.n * Math.PI * u) * Math.cos(M.m * Math.PI * v) +
+    M.s * Math.cos(M.m * Math.PI * u) * Math.cos(M.n * Math.PI * v);
+
+  ctx.save();
+  // Engraved resonant brass plate frame (outer circle + inner square resonator)
+  ctx.strokeStyle = rgba(pal.ink, 0.62);
+  ctx.lineWidth = 1.05;
+  ctx.strokeRect(cx - R, cy - R, R * 2, R * 2);
+  ctx.strokeStyle = rgba(pal.gold, 0.48);
+  ctx.lineWidth = 0.55;
+  ctx.strokeRect(cx - R - 5, cy - R - 5, (R + 5) * 2, (R + 5) * 2);
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.98, 0, Math.PI * 2); ctx.stroke();
+
+  // Marching-squares zero-contour nodal lines + sand-grain stippling
+  ctx.strokeStyle = rgba(pal.ink, 0.72);
+  ctx.lineWidth = 0.82;
+  ctx.beginPath();
+  for (let j = 0; j < grid; j++) {
+    for (let i = 0; i < grid; i++) {
+      const u0 = -1 + (2 * i) / grid, u1 = -1 + (2 * (i + 1)) / grid;
+      const v0 = -1 + (2 * j) / grid, v1 = -1 + (2 * (j + 1)) / grid;
+      const a = f(u0, v0), b = f(u1, v0), c = f(u1, v1), d = f(u0, v1);
+      const pts = [];
+      const interp = (p0, p1, vA, vB) => p0 + (p1 - p0) * (vA / (vA - vB));
+      if ((a < 0) !== (b < 0)) pts.push([interp(cx - R + i * step, cx - R + (i + 1) * step, a, b), cy - R + j * step]);
+      if ((b < 0) !== (c < 0)) pts.push([cx - R + (i + 1) * step, interp(cy - R + j * step, cy - R + (j + 1) * step, b, c)]);
+      if ((c < 0) !== (d < 0)) pts.push([interp(cx - R + (i + 1) * step, cx - R + i * step, c, d), cy - R + (j + 1) * step]);
+      if ((d < 0) !== (a < 0)) pts.push([cx - R + i * step, interp(cy - R + (j + 1) * step, cy - R + j * step, d, a)]);
+      if (pts.length >= 2) {
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        ctx.lineTo(pts[1][0], pts[1][1]);
+        if (pts.length === 4) {
+          ctx.moveTo(pts[2][0], pts[2][1]);
+          ctx.lineTo(pts[3][0], pts[3][1]);
+        }
+      }
+      if (Math.abs(a) < 0.085) {
+        ctx.fillStyle = rgba(pal.accent, 0.34);
+        ctx.fillRect(cx - R + i * step, cy - R + j * step, 1.0, 1.0);
+      }
+    }
+  }
+  ctx.stroke();
+
+  // Central nodal anchor node
+  ctx.fillStyle = rgba(pal.seal || pal.gold, 0.82);
+  ctx.beginPath(); ctx.arc(cx, cy, 3.0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  drawPlateCaption(ctx, pal, "PLATE XIX", `CHLADNI ACOUSTIC NODAL PLATE`, `cos(${M.n}πx)cos(${M.m}πy) ${M.s > 0 ? "+" : "−"} cos(${M.m}πx)cos(${M.n}πy) = 0`);
+}
+
+function drawHarmonographPlate(ctx, pal, variant) {
+  const presets = [
+    { f1: 2.002, f2: 3.000, f3: 3.001, f4: 2.000, p1: 0.4, p2: 1.1, p3: 0.0, p4: 1.57, label: "2:3 FIFTH" },
+    { f1: 3.002, f2: 4.000, f3: 4.003, f4: 3.000, p1: 0.2, p2: 1.57, p3: 0.7, p4: 0.0, label: "3:4 FOURTH" },
+    { f1: 4.001, f2: 5.000, f3: 5.002, f4: 4.000, p1: 0.6, p2: 0.9, p3: 1.4, p4: 0.2, label: "4:5 THIRD" },
+    { f1: 3.001, f2: 5.000, f3: 5.002, f4: 3.000, p1: 0.0, p2: 1.2, p3: 0.5, p4: 1.57, label: "3:5 SIXTH" },
+    { f1: 2.001, f2: 5.000, f3: 3.002, f4: 4.000, p1: 0.8, p2: 0.3, p3: 1.1, p4: 0.6, label: "POLY-RATIO" }
+  ];
+  const P = presets[variant % presets.length];
+  const cx = 468, cy = 200, A = 84;
+  drawSubtleSurveyGrid(ctx, pal, 260, 26, 400, 340, 50);
+
+  ctx.save();
+  // Outer calibration circle & pendulum axes
+  ctx.strokeStyle = rgba(pal.inkFaint, 0.34);
+  ctx.lineWidth = 0.55;
+  ctx.beginPath(); ctx.arc(cx, cy, 158, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - 166, cy); ctx.lineTo(cx + 166, cy);
+  ctx.moveTo(cx, cy - 166); ctx.lineTo(cx, cy + 166);
+  ctx.stroke();
+
+  const steps = 4200, dt = 0.022;
+  const d1 = 0.012, d2 = 0.011;
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const t = i * dt;
+    const e1 = Math.exp(-d1 * t), e2 = Math.exp(-d2 * t);
+    const x = cx + A * (Math.sin(P.f1 * t + P.p1) * e1 + Math.sin(P.f2 * t + P.p2) * e2);
+    const y = cy + A * (Math.sin(P.f3 * t + P.p3) * e1 + Math.sin(P.f4 * t + P.p4) * e2);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = rgba(pal.ink, 0.54);
+  ctx.lineWidth = 0.52;
+  ctx.stroke();
+
+  // Secondary luminous gold trace (first 900 steps)
+  ctx.beginPath();
+  for (let i = 0; i <= 900; i++) {
+    const t = i * dt;
+    const e1 = Math.exp(-d1 * t), e2 = Math.exp(-d2 * t);
+    const x = cx + A * (Math.sin(P.f1 * t + P.p1) * e1 + Math.sin(P.f2 * t + P.p2) * e2);
+    const y = cy + A * (Math.sin(P.f3 * t + P.p3) * e1 + Math.sin(P.f4 * t + P.p4) * e2);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = rgba(pal.gold, 0.58);
+  ctx.lineWidth = 0.65;
+  ctx.stroke();
+  ctx.restore();
+
+  drawPlateCaption(ctx, pal, "PLATE XX", `DAMPED HARMONOGRAPH · ${P.label}`, `x(t)=Σ Aᵢ sin(fᵢt+φᵢ)e^(−dᵢt) · ${steps} steps`);
+}
+
+function drawAstrolabeRetePlate(ctx, pal, variant) {
+  const cx = 470, cy = 200, R = 152;
+  const latDeg = [35, 38, 41, 45, 51][variant % 5];
+  const rot = (variant % 5) * 0.42;
+
+  ctx.save();
+  // Mater outer degree bezel (360° in 5° ticks)
+  ctx.strokeStyle = rgba(pal.ink, 0.72);
+  ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = rgba(pal.gold, 0.62);
+  ctx.lineWidth = 0.75;
+  ctx.beginPath(); ctx.arc(cx, cy, R - 11, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.62, 0, Math.PI * 2); ctx.stroke(); // Equator
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.36, 0, Math.PI * 2); ctx.stroke(); // Tropic of Cancer
+
+  for (let d = 0; d < 72; d++) {
+    const a = (d / 72) * Math.PI * 2;
+    const len = d % 6 === 0 ? 11 : (d % 3 === 0 ? 6.5 : 3.5);
+    ctx.strokeStyle = rgba(pal.ink, d % 6 === 0 ? 0.65 : 0.34);
+    ctx.lineWidth = d % 6 === 0 ? 0.75 : 0.45;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+    ctx.lineTo(cx + Math.cos(a) * (R - len), cy + Math.sin(a) * (R - len));
+    ctx.stroke();
+  }
+
+  // Clipped interior stereographic tympan (almucantars & azimuths)
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R - 12, 0, Math.PI * 2); ctx.clip();
+  ctx.strokeStyle = rgba(pal.inkFaint, 0.34);
+  ctx.lineWidth = 0.48;
+  for (let k = 1; k <= 9; k++) {
+    const rad = 18 + k * 19;
+    const oy = cy - 42 + k * 6.5;
+    ctx.beginPath(); ctx.arc(cx, oy, rad, 0, Math.PI * 2); ctx.stroke();
+  }
+  // Meridian & prime vertical
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R);
+  ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy);
+  ctx.stroke();
+  ctx.restore();
+
+  // Eccentric Ecliptic Zodiac Ring (Rete)
+  const ecR = R * 0.56;
+  const ecX = cx + Math.cos(rot - 0.8) * 26;
+  const ecY = cy + Math.sin(rot - 0.8) * 26;
+  ctx.strokeStyle = rgba(pal.gold, 0.82);
+  ctx.lineWidth = 1.15;
+  ctx.beginPath(); ctx.arc(ecX, ecY, ecR, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = rgba(pal.ink, 0.58);
+  ctx.lineWidth = 0.6;
+  ctx.beginPath(); ctx.arc(ecX, ecY, ecR - 9, 0, Math.PI * 2); ctx.stroke();
+  for (let z = 0; z < 12; z++) {
+    const a = rot + (z / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(ecX + Math.cos(a) * (ecR - 9), ecY + Math.sin(a) * (ecR - 9));
+    ctx.lineTo(ecX + Math.cos(a) * ecR, ecY + Math.sin(a) * ecR);
+    ctx.stroke();
+  }
+
+  // 8 Fixed-Star Rete Pointers (curved flame daggers)
+  const stars = [0.2, 0.95, 1.75, 2.5, 3.3, 4.1, 4.9, 5.65];
+  stars.forEach((ang, i) => {
+    const a = ang + rot;
+    const baseR = i % 2 === 0 ? ecR : R - 16;
+    const bx = (i % 2 === 0 ? ecX : cx) + Math.cos(a) * baseR;
+    const by = (i % 2 === 0 ? ecY : cy) + Math.sin(a) * baseR;
+    const tipR = baseR * 0.72;
+    const tx = cx + Math.cos(a + 0.14) * tipR;
+    const ty = cy + Math.sin(a + 0.14) * tipR;
+    ctx.strokeStyle = rgba(pal.accent, 0.72);
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.quadraticCurveTo((bx + tx) * 0.5 + 6, (by + ty) * 0.5 - 6, tx, ty);
+    ctx.stroke();
+    ctx.fillStyle = rgba(pal.seal || pal.gold, 0.86);
+    ctx.beginPath(); ctx.arc(tx, ty, 2.2, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Alidade rule & central pivot pin
+  ctx.strokeStyle = rgba(pal.ink, 0.72);
+  ctx.lineWidth = 0.95;
+  ctx.beginPath();
+  ctx.moveTo(cx - Math.cos(rot + 0.4) * (R - 4), cy - Math.sin(rot + 0.4) * (R - 4));
+  ctx.lineTo(cx + Math.cos(rot + 0.4) * (R - 4), cy + Math.sin(rot + 0.4) * (R - 4));
+  ctx.stroke();
+  ctx.fillStyle = rgba(pal.gold, 0.9);
+  ctx.beginPath(); ctx.arc(cx, cy, 4.0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  drawPlateCaption(ctx, pal, "PLATE XXI", `PLANISPHERIC ASTROLABE · φ = ${latDeg}°N`, `Stereographic Tympan, Ecliptic Rete & 8 Fixed Stars`);
+}
+
+function drawPortolanPlate(ctx, pal, variant) {
+  const cx = 470, cy = 200, R = 150;
+  const rot = (variant % 5) * (Math.PI / 16);
+
+  ctx.save();
+  // 16 Satellite Wind-Rose Rhumb Web (authentic Mediterranean Portolan chart)
+  const satPts = [];
+  for (let i = 0; i < 16; i++) {
+    const a = rot + (i / 16) * Math.PI * 2;
+    satPts.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R]);
+  }
+  for (let i = 0; i < 16; i++) {
+    for (let j = i + 2; j < 16; j++) {
+      if ((j - i) % 3 !== 0 && (j - i) !== 8) continue;
+      const isCard = i % 4 === 0 && j % 4 === 0;
+      ctx.strokeStyle = rgba(isCard ? pal.accent : (i % 2 === 0 ? pal.gold : pal.inkFaint), isCard ? 0.34 : 0.18);
+      ctx.lineWidth = isCard ? 0.65 : 0.38;
+      ctx.beginPath();
+      ctx.moveTo(satPts[i][0], satPts[i][1]);
+      ctx.lineTo(satPts[j][0], satPts[j][1]);
+      ctx.stroke();
+    }
+  }
+
+  // Outer perimeter circle + 16 satellite compass pips
+  ctx.strokeStyle = rgba(pal.ink, 0.56);
+  ctx.lineWidth = 0.85;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = rgba(pal.gold, 0.45);
+  ctx.lineWidth = 0.5;
+  ctx.beginPath(); ctx.arc(cx, cy, R + 6, 0, Math.PI * 2); ctx.stroke();
+  satPts.forEach(([sx, sy], idx) => {
+    ctx.fillStyle = rgba(idx % 4 === 0 ? pal.seal || pal.accent : pal.gold, 0.72);
+    ctx.beginPath(); ctx.arc(sx, sy, idx % 4 === 0 ? 2.6 : 1.5, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Central 32-Point Split-Faceted Nautical Compass Rose
+  const drawStarTier = (n, outerR, innerR, offset, colA, colB) => {
+    for (let i = 0; i < n; i++) {
+      const a = rot + offset + (i / n) * Math.PI * 2;
+      const aL = a - Math.PI / n, aR = a + Math.PI / n;
+      const tx = cx + Math.cos(a) * outerR, ty = cy + Math.sin(a) * outerR;
+      const lx = cx + Math.cos(aL) * innerR, ly = cy + Math.sin(aL) * innerR;
+      const rx = cx + Math.cos(aR) * innerR, ry = cy + Math.sin(aR) * innerR;
+
+      // Dark/shaded left facet
+      ctx.fillStyle = colA;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.lineTo(lx, ly); ctx.closePath(); ctx.fill();
+      // Light/outlined right facet
+      ctx.fillStyle = colB;
+      ctx.strokeStyle = rgba(pal.ink, 0.58);
+      ctx.lineWidth = 0.55;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.lineTo(rx, ry); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  };
+  drawStarTier(16, 62, 16, Math.PI / 16, rgba(pal.inkFaint, 0.32), rgba(pal.gold, 0.14));
+  drawStarTier(8,  92, 22, Math.PI / 8,  rgba(pal.gold, 0.52), rgba(pal.ink, 0.10));
+  drawStarTier(4, 122, 24, -Math.PI / 2, rgba(pal.ink, 0.72), rgba(pal.accent, 0.24));
+
+  // Center jewel
+  ctx.fillStyle = rgba(pal.seal || pal.accent, 0.88);
+  ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = rgba(pal.gold, 0.85);
+  ctx.lineWidth = 0.9;
+  ctx.beginPath(); ctx.arc(cx, cy, 9.5, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
+  drawPlateCaption(ctx, pal, "PLATE XXII", "PORTOLAN 32-WIND COMPASS & RHUMBS", `16-Node Mediterranean Rhumb Network · 32 Cardinal & Half-Winds`);
+}
+/* === V14 NEW PLATES END === */
+
 const MATH_DRAWERS = {
   lorenz: drawLorenzPlate,
   blackhole: drawBlackHolePlate,
@@ -1983,37 +2383,43 @@ const MATH_DRAWERS = {
   apollonian: drawApollonianPlate,
   radiolaria: drawRadiolariaPlate,
   orbital: drawOrbitalPlate,
-  venus: drawVenusPlate
+  venus: drawVenusPlate,
+  gumowski: drawGumowskiPlate,
+  chladni: drawChladniPlate,
+  harmonograph: drawHarmonographPlate,
+  astrolabe_rete: drawAstrolabeRetePlate,
+  portolan: drawPortolanPlate
 };
 
 const STYLE_MODEL_POOLS = {
-  "sf-edition":        ["blackhole", "galaxy", "flamm", "orbital", "venus"],
-  "astrolabe":         ["venus", "galaxy", "blackhole", "flamm", "poincare"],
-  "lone-trail":        ["galaxy", "venus", "flamm", "lorenz", "blackhole"],
-  "swiss-grid":        ["bifurcation", "lorenz", "interference", "zeta", "phyllotaxis"],
-  "aegir-iberia":      ["nautilus", "radiolaria", "interference", "clifford", "orbital"],
+  "sf-edition":        ["blackhole", "galaxy", "flamm", "orbital", "gumowski", "harmonograph"],
+  "astrolabe":         ["astrolabe_rete", "venus", "portolan", "galaxy", "poincare"],
+  "lone-trail":        ["gumowski", "galaxy", "venus", "flamm", "harmonograph", "lorenz"],
+  "swiss-grid":        ["harmonograph", "gumowski", "bifurcation", "lorenz", "chladni", "zeta"],
+  "aegir-iberia":      ["portolan", "nautilus", "radiolaria", "gumowski", "interference"],
   "boreal-sami":       ["snowflake", "galaxy", "clifford", "orbital", "hopf"],
-  "siracusa-carnival": ["lorenz", "bifurcation", "clifford", "venus", "galaxy"],
-  "leithanien":        ["interference", "hopf", "orbital", "zeta", "venus"],
-  "laterano":          ["venus", "poincare", "hopf", "zeta", "snowflake"],
+  "siracusa-carnival": ["gumowski", "harmonograph", "chladni", "lorenz", "clifford"],
+  "leithanien":        ["chladni", "harmonograph", "interference", "hopf", "venus"],
+  "sagrada-gaudi":     ["chladni", "gumowski", "harmonograph", "phyllotaxis", "astrolabe_rete"],
+  "laterano":          ["chladni", "astrolabe_rete", "venus", "poincare", "hopf"],
   "kjerag":            ["snowflake", "poincare", "hopf", "flamm", "galaxy"],
-  "persian":           ["poincare", "apollonian", "venus", "hopf", "phyllotaxis"],
+  "persian":           ["astrolabe_rete", "poincare", "apollonian", "chladni", "venus"],
   "byzantine":         ["poincare", "apollonian", "venus", "hopf"],
   "hellenic":          ["apollonian", "nautilus", "poincare", "venus", "flamm"],
   "botanical":         ["phyllotaxis", "radiolaria", "nautilus", "snowflake", "apollonian"],
-  "incunabula":        ["venus", "apollonian", "nautilus", "lorenz", "zeta"],
+  "incunabula":        ["portolan", "astrolabe_rete", "venus", "apollonian", "harmonograph"],
   "washi":             ["apollonian", "snowflake", "nautilus", "phyllotaxis", "interference"],
   "sinosphere":        ["apollonian", "snowflake", "lorenz", "interference", "venus"],
   "tibetan":           ["snowflake", "poincare", "apollonian", "hopf", "venus"]
 };
 
 const DOMAIN_MODEL_BIAS = {
-  math: ["zeta", "poincare", "hopf", "apollonian", "bifurcation", "venus"],
+  math: ["gumowski", "chladni", "harmonograph", "zeta", "poincare", "hopf", "apollonian"],
   phil: ["poincare", "hopf", "lorenz", "blackhole", "flamm", "galaxy"],
   life: ["phyllotaxis", "radiolaria", "nautilus", "snowflake", "clifford", "orbital"],
-  hist: ["venus", "nautilus", "apollonian", "lorenz", "poincare", "galaxy"],
+  hist: ["portolan", "astrolabe_rete", "venus", "nautilus", "apollonian", "poincare"],
   lang: ["interference", "clifford", "zeta", "phyllotaxis", "hopf"],
-  art:  ["snowflake", "nautilus", "phyllotaxis", "radiolaria", "apollonian", "venus"]
+  art:  ["chladni", "harmonograph", "gumowski", "snowflake", "nautilus", "phyllotaxis"]
 };
 
 function selectMathModelId(style, work, seed) {
