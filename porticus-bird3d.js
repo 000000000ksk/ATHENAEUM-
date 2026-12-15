@@ -678,19 +678,6 @@ function renderParnassusSnapshotCanvas(W, H, opts = {}) {
   return { canvas: outCv, project, isWebGL: false };
 }
 
-const CONSTELLATION_LS_KEY = "athenaeum_constellation_v20";
-function isBirdConstellationOn() {
-  try { const v = localStorage.getItem(CONSTELLATION_LS_KEY); return v === null ? true : v === "1"; } catch { return true; }
-}
-function setBirdConstellationOn(on) {
-  try { localStorage.setItem(CONSTELLATION_LS_KEY, on ? "1" : "0"); } catch {}
-  BIRD_CONTROLLERS.forEach(c => {
-    if (c.syncConstellationBtn) c.syncConstellationBtn();
-    scheduleBirdDraw(c);
-  });
-  if (typeof syncPlanConstellationAll === "function") syncPlanConstellationAll();
-}
-
 function smoothBirdZoom(factor, targetWrapId) {
   const keys = targetWrapId ? [targetWrapId] : Array.from(BIRD_CONTROLLERS.keys());
   let handled = false;
@@ -753,29 +740,18 @@ function renderBird3dMap(pool, activeWork, targetWrapId = "birdSvgWrap", canvasI
       ctrl.ro.observe(wrap);
     }
 
-    // Floating touch-friendly zoom HUD for 3D Bird view
+    // Compact archival vernier zoom HUD (bottom-right of 3D Bird view)
     const hud = document.createElement("div");
     hud.className = "map-zoom-hud";
     hud.setAttribute("aria-label", "鳥瞰図ズーム操作");
     hud.innerHTML =
-      `<button type="button" class="mzh-constellation" data-mzh="constellation" title="知の星座・カテナリー光弧を表示/非表示">✦ 星座</button>` +
-      `<span class="mzh-sep" aria-hidden="true"></span>` +
-      `<button type="button" class="mzh-btn" data-mzh="in" aria-label="ズームイン">＋</button>` +
+      `<button type="button" class="mzh-btn" data-mzh="out" aria-label="ズームアウト" title="縮小">−</button>` +
       `<button type="button" class="mzh-readout" data-mzh="reset" title="タップで標準倍率へ">${STATE.mapZoom.toFixed(1)}×</button>` +
-      `<button type="button" class="mzh-btn" data-mzh="out" aria-label="ズームアウト">−</button>`;
+      `<button type="button" class="mzh-btn" data-mzh="in" aria-label="ズームイン" title="拡大">＋</button>`;
     wrap.appendChild(hud);
     const readoutEl = hud.querySelector(".mzh-readout");
-    const constBtn = hud.querySelector(".mzh-constellation");
     const syncReadout = () => { if (readoutEl) readoutEl.textContent = `${STATE.mapZoom.toFixed(1)}×`; };
-    const syncConstellationBtn = () => {
-      if (!constBtn) return;
-      const on = isBirdConstellationOn();
-      constBtn.classList.toggle("is-on", on);
-      constBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    };
     ctrl.syncReadout = syncReadout;
-    ctrl.syncConstellationBtn = syncConstellationBtn;
-    syncConstellationBtn();
 
     const MIN_BZ = 0.65, MAX_BZ = 3.2;
     ctrl.animRaf = 0;
@@ -861,11 +837,7 @@ function renderBird3dMap(pool, activeWork, targetWrapId = "birdSvgWrap", canvasI
     hud.addEventListener("click", e => {
       e.stopPropagation();
       const act = e.target.closest("[data-mzh]")?.dataset.mzh;
-      if (act === "constellation") {
-        const next = !isBirdConstellationOn();
-        setBirdConstellationOn(next);
-        window.ATH_SOUND?.play("constellation", { on: next });
-      } else if (act === "in") ctrl.zoomBy(1.32);
+      if (act === "in") ctrl.zoomBy(1.32);
       else if (act === "out") ctrl.zoomBy(1 / 1.32);
       else if (act === "reset") ctrl.resetView();
     });
@@ -1312,154 +1284,6 @@ function drawBird3dCanvas(ctrl) {
       ctx.beginPath(); ctx.arc(pt.x, pt.y, 8.2, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
-  }
-
-  // LAYER 3.5: 知の星座・カテナリー光弧 (3D Golden Catenary Light Arcs)
-  if (isBirdConstellationOn() && pinList.length >= 2) {
-    const pinById = new Map();
-    const pinByTitle = new Map();
-    for (let i = 0; i < pinList.length; i++) {
-      pinById.set(pinList[i].w.id, pinList[i]);
-      if (pinList[i].w.title) pinByTitle.set(pinList[i].w.title, pinList[i]);
-    }
-
-    const edgeMap = new Map();
-    const addEdge = (a, b, kind) => {
-      if (!a || !b || a.w.id === b.w.id) return;
-      const key = a.w.id < b.w.id ? `${a.w.id}|${b.w.id}` : `${b.w.id}|${a.w.id}`;
-      const prev = edgeMap.get(key);
-      if (!prev || (kind === "cite" && prev.kind !== "cite")) {
-        edgeMap.set(key, { a, b, kind });
-      }
-    };
-
-    // 1. Same 「問い」 (questionIds) -> clean altitude-ordered constellation spine
-    const byQuestion = new Map();
-    for (let i = 0; i < pinList.length; i++) {
-      const p = pinList[i];
-      const qIds = Array.isArray(p.w.questionIds) ? p.w.questionIds : [];
-      for (let qi = 0; qi < qIds.length; qi++) {
-        const qid = qIds[qi];
-        if (!byQuestion.has(qid)) byQuestion.set(qid, []);
-        byQuestion.get(qid).push(p);
-      }
-    }
-    byQuestion.forEach(group => {
-      if (group.length < 2) return;
-      group.sort((u, v) => (u.w.altitude || 0) - (v.w.altitude || 0) || u.nx - v.nx);
-      for (let i = 0; i < group.length - 1; i++) {
-        addEdge(group[i], group[i + 1], "question");
-      }
-      if (group.length === 3) addEdge(group[2], group[0], "question");
-    });
-
-    // 2. Explicit prerequisite / citation links (prereqs / relatedIds)
-    for (let i = 0; i < pinList.length; i++) {
-      const p = pinList[i];
-      const refs = []
-        .concat(Array.isArray(p.w.prereqs) ? p.w.prereqs : [])
-        .concat(Array.isArray(p.w.relatedIds) ? p.w.relatedIds : []);
-      for (let ri = 0; ri < refs.length; ri++) {
-        const ref = refs[ri];
-        const target = pinById.get(ref) || pinByTitle.get(ref);
-        if (target) addEdge(p, target, "cite");
-      }
-    }
-
-    // 3. Domain-ridge climb fallback if user has < 3 explicit question/citation edges yet
-    if (edgeMap.size < 3) {
-      const byDomain = new Map();
-      for (let i = 0; i < pinList.length; i++) {
-        const p = pinList[i];
-        const dom = p.w.domain || "general";
-        if (!byDomain.has(dom)) byDomain.set(dom, []);
-        byDomain.get(dom).push(p);
-      }
-      byDomain.forEach(group => {
-        if (group.length < 2) return;
-        group.sort((u, v) => (u.w.altitude || 0) - (v.w.altitude || 0) || u.nx - v.nx);
-        for (let i = 0; i < group.length - 1; i++) {
-          addEdge(group[i], group[i + 1], "question");
-        }
-      });
-    }
-
-    // Draw 3D arched catenary curves with luminance scaled by reading progress
-    const statusScore = (st) => {
-      const s = normalizeStatus(st);
-      if (s === "殿堂") return 1.0;
-      if (s === "踏破済") return 0.9;
-      if (s === "登攀中") return 0.58;
-      return 0.22;
-    };
-    const COSH_A = 1.65;
-    const COSH_DEN = Math.cosh(COSH_A) - 1;
-    const STEPS = lod ? 12 : 20;
-
-    edgeMap.forEach(({ a, b, kind }) => {
-      if (focusRidge && !a.ridgeMatch && !b.ridgeMatch && !a.isAct && !b.isAct) return;
-      const touchesActive = a.isAct || b.isAct;
-      const prog = Math.max(statusScore(a.w.status), statusScore(b.w.status));
-      const bothDone = statusScore(a.w.status) >= 0.85 && statusScore(b.w.status) >= 0.85;
-      const d2 = Math.hypot(b.nx - a.nx, b.ny - a.ny);
-      const archLift = Math.max(210, Math.min(840, d2 * 620 + 180));
-
-      const pts3 = new Array(STEPS + 1);
-      for (let s = 0; s <= STEPS; s++) {
-        const t = s / STEPS;
-        const cnx = a.nx + (b.nx - a.nx) * t;
-        const cny = a.ny + (b.ny - a.ny) * t;
-        const baseAlt = (a.alt + 16) + ((b.alt + 16) - (a.alt + 16)) * t;
-        const cat = (Math.cosh(COSH_A) - Math.cosh(COSH_A * (2 * t - 1))) / COSH_DEN;
-        let calt = baseAlt + archLift * cat;
-        if (s > 0 && s < STEPS) {
-          const surf = getBirdSurfaceAlt(cnx, cny);
-          if (calt < surf + 110) calt = surf + 110 + 70 * cat;
-        }
-        pts3[s] = proj(cnx, cny, calt);
-      }
-
-      const baseAlpha = touchesActive ? 0.92 : (bothDone ? 0.84 : (0.28 + prog * 0.52));
-      const strokeCol = touchesActive ? seal : (kind === "cite" ? accent : gold);
-
-      ctx.save();
-      // Pass 1: Soft golden atmospheric halo
-      ctx.beginPath();
-      ctx.moveTo(pts3[0].x, pts3[0].y);
-      for (let s = 1; s <= STEPS; s++) ctx.lineTo(pts3[s].x, pts3[s].y);
-      ctx.strokeStyle = strokeCol;
-      ctx.lineWidth = touchesActive ? 4.4 : (bothDone ? 3.8 : 2.6);
-      ctx.globalAlpha = baseAlpha * (isLight ? 0.16 : 0.24);
-      ctx.lineCap = "round";
-      ctx.stroke();
-
-      // Pass 2: Crisp luminous catenary filament
-      ctx.beginPath();
-      ctx.moveTo(pts3[0].x, pts3[0].y);
-      for (let s = 1; s <= STEPS; s++) ctx.lineTo(pts3[s].x, pts3[s].y);
-      ctx.strokeStyle = strokeCol;
-      ctx.lineWidth = touchesActive ? 1.55 : (bothDone ? 1.30 : 0.92);
-      ctx.globalAlpha = baseAlpha * (isLight ? 0.82 : 0.94);
-      if (prog < 0.35 && !touchesActive) ctx.setLineDash([3.5, 4.0]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Zenith star diamond on active or completed arcs
-      if ((touchesActive || bothDone) && !lod) {
-        const mid = pts3[Math.floor(STEPS * 0.5)];
-        const sr = touchesActive ? 3.2 : 2.4;
-        ctx.globalAlpha = baseAlpha;
-        ctx.fillStyle = isLight ? strokeCol : "#fff7dc";
-        ctx.beginPath();
-        ctx.moveTo(mid.x, mid.y - sr);
-        ctx.lineTo(mid.x + sr * 0.72, mid.y);
-        ctx.lineTo(mid.x, mid.y + sr);
-        ctx.lineTo(mid.x - sr * 0.72, mid.y);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-    });
   }
 
   for (let k = 0; k < pinList.length; k++) {

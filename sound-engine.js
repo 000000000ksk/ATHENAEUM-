@@ -166,7 +166,7 @@
     bp2.frequency.exponentialRampToValueAtTime(1180 * jitter, t2 + 0.14);
     const g2 = c.createGain();
     g2.gain.setValueAtTime(0.0001, t2);
-    g2.gain.linearRampToValueAtTime(0.24, t2 + 0.028);
+    g2.gain.linearRampToValueAtTime(0.34, t2 + 0.026);
     g2.gain.exponentialRampToValueAtTime(0.065, t2 + 0.088);
     g2.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.155);
     s2.connect(bp2).connect(g2).connect(sfxGain);
@@ -188,7 +188,7 @@
     hp.frequency.value = 3400 * mul;
     hp.Q.value = 1.8;
     const ig = c.createGain();
-    ig.gain.setValueAtTime(0.26, now);
+    ig.gain.setValueAtTime(0.38, now);
     ig.gain.exponentialRampToValueAtTime(0.0001, now + 0.011);
     imp.connect(hp).connect(ig).connect(sfxGain);
     imp.start(now, Math.random() * 0.5, 0.015);
@@ -199,7 +199,7 @@
     body.frequency.setValueAtTime(340 * mul, now);
     body.frequency.exponentialRampToValueAtTime(165 * mul, now + 0.014);
     const bg = c.createGain();
-    bg.gain.setValueAtTime(0.11, now);
+    bg.gain.setValueAtTime(0.20, now);
     bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.016);
     body.connect(bg).connect(sfxGain);
     body.start(now);
@@ -207,8 +207,8 @@
 
     // 3. Inharmonic brass-plate micro-ring (fixed frequencies, ultra-tight decay)
     const modes = [
-      { f: 1420 * mul, a: 0.042, d: 0.024 },
-      { f: 2890 * mul, a: 0.032, d: 0.018 },
+      { f: 1420 * mul, a: 0.082, d: 0.028 },
+      { f: 2890 * mul, a: 0.058, d: 0.022 },
       { f: 4610 * mul, a: 0.018, d: 0.013 }
     ];
     modes.forEach(m => {
@@ -678,7 +678,6 @@
         <button type="button" data-snd-demo="page">紙擦れ</button>
         <button type="button" data-snd-demo="brass">真鍮</button>
         <button type="button" data-snd-demo="seal">蝋印</button>
-        <button type="button" data-snd-demo="constellation">星座</button>
       </div>
     `;
     document.body.appendChild(popEl);
@@ -688,10 +687,12 @@
       popEl.style.display = open ? "block" : "none";
       if (open) {
         const r = btnEl.getBoundingClientRect();
-        const top = Math.min(window.innerHeight - 220, Math.max(10, Math.round(r.bottom + 8)));
-        const right = Math.max(10, Math.min(window.innerWidth - 290, Math.round(window.innerWidth - r.right)));
+        const popW = Math.min(278, window.innerWidth - 20);
+        const top = Math.min(window.innerHeight - 230, Math.max(10, Math.round(r.bottom + 8)));
+        const left = Math.max(10, Math.min(window.innerWidth - popW - 10, Math.round(r.left)));
         popEl.style.top = `${top}px`;
-        popEl.style.right = `${right}px`;
+        popEl.style.left = `${left}px`;
+        popEl.style.right = "auto";
         syncUi();
       }
     };
@@ -754,35 +755,45 @@
   // =========================================================================
   function bindGlobalHooks() {
     let lastSoundTs = 0;
+    // CAPTURE phase ensures 100% of clicks fire BEFORE any stopPropagation() or innerHTML rebuild!
     document.addEventListener("click", e => {
       if (!CFG.sfx) return;
       const now = performance.now();
-      if (now - lastSoundTs < 45) return; // prevent double-fire on label+input
+      if (now - lastSoundTs < 42) return;
       const t = e.target;
-      if (!t || t.closest("#soundPopover") || t.closest("#btnTopSound")) return;
-      // Ignore clicks handled explicitly by map pin/constellation engines
-      if (t.closest("[data-mzh='constellation']") || t.closest("[data-map-work]")) return;
+      if (!t || !t.closest) return;
+      if (t.closest("#soundPopover") || t.closest("#btnTopSound")) return;
+      if (t.closest("[data-map-work]")) return;
 
-      const interactive = t.closest("button, a, [role='button'], .tab-chip, .util-btn, .btn, .nav-btn, .nav-item, .style-card, .theme-chip, .work-item, .work-row, .q-card, .shelf-card, summary");
+      const interactive = t.closest(
+        "button, a, [role='button'], [role='tab'], summary, label[for], " +
+        ".tab-chip, .util-btn, .btn, .nav-btn, .nav-item, .bottom-nav button, " +
+        ".style-card, .theme-chip, .work-item, .work-row, .q-card, .q-chip, .shelf-card, [data-room], [data-tab], [data-qid], [data-style], [data-theme]"
+      );
       if (!interactive) return;
       lastSoundTs = now;
 
-      if (interactive.matches("#btnPrevWork, #btnNextWork, [data-loupe-folio], [data-loupe-study], #btnOpenScriptorium, #btnRandomWork, .nav-btn, .nav-item, .work-item, .work-row, .q-card, .shelf-card")) {
+      if (interactive.matches(
+        "#btnPrevWork, #btnNextWork, [data-loupe-folio], [data-loupe-study], #btnOpenScriptorium, #btnRandomWork, " +
+        ".nav-btn, .nav-item, [data-room], [data-tab], .work-item, .work-row, .q-card, .q-chip, [data-qid], .shelf-card"
+      )) {
         play("page");
-      } else if (interactive.matches("#btnPinWork, #btnSaveNote, #btnAddQuote, [data-status], #btnTopQuiet, [data-pin], [data-save]")) {
+      } else if (interactive.matches(
+        "#btnPinWork, #btnSaveNote, #btnAddQuote, [data-status], #btnTopQuiet, [data-pin], [data-save]"
+      )) {
         play("seal");
       } else {
         play("brass");
       }
-    }, { passive: true });
+    }, { capture: true, passive: true });
 
     document.addEventListener("change", e => {
       if (!CFG.sfx) return;
       const t = e.target;
-      if (!t || t.closest("#soundPopover")) return;
+      if (!t || !t.closest || t.closest("#soundPopover")) return;
       if (t.matches("input[type='checkbox'], input[type='radio']")) play("seal");
-      else if (t.matches("select")) play("brass", { pitch: 1.04 });
-    }, { passive: true });
+      else if (t.matches("select")) play("brass", { pitch: 1.05 });
+    }, { capture: true, passive: true });
 
     const observeStyle = () => {
       if (!document.body) return;
