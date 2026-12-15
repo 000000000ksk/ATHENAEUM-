@@ -688,6 +688,7 @@ function setBirdConstellationOn(on) {
     if (c.syncConstellationBtn) c.syncConstellationBtn();
     scheduleBirdDraw(c);
   });
+  if (typeof syncPlanConstellationAll === "function") syncPlanConstellationAll();
 }
 
 function smoothBirdZoom(factor, targetWrapId) {
@@ -1363,6 +1364,24 @@ function drawBird3dCanvas(ctrl) {
         const target = pinById.get(ref) || pinByTitle.get(ref);
         if (target) addEdge(p, target, "cite");
       }
+    }
+
+    // 3. Domain-ridge climb fallback if user has < 3 explicit question/citation edges yet
+    if (edgeMap.size < 3) {
+      const byDomain = new Map();
+      for (let i = 0; i < pinList.length; i++) {
+        const p = pinList[i];
+        const dom = p.w.domain || "general";
+        if (!byDomain.has(dom)) byDomain.set(dom, []);
+        byDomain.get(dom).push(p);
+      }
+      byDomain.forEach(group => {
+        if (group.length < 2) return;
+        group.sort((u, v) => (u.w.altitude || 0) - (v.w.altitude || 0) || u.nx - v.nx);
+        for (let i = 0; i < group.length - 1; i++) {
+          addEdge(group[i], group[i + 1], "question");
+        }
+      });
     }
 
     // Draw 3D arched catenary curves with luminance scaled by reading progress

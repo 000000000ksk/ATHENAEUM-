@@ -229,6 +229,20 @@ const rgbLum = c => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
 
 const PLAN_CONTROLLERS = new Map();
 
+function isPlanConstellationOn() {
+  try { const v = localStorage.getItem("athenaeum_constellation_v20"); return v === null ? true : v === "1"; } catch { return true; }
+}
+function syncPlanConstellationAll() {
+  const on = isPlanConstellationOn();
+  PLAN_CONTROLLERS.forEach(c => {
+    if (c.constLayer) c.constLayer.style.display = on ? "" : "none";
+    if (c.constBtn) {
+      c.constBtn.classList.toggle("is-on", on);
+      c.constBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  });
+}
+
 function smoothPlanZoom(factor, targetWrapId) {
   const keys = targetWrapId ? [targetWrapId] : Array.from(PLAN_CONTROLLERS.keys());
   let handled = false;
@@ -298,6 +312,63 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   if (dBandMinor) svg += `<path d="${dBandMinor}" fill="none" stroke="${isLoneMap?"#111312":"var(--accent-line)"}" stroke-width="${isLoneMap?0.82:0.72}" opacity="${isLoneMap?0.88:0.80}" pointer-events="none"/>`;
   if (dBandIndex) svg += `<path d="${dBandIndex}" fill="none" stroke="${isLoneMap?"#111312":"var(--accent-line)"}" stroke-width="${isLoneMap?1.75:1.65}" opacity="${isLoneMap?0.92:0.84}" pointer-events="none"/>`;
   if (dExact) svg += `<path d="${dExact}" fill="none" stroke="${isLoneMap?"#f29100":"var(--accent)"}" stroke-width="${isLoneMap?2.9:2.3}" opacity="${isLoneMap?1:0.98}" pointer-events="none"/>`;
+  // 2.5. 2D 知の星座（黄金の弧）— synced with 3D Constellation toggle
+  {
+    const byId = new Map();
+    const byTitle = new Map();
+    STATE.works.forEach(w => { byId.set(w.id, w); if (w.title) byTitle.set(w.title, w); });
+    const eMap = new Map();
+    const addE = (a, b, kind) => {
+      if (!a || !b || a.id === b.id) return;
+      const k = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+      if (!eMap.has(k) || kind === "cite") eMap.set(k, { a, b, kind });
+    };
+    const byQ = new Map();
+    STATE.works.forEach(w => {
+      (Array.isArray(w.questionIds) ? w.questionIds : []).forEach(qid => {
+        if (!byQ.has(qid)) byQ.set(qid, []);
+        byQ.get(qid).push(w);
+      });
+    });
+    byQ.forEach(g => {
+      if (g.length < 2) return;
+      g.sort((u, v) => (u.altitude || 0) - (v.altitude || 0));
+      for (let i = 0; i < g.length - 1; i++) addE(g[i], g[i + 1], "question");
+      if (g.length === 3) addE(g[2], g[0], "question");
+    });
+    STATE.works.forEach(w => {
+      []
+        .concat(Array.isArray(w.prereqs) ? w.prereqs : [])
+        .concat(Array.isArray(w.relatedIds) ? w.relatedIds : [])
+        .forEach(r => { const t = byId.get(r) || byTitle.get(r); if (t) addE(w, t, "cite"); });
+    });
+    if (eMap.size < 3) {
+      const byD = new Map();
+      STATE.works.forEach(w => {
+        const d = w.domain || "general";
+        if (!byD.has(d)) byD.set(d, []);
+        byD.get(d).push(w);
+      });
+      byD.forEach(g => {
+        if (g.length < 2) return;
+        g.sort((u, v) => (u.altitude || 0) - (v.altitude || 0));
+        for (let i = 0; i < g.length - 1; i++) addE(g[i], g[i + 1], "question");
+      });
+    }
+    let arcSvg = "";
+    eMap.forEach(({ a, b, kind }) => {
+      const ax = a.x || 0, ay = a.y || 0, bx = b.x || 0, by = b.y || 0;
+      const mx = (ax + bx) * 0.5, my = (ay + by) * 0.5;
+      const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || 1;
+      const lift = Math.min(34, Math.max(10, d * 0.18));
+      const cx = mx - (dy / d) * lift * 0.55, cy = my + (dx / d) * lift * 0.55 - lift * 0.35;
+      const hot = activeWork?.id === a.id || activeWork?.id === b.id || STATE.loupeWorkId === a.id || STATE.loupeWorkId === b.id;
+      const col = hot ? "var(--seal)" : (kind === "cite" ? "var(--accent)" : "var(--gold)");
+      const op = hot ? "0.86" : "0.52";
+      arcSvg += `<path d="M${ax.toFixed(1)} ${ay.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${hot ? 1.55 : 0.95}" opacity="${op}" stroke-linecap="round"${hot ? "" : ' stroke-dasharray="3 2.5"'}/>`;
+    });
+    svg += `<g class="plan-constellation-layer" pointer-events="none" style="display:${isPlanConstellationOn() ? "" : "none"}">${arcSvg}</g>`;
+  }
   // 3. Book pins (drawn beneath peak halos so peak names always remain readable)
   STATE.works.forEach(w => { svg += renderPlotDot(w.x, w.y, w, activeWork?.id === w.id || STATE.loupeWorkId === w.id, pool.some(x => x.id === w.id), "data-map-work"); });
   // 4. All 6 Peaks with uniform clarity & background halo
@@ -323,6 +394,8 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   hud.className = "map-zoom-hud";
   hud.setAttribute("aria-label", "地図ズーム操作");
   hud.innerHTML =
+    `<button type="button" class="mzh-constellation${isPlanConstellationOn() ? " is-on" : ""}" data-mzh="constellation" aria-pressed="${isPlanConstellationOn() ? "true" : "false"}" title="知の星座を表示/非表示">✦ 星座</button>` +
+    `<span class="mzh-sep" aria-hidden="true"></span>` +
     `<button type="button" class="mzh-btn" data-mzh="in" aria-label="ズームイン">＋</button>` +
     `<button type="button" class="mzh-readout" data-mzh="reset" title="タップで全景リセット">${STATE.mapZoom.toFixed(1)}×</button>` +
     `<button type="button" class="mzh-btn" data-mzh="out" aria-label="ズームアウト">−</button>`;
@@ -379,6 +452,8 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
 
   const ctrl = {
     svg: mapEl,
+    constLayer: mapEl.querySelector(".plan-constellation-layer"),
+    constBtn: hud.querySelector(".mzh-constellation"),
     raf: 0,
     targetZoom: STATE.mapZoom,
     targetPanX: STATE.mapPanX,
@@ -488,7 +563,12 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   hud.addEventListener("click", e => {
     e.stopPropagation();
     const act = e.target.closest("[data-mzh]")?.dataset.mzh;
-    if (act === "in") ctrl.zoomBy(1.38);
+    if (act === "constellation") {
+      const next = !isPlanConstellationOn();
+      if (typeof setBirdConstellationOn === "function") setBirdConstellationOn(next);
+      else { try { localStorage.setItem("athenaeum_constellation_v20", next ? "1" : "0"); } catch {} syncPlanConstellationAll(); }
+      window.ATH_SOUND?.play("constellation", { on: next });
+    } else if (act === "in") ctrl.zoomBy(1.38);
     else if (act === "out") ctrl.zoomBy(1 / 1.38);
     else if (act === "reset") ctrl.resetView();
   });

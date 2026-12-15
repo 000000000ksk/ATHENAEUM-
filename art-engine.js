@@ -2744,10 +2744,10 @@ function renderVisualSettingsPanel(container, onChange) {
   const hasCustom = !!getCustomArtDataUrl();
   const pct = Math.round(VIS_CFG.intensity * 100);
 
-  el.innerHTML = `<div class="ai-cfg-box">
+  el.innerHTML = `<div class="ai-cfg-box ath-archival-panel">
     <div class="ai-prov-card">
       <div class="ai-prov-head">
-        <strong style="font-size:12px;letter-spacing:0.06em;">数理図版・版画質感（全17種）</strong>
+        <strong style="font-size:12px;letter-spacing:0.06em;">数理図版・版画質感（全22種）</strong>
         <label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;cursor:pointer;">
           <input type="checkbox" data-vis="mathOverlay"${VIS_CFG.mathOverlay ? " checked" : ""}> 表示する
         </label>
@@ -2770,7 +2770,7 @@ function renderVisualSettingsPanel(container, onChange) {
         </label>
       </div>
       <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--ink-soft);">
-        <span>質感・図版の濃さ：<strong data-vis-pct>${pct}%</strong></span>
+        <span>質感・図版の濃さ：<strong class="numeral" data-vis-pct style="color:var(--ink)">${pct}%</strong></span>
         <input type="range" data-vis="intensity" min="0.35" max="2.2" step="0.05" value="${VIS_CFG.intensity}">
       </label>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;">

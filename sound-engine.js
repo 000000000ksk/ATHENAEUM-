@@ -646,27 +646,35 @@
 
     popEl = document.createElement("div");
     popEl.id = "soundPopover";
-    popEl.className = "sound-popover";
+    popEl.className = "sound-popover ath-archival-panel";
     popEl.setAttribute("role", "dialog");
     popEl.setAttribute("aria-label", "書斎音響設定");
+    // Self-contained archival fallback styling so popover NEVER dangles unstyled at page bottom
+    popEl.style.cssText =
+      "display:none;position:fixed;z-index:1600;width:278px;max-width:calc(100vw - 20px);" +
+      "padding:13px 15px;background:var(--folio,#faf7f0);color:var(--ink,#23201b);" +
+      "border:1px solid var(--rule-strong,#bfb5a2);box-shadow:0 12px 32px rgba(0,0,0,0.22);" +
+      "border-radius:3px;font-family:var(--font-ui,serif);font-size:12px;line-height:1.5;";
     popEl.innerHTML = `
-      <div class="sp-head">
-        <strong>手続き音響（Web Audio）</strong>
-        <span class="sp-prof" data-snd-prof>静謐な書斎</span>
+      <div class="sp-head" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--rule,#dcd4c6);">
+        <strong style="font-size:12px;letter-spacing:0.06em;">書斎音響・触覚音</strong>
+        <span class="sp-prof" data-snd-prof style="font-size:10.5px;color:var(--gold,#a87c32);font-weight:600;">静謐な書斎</span>
       </div>
-      <label class="sp-row">
+      <label class="sp-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;cursor:pointer;">
         <span>触覚音（紙擦れ・真鍮・蝋印）</span>
         <input type="checkbox" data-snd="sfx">
       </label>
-      <label class="sp-row">
+      <label class="sp-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;cursor:pointer;">
         <span>意匠別・書斎アンビエンス</span>
         <input type="checkbox" data-snd="amb">
       </label>
-      <label class="sp-vol">
-        <span>音量 <strong data-snd-pct>45%</strong></span>
+      <label class="sp-vol" style="display:flex;flex-direction:column;gap:5px;margin-top:6px;padding-top:8px;border-top:1px solid var(--rule,#dcd4c6);">
+        <span style="display:flex;justify-content:space-between;color:var(--ink-soft,#5c564c);font-size:11px;">
+          <span>音量バランス</span><strong class="numeral" data-snd-pct style="color:var(--ink,#23201b);">45%</strong>
+        </span>
         <input type="range" data-snd="vol" min="0.08" max="1" step="0.02">
       </label>
-      <div class="sp-demos">
+      <div class="sp-demos" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:10px;">
         <button type="button" data-snd-demo="page">紙擦れ</button>
         <button type="button" data-snd-demo="brass">真鍮</button>
         <button type="button" data-snd-demo="seal">蝋印</button>
@@ -675,16 +683,24 @@
     `;
     document.body.appendChild(popEl);
 
-    btnEl.addEventListener("click", e => {
-      e.stopPropagation();
-      const open = popEl.classList.toggle("open");
+    const setPopOpen = (open) => {
+      popEl.classList.toggle("open", open);
+      popEl.style.display = open ? "block" : "none";
       if (open) {
         const r = btnEl.getBoundingClientRect();
-        popEl.style.top = `${Math.round(r.bottom + 8)}px`;
-        popEl.style.right = `${Math.max(10, Math.round(window.innerWidth - r.right))}px`;
+        const top = Math.min(window.innerHeight - 220, Math.max(10, Math.round(r.bottom + 8)));
+        const right = Math.max(10, Math.min(window.innerWidth - 290, Math.round(window.innerWidth - r.right)));
+        popEl.style.top = `${top}px`;
+        popEl.style.right = `${right}px`;
         syncUi();
       }
-      play("brass", { pitch: open ? 1.05 : 0.94 });
+    };
+
+    btnEl.addEventListener("click", e => {
+      e.stopPropagation();
+      const willOpen = !popEl.classList.contains("open");
+      setPopOpen(willOpen);
+      play("brass", { pitch: willOpen ? 1.05 : 0.94 });
     });
 
     popEl.addEventListener("click", e => {
@@ -721,27 +737,51 @@
       syncUi();
     });
 
-    document.addEventListener("click", () => {
-      if (popEl?.classList.contains("open")) popEl.classList.remove("open");
+    document.addEventListener("click", e => {
+      if (popEl?.classList.contains("open") && !popEl.contains(e.target) && e.target !== btnEl) {
+        setPopOpen(false);
+      }
+    });
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && popEl?.classList.contains("open")) setPopOpen(false);
     });
 
     syncUi();
   }
 
   // =========================================================================
-  // 4. GLOBAL DELEGATED TACTILE HOOKS & STYLE OBSERVER
+  // 4. UNIVERSAL TACTILE DELEGATION (ALL buttons, tabs, cards, inputs) & STYLE OBSERVER
   // =========================================================================
   function bindGlobalHooks() {
+    let lastSoundTs = 0;
     document.addEventListener("click", e => {
+      if (!CFG.sfx) return;
+      const now = performance.now();
+      if (now - lastSoundTs < 45) return; // prevent double-fire on label+input
       const t = e.target;
-      if (!t || !CFG.sfx) return;
-      if (t.closest("#btnPrevWork, #btnNextWork, [data-loupe-folio], [data-loupe-study], #btnOpenScriptorium, #btnRandomWork")) {
+      if (!t || t.closest("#soundPopover") || t.closest("#btnTopSound")) return;
+      // Ignore clicks handled explicitly by map pin/constellation engines
+      if (t.closest("[data-mzh='constellation']") || t.closest("[data-map-work]")) return;
+
+      const interactive = t.closest("button, a, [role='button'], .tab-chip, .util-btn, .btn, .nav-btn, .nav-item, .style-card, .theme-chip, .work-item, .work-row, .q-card, .shelf-card, summary");
+      if (!interactive) return;
+      lastSoundTs = now;
+
+      if (interactive.matches("#btnPrevWork, #btnNextWork, [data-loupe-folio], [data-loupe-study], #btnOpenScriptorium, #btnRandomWork, .nav-btn, .nav-item, .work-item, .work-row, .q-card, .shelf-card")) {
         play("page");
-      } else if (t.closest(".mzh-btn, .mzh-readout, #btnMapZoomIn, #btnMapZoomOut, #btnMapReset, #btnBirdReset, #btnExpZoomIn, #btnExpZoomOut, #btnExpReset, #btnAltUp, #btnAltDown, .tab-chip")) {
-        play("brass");
-      } else if (t.closest("#btnPinWork, #btnSaveNote, #btnAddQuote, [data-status], #btnTopQuiet")) {
+      } else if (interactive.matches("#btnPinWork, #btnSaveNote, #btnAddQuote, [data-status], #btnTopQuiet, [data-pin], [data-save]")) {
         play("seal");
+      } else {
+        play("brass");
       }
+    }, { passive: true });
+
+    document.addEventListener("change", e => {
+      if (!CFG.sfx) return;
+      const t = e.target;
+      if (!t || t.closest("#soundPopover")) return;
+      if (t.matches("input[type='checkbox'], input[type='radio']")) play("seal");
+      else if (t.matches("select")) play("brass", { pitch: 1.04 });
     }, { passive: true });
 
     const observeStyle = () => {

@@ -1233,3 +1233,116 @@ html body.view-sp .folio-art-layer .art-math-plate {
 .sound-popover .sp-demos button:hover {
   border-color: var(--gold);
 }
+
+/* === V21_ARCHIVAL_CONTROLS_AND_POPOVER === */
+/* Replace bright-blue default browser sliders & checkboxes with antique brass/ink archival widgets */
+.ath-archival-panel input[type="checkbox"],
+.ai-cfg-box input[type="checkbox"],
+.sound-popover input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  border: 1.25px solid var(--rule-strong);
+  background: var(--desk);
+  border-radius: 2px;
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.ath-archival-panel input[type="checkbox"]::after,
+.ai-cfg-box input[type="checkbox"]::after,
+.sound-popover input[type="checkbox"]::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  transform: scale(0);
+  background: var(--folio);
+  clip-path: polygon(14% 48%, 0 62%, 40% 100%, 100% 18%, 85% 4%, 39% 71%);
+  transition: transform 0.12s ease;
+}
+.ath-archival-panel input[type="checkbox"]:checked,
+.ai-cfg-box input[type="checkbox"]:checked,
+.sound-popover input[type="checkbox"]:checked {
+  background: var(--ink);
+  border-color: var(--gold);
+}
+.ath-archival-panel input[type="checkbox"]:checked::after,
+.ai-cfg-box input[type="checkbox"]:checked::after,
+.sound-popover input[type="checkbox"]:checked::after {
+  transform: scale(1);
+}
+
+.ath-archival-panel input[type="range"],
+.ai-cfg-box input[type="range"],
+.sound-popover input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+.ath-archival-panel input[type="range"]::-webkit-slider-runnable-track,
+.ai-cfg-box input[type="range"]::-webkit-slider-runnable-track,
+.sound-popover input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  background: linear-gradient(90deg, var(--gold) 0%, var(--rule-strong) 100%);
+  border-radius: 2px;
+}
+.ath-archival-panel input[type="range"]::-webkit-slider-thumb,
+.ai-cfg-box input[type="range"]::-webkit-slider-thumb,
+.sound-popover input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--folio);
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 0 1px var(--gold);
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.ath-archival-panel input[type="range"]::-webkit-slider-thumb:hover,
+.ai-cfg-box input[type="range"]::-webkit-slider-thumb:hover,
+.sound-popover input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+  background: var(--gold);
+}
+.ath-archival-panel input[type="range"]::-moz-range-track,
+.ai-cfg-box input[type="range"]::-moz-range-track,
+.sound-popover input[type="range"]::-moz-range-track {
+  height: 3px;
+  background: var(--rule-strong);
+  border-radius: 2px;
+}
+.ath-archival-panel input[type="range"]::-moz-range-thumb,
+.ai-cfg-box input[type="range"]::-moz-range-thumb,
+.sound-popover input[type="range"]::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--folio);
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.sound-popover .sp-demos button {
+  flex: 1 1 auto;
+  padding: 5px 7px;
+  font-size: 11px;
+  font-family: var(--font-ui, serif);
+  letter-spacing: 0.04em;
+  background: var(--desk);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.sound-popover .sp-demos button:hover {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 12%, var(--desk));
+}
