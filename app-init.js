@@ -39,16 +39,41 @@ function bindGlobalEvents() {
   });
   $("btnAltDown").onclick = () => setAltitude(STATE.altitude - 50, true); $("btnAltUp").onclick = () => setAltitude(STATE.altitude + 50, true);
   $("altBandTol").onchange = e => { STATE.bandTol = Number(e.target.value); STATE.porticusIndex = 0; renderPorticus(); };
-  $("btnMapZoomIn").onclick = () => { STATE.mapZoom = Math.min(3.2, Number((STATE.mapZoom + 0.35).toFixed(2))); renderPorticus(); };
-  $("btnMapZoomOut").onclick = () => { STATE.mapZoom = Math.max(1, Number((STATE.mapZoom - 0.35).toFixed(2))); if (STATE.mapZoom===1) { STATE.mapPanX=0; STATE.mapPanY=0; } renderPorticus(); };
-  $("btnMapReset").onclick = () => { STATE.mapZoom=1; STATE.mapPanX=0; STATE.mapPanY=0; STATE.ridgeFocus=""; renderPorticus(); };
-  if ($("btnBirdReset")) $("btnBirdReset").onclick = () => { STATE.birdYaw=28; STATE.birdPitch=30; STATE.mapZoom=1; renderPorticus(); };
+  $("btnMapZoomIn").onclick = () => {
+    if (typeof smoothPlanZoom === "function" && smoothPlanZoom(1.38, "planSvgWrap")) return;
+    STATE.mapZoom = Math.min(4.5, Number((STATE.mapZoom * 1.38).toFixed(2))); renderPorticus();
+  };
+  $("btnMapZoomOut").onclick = () => {
+    if (typeof smoothPlanZoom === "function" && smoothPlanZoom(1 / 1.38, "planSvgWrap")) return;
+    STATE.mapZoom = Math.max(1, Number((STATE.mapZoom / 1.38).toFixed(2))); if (STATE.mapZoom<=1.01) { STATE.mapZoom=1; STATE.mapPanX=0; STATE.mapPanY=0; } renderPorticus();
+  };
+  $("btnMapReset").onclick = () => {
+    STATE.ridgeFocus="";
+    if (typeof resetPlanViewSmooth === "function" && resetPlanViewSmooth("planSvgWrap")) { renderPorticus(); return; }
+    STATE.mapZoom=1; STATE.mapPanX=0; STATE.mapPanY=0; renderPorticus();
+  };
+  if ($("btnBirdReset")) $("btnBirdReset").onclick = () => {
+    if (typeof resetBirdViewSmooth === "function" && resetBirdViewSmooth("birdSvgWrap")) return;
+    STATE.birdYaw=28; STATE.birdPitch=30; STATE.mapZoom=1; renderPorticus();
+  };
   if ($("btnMapExpand")) $("btnMapExpand").onclick = openMapExpand;
   if ($("btnCloseMapExpand")) $("btnCloseMapExpand").onclick = closeMapExpand;
   $("expModeBtns").querySelectorAll("[data-expmode]").forEach(b => { b.onclick = () => { STATE.expMode = b.dataset.expmode; renderExpandedMap(); }; });
-  $("btnExpZoomIn").onclick = () => { STATE.mapZoom = Math.min(3.2, Number((STATE.mapZoom + 0.35).toFixed(2))); renderExpandedMap(); };
-  $("btnExpZoomOut").onclick = () => { STATE.mapZoom = Math.max(1, Number((STATE.mapZoom - 0.35).toFixed(2))); if (STATE.mapZoom===1) { STATE.mapPanX=0; STATE.mapPanY=0; } renderExpandedMap(); };
-  $("btnExpReset").onclick = () => { STATE.mapZoom=1; STATE.mapPanX=0; STATE.mapPanY=0; STATE.birdYaw=28; STATE.birdPitch=30; renderExpandedMap(); };
+  $("btnExpZoomIn").onclick = () => {
+    if (STATE.expMode === "plan" && typeof smoothPlanZoom === "function" && smoothPlanZoom(1.38, "expCanvasWrap")) return;
+    if (STATE.expMode === "bird3d" && typeof smoothBirdZoom === "function" && smoothBirdZoom(1.32, "expCanvasWrap")) return;
+    STATE.mapZoom = Math.min(4.5, Number((STATE.mapZoom * 1.35).toFixed(2))); renderExpandedMap();
+  };
+  $("btnExpZoomOut").onclick = () => {
+    if (STATE.expMode === "plan" && typeof smoothPlanZoom === "function" && smoothPlanZoom(1 / 1.38, "expCanvasWrap")) return;
+    if (STATE.expMode === "bird3d" && typeof smoothBirdZoom === "function" && smoothBirdZoom(1 / 1.32, "expCanvasWrap")) return;
+    STATE.mapZoom = Math.max(0.65, Number((STATE.mapZoom / 1.35).toFixed(2))); renderExpandedMap();
+  };
+  $("btnExpReset").onclick = () => {
+    if (STATE.expMode === "plan" && typeof resetPlanViewSmooth === "function" && resetPlanViewSmooth("expCanvasWrap")) return;
+    if (STATE.expMode === "bird3d" && typeof resetBirdViewSmooth === "function" && resetBirdViewSmooth("expCanvasWrap")) return;
+    STATE.mapZoom=1; STATE.mapPanX=0; STATE.mapPanY=0; STATE.birdYaw=28; STATE.birdPitch=30; renderExpandedMap();
+  };
   $("btnPrevWork").onclick = () => { const n = getBandPool().length; if (n) { STATE.folioTurnDir = "prev"; STATE.porticusIndex = (STATE.porticusIndex - 1 + n) % n; renderPorticus(); } };
   $("btnNextWork").onclick = () => { const n = getBandPool().length; if (n) { STATE.folioTurnDir = "next"; STATE.porticusIndex = (STATE.porticusIndex + 1) % n; renderPorticus(); } };
   let swipeX = 0, swipeY = 0, swipeActive = false;

@@ -227,6 +227,34 @@ function mixRgb(a, b, t) {
 const rgbCss = (c, a = 1) => a >= 0.999 ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(2)})`;
 const rgbLum = c => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
 
+const PLAN_CONTROLLERS = new Map();
+
+function smoothPlanZoom(factor, targetWrapId) {
+  const keys = targetWrapId ? [targetWrapId] : Array.from(PLAN_CONTROLLERS.keys());
+  let handled = false;
+  keys.forEach(k => {
+    const c = PLAN_CONTROLLERS.get(k);
+    if (c && c.svg && document.body.contains(c.svg)) {
+      c.zoomBy(factor);
+      handled = true;
+    }
+  });
+  return handled;
+}
+
+function resetPlanViewSmooth(targetWrapId) {
+  const keys = targetWrapId ? [targetWrapId] : Array.from(PLAN_CONTROLLERS.keys());
+  let handled = false;
+  keys.forEach(k => {
+    const c = PLAN_CONTROLLERS.get(k);
+    if (c && c.svg && document.body.contains(c.svg)) {
+      c.resetView();
+      handled = true;
+    }
+  });
+  return handled;
+}
+
 function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "planMapSvg") {
   const wrap = $(targetWrapId); if (!wrap) return;
   const tol = STATE.bandTol, targetAlt = STATE.altitude;
@@ -286,38 +314,341 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   svg += `</svg>`;
   wrap.innerHTML = svg;
 
+  // Cancel any prior animation frame for this wrap before replacing controller
+  const prevCtrl = PLAN_CONTROLLERS.get(targetWrapId);
+  if (prevCtrl?.raf) { cancelAnimationFrame(prevCtrl.raf); prevCtrl.raf = 0; }
+
+  // Append unobtrusive floating touch-friendly zoom HUD pill
+  const hud = document.createElement("div");
+  hud.className = "map-zoom-hud";
+  hud.setAttribute("aria-label", "地図ズーム操作");
+  hud.innerHTML =
+    `<button type="button" class="mzh-btn" data-mzh="in" aria-label="ズームイン">＋</button>` +
+    `<button type="button" class="mzh-readout" data-mzh="reset" title="タップで全景リセット">${STATE.mapZoom.toFixed(1)}×</button>` +
+    `<button type="button" class="mzh-btn" data-mzh="out" aria-label="ズームアウト">−</button>`;
+  wrap.appendChild(hud);
+
+  const mapEl = $(svgId);
   const tip = targetWrapId === "planSvgWrap" ? $("mapTooltip") : null;
-  wrap.querySelectorAll("[data-map-work]").forEach(el => {
-    const w = getWorkById(el.dataset.mapWork);
-    if (tip) {
-      el.addEventListener("pointerenter", () => { if (!w) return; tip.innerHTML = `<span><strong>${esc(w.title)}</strong>（${esc(w.status)}）</span><span class="numeral" style="color:var(--gold)">${fmtAlt(w.altitude)}</span>`; tip.classList.add("show"); });
-      el.addEventListener("pointerleave", () => tip.classList.remove("show"));
+  const readoutEl = hud.querySelector(".mzh-readout");
+  const MIN_Z = 1.0, MAX_Z = 4.5;
+
+  const getBounds = (z) => {
+    const cw = baseVw / z, ch = baseVh / z;
+    const mnX = -(baseVw - MAP_W) * 0.5 - 30;
+    const mxX = MAP_W - cw + (baseVw - MAP_W) * 0.5 + 30;
+    const mnY = -(baseVh - MAP_H) * 0.5 - 24;
+    const mxY = MAP_H - ch + (baseVh - MAP_H) * 0.5 + 24;
+    return { cw, ch, mnX, mxX, mnY, mxY };
+  };
+
+  const clampPan = (z, px, py) => {
+    const b = getBounds(z);
+    const rawVx = (MAP_W - b.cw) * 0.5 + px;
+    const rawVy = (MAP_H - b.ch) * 0.5 + py;
+    const clampedVx = Math.max(b.mnX, Math.min(b.mxX, rawVx));
+    const clampedVy = Math.max(b.mnY, Math.min(b.mxY, rawVy));
+    return {
+      panX: clampedVx - (MAP_W - b.cw) * 0.5,
+      panY: clampedVy - (MAP_H - b.ch) * 0.5,
+      vx: clampedVx, vy: clampedVy, cw: b.cw, ch: b.ch
+    };
+  };
+
+  const clientToSvg = (clientX, clientY) => {
+    const r = mapEl.getBoundingClientRect();
+    const c = clampPan(STATE.mapZoom, STATE.mapPanX, STATE.mapPanY);
+    const rx = (clientX - r.left) / Math.max(1, r.width);
+    const ry = (clientY - r.top) / Math.max(1, r.height);
+    // Account for preserveAspectRatio="xMidYMid meet" letterboxing
+    const scale = Math.min(r.width / c.cw, r.height / c.ch);
+    const drawW = c.cw * scale, drawH = c.ch * scale;
+    const offX = (r.width - drawW) * 0.5, offY = (r.height - drawH) * 0.5;
+    const ux = Math.max(0, Math.min(1, (clientX - r.left - offX) / Math.max(1, drawW)));
+    const uy = Math.max(0, Math.min(1, (clientY - r.top - offY) / Math.max(1, drawH)));
+    return { x: c.vx + ux * c.cw, y: c.vy + uy * c.ch, ux, uy, scale };
+  };
+
+  const applyViewBox = () => {
+    const c = clampPan(STATE.mapZoom, STATE.mapPanX, STATE.mapPanY);
+    STATE.mapPanX = c.panX;
+    STATE.mapPanY = c.panY;
+    mapEl.setAttribute("viewBox", `${c.vx.toFixed(2)} ${c.vy.toFixed(2)} ${c.cw.toFixed(2)} ${c.ch.toFixed(2)}`);
+    if (readoutEl) readoutEl.textContent = `${STATE.mapZoom.toFixed(1)}×`;
+  };
+
+  const ctrl = {
+    svg: mapEl,
+    raf: 0,
+    targetZoom: STATE.mapZoom,
+    targetPanX: STATE.mapPanX,
+    targetPanY: STATE.mapPanY,
+    animating: false,
+    velX: 0,
+    velY: 0,
+    inertiaActive: false,
+    startLoop() {
+      if (this.raf) return;
+      let lastT = performance.now();
+      const tick = (now) => {
+        this.raf = 0;
+        const dt = Math.min(34, Math.max(8, now - lastT));
+        lastT = now;
+        const step = dt / 16.67;
+        let cont = false;
+
+        if (this.animating) {
+          const ease = 1 - Math.pow(0.74, step);
+          STATE.mapZoom += (this.targetZoom - STATE.mapZoom) * ease;
+          STATE.mapPanX += (this.targetPanX - STATE.mapPanX) * ease;
+          STATE.mapPanY += (this.targetPanY - STATE.mapPanY) * ease;
+          if (
+            Math.abs(this.targetZoom - STATE.mapZoom) < 0.004 &&
+            Math.abs(this.targetPanX - STATE.mapPanX) < 0.25 &&
+            Math.abs(this.targetPanY - STATE.mapPanY) < 0.25
+          ) {
+            STATE.mapZoom = this.targetZoom;
+            STATE.mapPanX = this.targetPanX;
+            STATE.mapPanY = this.targetPanY;
+            this.animating = false;
+          } else {
+            cont = true;
+          }
+          applyViewBox();
+        } else if (this.inertiaActive) {
+          STATE.mapPanX += this.velX * step;
+          STATE.mapPanY += this.velY * step;
+          const decay = Math.pow(0.90, step);
+          this.velX *= decay;
+          this.velY *= decay;
+          applyViewBox();
+          if (Math.hypot(this.velX, this.velY) > 0.14) {
+            cont = true;
+          } else {
+            this.inertiaActive = false;
+            this.velX = 0; this.velY = 0;
+          }
+        }
+        if (cont) this.raf = requestAnimationFrame(tick);
+      };
+      this.raf = requestAnimationFrame(tick);
+    },
+    zoomTo(newZoom, anchorClientX, anchorClientY, animate = true) {
+      const nz = Math.max(MIN_Z, Math.min(MAX_Z, newZoom));
+      let npX = STATE.mapPanX, npY = STATE.mapPanY;
+      if (anchorClientX != null && anchorClientY != null) {
+        const pt = clientToSvg(anchorClientX, anchorClientY);
+        const nb = getBounds(nz);
+        const newVx = pt.x - pt.ux * nb.cw;
+        const newVy = pt.y - pt.uy * nb.ch;
+        const clamped = clampPan(nz, newVx - (MAP_W - nb.cw) * 0.5, newVy - (MAP_H - nb.ch) * 0.5);
+        npX = clamped.panX; npY = clamped.panY;
+      } else {
+        const clamped = clampPan(nz, npX, npY);
+        npX = clamped.panX; npY = clamped.panY;
+      }
+      if (nz <= 1.005) { npX = 0; npY = 0; }
+      this.inertiaActive = false;
+      if (animate) {
+        this.targetZoom = nz; this.targetPanX = npX; this.targetPanY = npY;
+        this.animating = true;
+        this.startLoop();
+      } else {
+        this.animating = false;
+        STATE.mapZoom = nz; STATE.mapPanX = npX; STATE.mapPanY = npY;
+        this.targetZoom = nz; this.targetPanX = npX; this.targetPanY = npY;
+        applyViewBox();
+      }
+    },
+    zoomBy(factor, anchorX, anchorY) {
+      const base = this.animating ? this.targetZoom : STATE.mapZoom;
+      this.zoomTo(base * factor, anchorX, anchorY, true);
+    },
+    resetView() {
+      this.zoomTo(1.0, null, null, true);
     }
-    el.addEventListener("click", e => {
-      e.stopPropagation();
-      if (!w) return;
-      const nearby = STATE.works
-        .map(x => ({ id: x.id, d: Math.hypot((x.x || 0) - (w.x || 0), (x.y || 0) - (w.y || 0)) }))
-        .filter(o => o.d <= 24 / STATE.mapZoom)
-        .sort((a, b) => a.d - b.d)
-        .map(o => o.id);
-      handleMapPinTap(w.id, nearby);
+  };
+  PLAN_CONTROLLERS.set(targetWrapId, ctrl);
+
+  // Hover tooltips for pins (desktop)
+  if (tip) {
+    wrap.querySelectorAll("[data-map-work]").forEach(el => {
+      const w = getWorkById(el.dataset.mapWork);
+      el.addEventListener("pointerenter", () => {
+        if (!w) return;
+        tip.innerHTML = `<span><strong>${esc(w.title)}</strong>（${esc(w.status)}）</span><span class="numeral" style="color:var(--gold)">${fmtAlt(w.altitude)}</span>`;
+        tip.classList.add("show");
+      });
+      el.addEventListener("pointerleave", () => tip.classList.remove("show"));
     });
+  }
+
+  // HUD button handlers (stop propagation so map pan never triggers)
+  hud.addEventListener("pointerdown", e => e.stopPropagation());
+  hud.addEventListener("click", e => {
+    e.stopPropagation();
+    const act = e.target.closest("[data-mzh]")?.dataset.mzh;
+    if (act === "in") ctrl.zoomBy(1.38);
+    else if (act === "out") ctrl.zoomBy(1 / 1.38);
+    else if (act === "reset") ctrl.resetView();
   });
 
-  const mapEl = $(svgId); let dragging = false, sx0 = 0, sy0 = 0, px0 = 0, py0 = 0, dragScale = 1;
-  mapEl.addEventListener("pointerdown", e => { if (e.target.hasAttribute("data-map-work")) return; dragging = true; sx0 = e.clientX; sy0 = e.clientY; px0 = STATE.mapPanX; py0 = STATE.mapPanY; dragScale = vw / Math.max(200, mapEl.getBoundingClientRect().width); try { mapEl.setPointerCapture(e.pointerId); } catch {} });
+  // Multi-touch pointer engine: 1-finger pan + inertia, 2-finger pinch-zoom + pan, tap-to-pin, double-tap zoom
+  const pointers = new Map();
+  let gestureMode = "none"; // "single" | "pinch"
+  let downX = 0, downY = 0, downTime = 0, downPinId = "";
+  let totalMoved = 0;
+  let lastSingleX = 0, lastSingleY = 0, lastMoveTime = 0;
+  let prevPinchDist = 0, prevMidX = 0, prevMidY = 0;
+  let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+
+  const getPinchMetrics = () => {
+    const arr = Array.from(pointers.values());
+    const dx = arr[1].x - arr[0].x, dy = arr[1].y - arr[0].y;
+    return {
+      dist: Math.max(12, Math.hypot(dx, dy)),
+      midX: (arr[0].x + arr[1].x) * 0.5,
+      midY: (arr[0].y + arr[1].y) * 0.5
+    };
+  };
+
+  mapEl.addEventListener("pointerdown", e => {
+    if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+    ctrl.inertiaActive = false;
+    ctrl.animating = false;
+    ctrl.velX = 0; ctrl.velY = 0;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { mapEl.setPointerCapture(e.pointerId); } catch {}
+
+    if (pointers.size === 1) {
+      gestureMode = "single";
+      downX = lastSingleX = e.clientX;
+      downY = lastSingleY = e.clientY;
+      downTime = lastMoveTime = performance.now();
+      totalMoved = 0;
+      downPinId = e.target?.getAttribute?.("data-map-work") || "";
+      mapEl.classList.add("is-dragging");
+    } else if (pointers.size >= 2) {
+      gestureMode = "pinch";
+      downPinId = "";
+      totalMoved = 999;
+      const m = getPinchMetrics();
+      prevPinchDist = m.dist;
+      prevMidX = m.midX;
+      prevMidY = m.midY;
+    }
+  });
+
   mapEl.addEventListener("pointermove", e => {
-    if (!dragging) return;
-    STATE.mapPanX = px0 - (e.clientX - sx0) * dragScale; STATE.mapPanY = py0 - (e.clientY - sy0) * dragScale;
-    const nvx = Math.max(minVx, Math.min(maxVx, (MAP_W - vw) * 0.5 + STATE.mapPanX));
-    const nvy = Math.max(minVy, Math.min(maxVy, (MAP_H - vh) * 0.5 + STATE.mapPanY));
-    mapEl.setAttribute("viewBox", `${nvx.toFixed(1)} ${nvy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`);
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const now = performance.now();
+
+    if (pointers.size >= 2 && gestureMode === "pinch") {
+      const m = getPinchMetrics();
+      const ratio = m.dist / Math.max(12, prevPinchDist);
+      const r = mapEl.getBoundingClientRect();
+      const c = clampPan(STATE.mapZoom, STATE.mapPanX, STATE.mapPanY);
+      const scale = Math.min(r.width / c.cw, r.height / c.ch);
+      // Pan by midpoint delta first
+      STATE.mapPanX -= (m.midX - prevMidX) / Math.max(0.2, scale);
+      STATE.mapPanY -= (m.midY - prevMidY) / Math.max(0.2, scale);
+      applyViewBox();
+      // Then anchor-zoom around midpoint
+      if (Math.abs(ratio - 1) > 0.002) {
+        ctrl.zoomTo(STATE.mapZoom * ratio, m.midX, m.midY, false);
+      }
+      prevPinchDist = m.dist;
+      prevMidX = m.midX;
+      prevMidY = m.midY;
+    } else if (pointers.size === 1 && gestureMode === "single") {
+      const dx = e.clientX - lastSingleX;
+      const dy = e.clientY - lastSingleY;
+      totalMoved = Math.max(totalMoved, Math.hypot(e.clientX - downX, e.clientY - downY));
+      if (totalMoved >= 6) {
+        const r = mapEl.getBoundingClientRect();
+        const c = clampPan(STATE.mapZoom, STATE.mapPanX, STATE.mapPanY);
+        const scale = Math.min(r.width / c.cw, r.height / c.ch);
+        const stepX = -dx / Math.max(0.2, scale);
+        const stepY = -dy / Math.max(0.2, scale);
+        STATE.mapPanX += stepX;
+        STATE.mapPanY += stepY;
+        applyViewBox();
+        const dt = Math.max(8, now - lastMoveTime);
+        const instVx = (stepX / dt) * 16.67;
+        const instVy = (stepY / dt) * 16.67;
+        ctrl.velX = ctrl.velX * 0.55 + instVx * 0.45;
+        ctrl.velY = ctrl.velY * 0.55 + instVy * 0.45;
+      }
+      lastSingleX = e.clientX;
+      lastSingleY = e.clientY;
+      lastMoveTime = now;
+    }
   }, { passive: true });
-  mapEl.addEventListener("pointerup", () => { dragging = false; }, { passive: true });
-  mapEl.addEventListener("pointercancel", () => { dragging = false; }, { passive: true });
-  mapEl.addEventListener("wheel", e => { e.preventDefault(); STATE.mapZoom = Math.max(1, Math.min(3.2, Number((STATE.mapZoom + (e.deltaY < 0 ? 0.25 : -0.25)).toFixed(2)))); if (STATE.mapZoom === 1) { STATE.mapPanX = 0; STATE.mapPanY = 0; } renderPlanMap(pool, activeWork, targetWrapId, svgId); }, { passive: false });
-  mapEl.addEventListener("dblclick", () => { STATE.mapZoom = 1; STATE.mapPanX = 0; STATE.mapPanY = 0; renderPlanMap(pool, activeWork, targetWrapId, svgId); });
+
+  const endPointer = e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    try { mapEl.releasePointerCapture(e.pointerId); } catch {}
+
+    if (pointers.size === 1) {
+      // Seamless handoff from 2-finger pinch to 1-finger pan (zero jump)
+      const rem = Array.from(pointers.values())[0];
+      gestureMode = "single";
+      lastSingleX = rem.x;
+      lastSingleY = rem.y;
+      lastMoveTime = performance.now();
+      ctrl.velX = 0; ctrl.velY = 0;
+      return;
+    }
+
+    if (pointers.size === 0) {
+      mapEl.classList.remove("is-dragging");
+      const now = performance.now();
+      const wasTap = gestureMode === "single" && totalMoved < 8 && (now - downTime) < 380 && e.type === "pointerup";
+      gestureMode = "none";
+
+      if (wasTap) {
+        if (downPinId) {
+          const w = getWorkById(downPinId);
+          if (w) {
+            const nearby = STATE.works
+              .map(x => ({ id: x.id, d: Math.hypot((x.x || 0) - (w.x || 0), (x.y || 0) - (w.y || 0)) }))
+              .filter(o => o.d <= 24 / STATE.mapZoom)
+              .sort((a, b) => a.d - b.d)
+              .map(o => o.id);
+            handleMapPinTap(w.id, nearby);
+          }
+          lastTapTime = 0;
+        } else {
+          // Double-tap smart zoom (zoom into tapped spot or reset to 1.0x)
+          if (now - lastTapTime < 310 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 34) {
+            if (STATE.mapZoom < 1.85) ctrl.zoomTo(2.3, e.clientX, e.clientY, true);
+            else ctrl.resetView();
+            lastTapTime = 0;
+          } else {
+            lastTapTime = now;
+            lastTapX = e.clientX;
+            lastTapY = e.clientY;
+          }
+        }
+      } else if (now - lastMoveTime < 90 && Math.hypot(ctrl.velX, ctrl.velY) > 0.35) {
+        ctrl.inertiaActive = true;
+        ctrl.startLoop();
+      }
+    }
+  };
+  mapEl.addEventListener("pointerup", endPointer, { passive: true });
+  mapEl.addEventListener("pointercancel", endPointer, { passive: true });
+
+  // Cursor-anchored smooth wheel & trackpad-pinch zoom (zero SVG DOM rebuild!)
+  mapEl.addEventListener("wheel", e => {
+    e.preventDefault();
+    const mult = e.ctrlKey ? 0.0085 : 0.0019;
+    const clampedDelta = Math.max(-180, Math.min(180, e.deltaY));
+    const factor = Math.exp(-clampedDelta * mult);
+    ctrl.zoomBy(factor, e.clientX, e.clientY);
+  }, { passive: false });
 }
 
 function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId = "sideProfileSvg") {

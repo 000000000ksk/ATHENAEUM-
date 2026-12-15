@@ -678,6 +678,32 @@ function renderParnassusSnapshotCanvas(W, H, opts = {}) {
   return { canvas: outCv, project, isWebGL: false };
 }
 
+function smoothBirdZoom(factor, targetWrapId) {
+  const keys = targetWrapId ? [targetWrapId] : Array.from(BIRD_CONTROLLERS.keys());
+  let handled = false;
+  keys.forEach(k => {
+    const c = BIRD_CONTROLLERS.get(k);
+    if (c && c.canvas && document.body.contains(c.canvas) && typeof c.zoomBy === "function") {
+      c.zoomBy(factor);
+      handled = true;
+    }
+  });
+  return handled;
+}
+
+function resetBirdViewSmooth(targetWrapId) {
+  const keys = targetWrapId ? [targetWrapId] : Array.from(BIRD_CONTROLLERS.keys());
+  let handled = false;
+  keys.forEach(k => {
+    const c = BIRD_CONTROLLERS.get(k);
+    if (c && c.canvas && document.body.contains(c.canvas) && typeof c.resetView === "function") {
+      c.resetView();
+      handled = true;
+    }
+  });
+  return handled;
+}
+
 function renderBird3dMap(pool, activeWork, targetWrapId = "birdSvgWrap", canvasId = "bird3dCanvas") {
   const wrap = $(targetWrapId); if (!wrap) return;
   let ctrl = BIRD_CONTROLLERS.get(targetWrapId);
@@ -714,49 +740,245 @@ function renderBird3dMap(pool, activeWork, targetWrapId = "birdSvgWrap", canvasI
       ctrl.ro.observe(wrap);
     }
 
-    let dragging = false, moved = false, pid = null, sx0 = 0, sy0 = 0, y0 = 0, p0 = 0;
+    // Floating touch-friendly zoom HUD for 3D Bird view
+    const hud = document.createElement("div");
+    hud.className = "map-zoom-hud";
+    hud.setAttribute("aria-label", "鳥瞰図ズーム操作");
+    hud.innerHTML =
+      `<button type="button" class="mzh-btn" data-mzh="in" aria-label="ズームイン">＋</button>` +
+      `<button type="button" class="mzh-readout" data-mzh="reset" title="タップで標準倍率へ">${STATE.mapZoom.toFixed(1)}×</button>` +
+      `<button type="button" class="mzh-btn" data-mzh="out" aria-label="ズームアウト">−</button>`;
+    wrap.appendChild(hud);
+    const readoutEl = hud.querySelector(".mzh-readout");
+    const syncReadout = () => { if (readoutEl) readoutEl.textContent = `${STATE.mapZoom.toFixed(1)}×`; };
+    ctrl.syncReadout = syncReadout;
+
+    const MIN_BZ = 0.65, MAX_BZ = 3.2;
+    ctrl.animRaf = 0;
+    ctrl.targetZoom = STATE.mapZoom;
+    ctrl.targetYaw = STATE.birdYaw;
+    ctrl.targetPitch = STATE.birdPitch;
+    ctrl.zoomAnim = false;
+    ctrl.poseAnim = false;
+    ctrl.velYaw = 0;
+    ctrl.velPitch = 0;
+    ctrl.inertia = false;
+
+    const startBirdAnim = () => {
+      if (ctrl.animRaf) return;
+      let lastT = performance.now();
+      const tick = (now) => {
+        ctrl.animRaf = 0;
+        const dt = Math.min(34, Math.max(8, now - lastT));
+        lastT = now;
+        const step = dt / 16.67;
+        let cont = false;
+
+        if (ctrl.zoomAnim) {
+          const ease = 1 - Math.pow(0.75, step);
+          STATE.mapZoom += (ctrl.targetZoom - STATE.mapZoom) * ease;
+          if (Math.abs(ctrl.targetZoom - STATE.mapZoom) < 0.004) {
+            STATE.mapZoom = ctrl.targetZoom;
+            ctrl.zoomAnim = false;
+          } else cont = true;
+        }
+        if (ctrl.poseAnim) {
+          const ease = 1 - Math.pow(0.76, step);
+          STATE.birdYaw += (ctrl.targetYaw - STATE.birdYaw) * ease;
+          STATE.birdPitch += (ctrl.targetPitch - STATE.birdPitch) * ease;
+          if (Math.abs(ctrl.targetYaw - STATE.birdYaw) < 0.08 && Math.abs(ctrl.targetPitch - STATE.birdPitch) < 0.08) {
+            STATE.birdYaw = ctrl.targetYaw;
+            STATE.birdPitch = ctrl.targetPitch;
+            ctrl.poseAnim = false;
+          } else cont = true;
+        }
+        if (ctrl.inertia) {
+          STATE.birdYaw += ctrl.velYaw * step;
+          STATE.birdPitch = Math.max(15, Math.min(70, STATE.birdPitch + ctrl.velPitch * step));
+          const decay = Math.pow(0.915, step);
+          ctrl.velYaw *= decay;
+          ctrl.velPitch *= decay;
+          if (Math.hypot(ctrl.velYaw, ctrl.velPitch) > 0.06) cont = true;
+          else { ctrl.inertia = false; ctrl.velYaw = 0; ctrl.velPitch = 0; }
+        }
+        syncReadout();
+        scheduleBirdDraw(ctrl);
+        if (cont) ctrl.animRaf = requestAnimationFrame(tick);
+      };
+      ctrl.animRaf = requestAnimationFrame(tick);
+    };
+
+    ctrl.zoomTo = (nz, animate = true) => {
+      const clamped = Math.max(MIN_BZ, Math.min(MAX_BZ, nz));
+      if (animate) {
+        ctrl.targetZoom = clamped;
+        ctrl.zoomAnim = true;
+        startBirdAnim();
+      } else {
+        ctrl.zoomAnim = false;
+        STATE.mapZoom = clamped;
+        ctrl.targetZoom = clamped;
+        syncReadout();
+        scheduleBirdDraw(ctrl);
+      }
+    };
+    ctrl.zoomBy = (factor) => {
+      const base = ctrl.zoomAnim ? ctrl.targetZoom : STATE.mapZoom;
+      ctrl.zoomTo(base * factor, true);
+    };
+    ctrl.resetView = () => {
+      ctrl.inertia = false;
+      ctrl.targetZoom = 1.0; ctrl.zoomAnim = true;
+      ctrl.targetYaw = 28; ctrl.targetPitch = 30; ctrl.poseAnim = true;
+      startBirdAnim();
+    };
+
+    hud.addEventListener("pointerdown", e => e.stopPropagation());
+    hud.addEventListener("click", e => {
+      e.stopPropagation();
+      const act = e.target.closest("[data-mzh]")?.dataset.mzh;
+      if (act === "in") ctrl.zoomBy(1.32);
+      else if (act === "out") ctrl.zoomBy(1 / 1.32);
+      else if (act === "reset") ctrl.resetView();
+    });
+
+    // Multi-touch pointer engine: 1-finger inertial orbit, 2-finger pinch-zoom + tilt, double-tap zoom
+    const pointers = new Map();
+    let mode = "none"; // "orbit" | "pinch"
+    let moved = false, downX = 0, downY = 0, downTime = 0;
+    let lastX = 0, lastY = 0, lastMoveTime = 0;
+    let prevDist = 0, prevMidX = 0, prevMidY = 0;
+    let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+
+    const getPinch = () => {
+      const arr = Array.from(pointers.values());
+      return {
+        dist: Math.max(12, Math.hypot(arr[1].x - arr[0].x, arr[1].y - arr[0].y)),
+        midX: (arr[0].x + arr[1].x) * 0.5,
+        midY: (arr[0].y + arr[1].y) * 0.5
+      };
+    };
+
     canvas.addEventListener("pointerdown", e => {
-      dragging = true; moved = false; pid = e.pointerId;
-      sx0 = e.clientX; sy0 = e.clientY; y0 = STATE.birdYaw; p0 = STATE.birdPitch;
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+      ctrl.inertia = false; ctrl.poseAnim = false; ctrl.zoomAnim = false;
+      ctrl.velYaw = 0; ctrl.velPitch = 0;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       canvas.classList.add("is-dragging");
       try { canvas.setPointerCapture(e.pointerId); } catch {}
+
+      if (pointers.size === 1) {
+        mode = "orbit";
+        moved = false;
+        downX = lastX = e.clientX;
+        downY = lastY = e.clientY;
+        downTime = lastMoveTime = performance.now();
+      } else if (pointers.size >= 2) {
+        mode = "pinch";
+        moved = true;
+        ctrl.isDragging = true;
+        const m = getPinch();
+        prevDist = m.dist; prevMidX = m.midX; prevMidY = m.midY;
+      }
     });
+
     canvas.addEventListener("pointermove", e => {
-      if (!dragging || e.pointerId !== pid) return;
-      const dx = e.clientX - sx0, dy = e.clientY - sy0;
-      if (!moved && Math.hypot(dx, dy) >= 5) { moved = true; ctrl.isDragging = true; }
-      if (moved) {
-        STATE.birdYaw = y0 + dx * 0.6;
-        STATE.birdPitch = Math.max(15, Math.min(70, p0 + dy * 0.3));
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const now = performance.now();
+
+      if (pointers.size >= 2 && mode === "pinch") {
+        const m = getPinch();
+        const ratio = m.dist / Math.max(12, prevDist);
+        if (Math.abs(ratio - 1) > 0.002) {
+          STATE.mapZoom = Math.max(MIN_BZ, Math.min(MAX_BZ, STATE.mapZoom * ratio));
+          syncReadout();
+        }
+        // Subtle two-finger tilt/yaw follow
+        STATE.birdYaw += (m.midX - prevMidX) * 0.28;
+        STATE.birdPitch = Math.max(15, Math.min(70, STATE.birdPitch + (m.midY - prevMidY) * 0.22));
+        prevDist = m.dist; prevMidX = m.midX; prevMidY = m.midY;
         scheduleBirdDraw(ctrl);
+      } else if (pointers.size === 1 && mode === "orbit") {
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        if (!moved && Math.hypot(e.clientX - downX, e.clientY - downY) >= 5) {
+          moved = true;
+          ctrl.isDragging = true;
+        }
+        if (moved) {
+          const sensYaw = ctrl.w < 460 ? 0.56 : 0.52;
+          const sensPitch = ctrl.w < 460 ? 0.34 : 0.30;
+          const dYaw = dx * sensYaw;
+          const dPitch = dy * sensPitch;
+          STATE.birdYaw += dYaw;
+          STATE.birdPitch = Math.max(15, Math.min(70, STATE.birdPitch + dPitch));
+          const dt = Math.max(8, now - lastMoveTime);
+          ctrl.velYaw = ctrl.velYaw * 0.55 + ((dYaw / dt) * 16.67) * 0.45;
+          ctrl.velPitch = ctrl.velPitch * 0.55 + ((dPitch / dt) * 16.67) * 0.45;
+          scheduleBirdDraw(ctrl);
+        }
+        lastX = e.clientX; lastY = e.clientY;
+        lastMoveTime = now;
       }
     }, { passive: true });
+
     const endDrag = e => {
-      if (!dragging) return;
-      const wasMoved = moved;
-      dragging = false;
-      ctrl.isDragging = false;
-      canvas.classList.remove("is-dragging");
-      try { if (pid !== null) canvas.releasePointerCapture(pid); } catch {}
-      if (wasMoved) {
-        scheduleBirdDraw(ctrl);
-      } else if (e.type === "pointerup") {
-        const rect = canvas.getBoundingClientRect();
-        const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
-        const hits = ctrl.pts
-          .map(o => ({ id: o.id, d: Math.hypot(o.x - cx, o.y - cy), z: o.z, hidden: o.hidden }))
-          .filter(o => o.d <= 24)
-          .sort((a, b) => (a.hidden ? 1 : 0) - (b.hidden ? 1 : 0) || (a.d + a.z * 5) - (b.d + b.z * 5));
-        if (hits.length) handleMapPinTap(hits[0].id, hits.map(h => h.id));
+      if (!pointers.has(e.pointerId)) return;
+      pointers.delete(e.pointerId);
+      try { canvas.releasePointerCapture(e.pointerId); } catch {}
+
+      if (pointers.size === 1) {
+        // Seamless pinch -> single-finger orbit handoff
+        const rem = Array.from(pointers.values())[0];
+        mode = "orbit";
+        lastX = rem.x; lastY = rem.y;
+        lastMoveTime = performance.now();
+        ctrl.velYaw = 0; ctrl.velPitch = 0;
+        return;
       }
-      pid = null;
+
+      if (pointers.size === 0) {
+        const wasMoved = moved;
+        ctrl.isDragging = false;
+        canvas.classList.remove("is-dragging");
+        const now = performance.now();
+        mode = "none";
+
+        if (wasMoved) {
+          if (now - lastMoveTime < 90 && Math.hypot(ctrl.velYaw, ctrl.velPitch) > 0.25) {
+            ctrl.inertia = true;
+            startBirdAnim();
+          } else {
+            scheduleBirdDraw(ctrl);
+          }
+        } else if (e.type === "pointerup" && (now - downTime) < 380) {
+          const rect = canvas.getBoundingClientRect();
+          const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+          const hits = ctrl.pts
+            .map(o => ({ id: o.id, d: Math.hypot(o.x - cx, o.y - cy), z: o.z, hidden: o.hidden }))
+            .filter(o => o.d <= 26)
+            .sort((a, b) => (a.hidden ? 1 : 0) - (b.hidden ? 1 : 0) || (a.d + a.z * 5) - (b.d + b.z * 5));
+          if (hits.length) {
+            handleMapPinTap(hits[0].id, hits.map(h => h.id));
+            lastTapTime = 0;
+          } else if (now - lastTapTime < 310 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 34) {
+            if (STATE.mapZoom < 1.45) ctrl.zoomTo(1.85, true);
+            else ctrl.zoomTo(1.0, true);
+            lastTapTime = 0;
+          } else {
+            lastTapTime = now; lastTapX = e.clientX; lastTapY = e.clientY;
+          }
+        }
+      }
     };
     canvas.addEventListener("pointerup", endDrag, { passive: true });
     canvas.addEventListener("pointercancel", endDrag, { passive: true });
+
     canvas.addEventListener("wheel", e => {
       e.preventDefault();
-      STATE.mapZoom = Math.max(0.7, Math.min(2.2, Number((STATE.mapZoom + (e.deltaY < 0 ? 0.15 : -0.15)).toFixed(2))));
-      scheduleBirdDraw(ctrl);
+      const mult = e.ctrlKey ? 0.0085 : 0.0018;
+      const clampedDelta = Math.max(-180, Math.min(180, e.deltaY));
+      ctrl.zoomBy(Math.exp(-clampedDelta * mult));
     }, { passive: false });
   } else {
     const r = ctrl.canvas.getBoundingClientRect();
@@ -764,6 +986,7 @@ function renderBird3dMap(pool, activeWork, targetWrapId = "birdSvgWrap", canvasI
   }
   ctrl.pool = pool;
   ctrl.activeWork = activeWork;
+  if (ctrl.syncReadout) ctrl.syncReadout();
   scheduleBirdDraw(ctrl);
 }
 
