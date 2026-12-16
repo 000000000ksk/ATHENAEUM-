@@ -1312,7 +1312,7 @@ html body.view-sp .folio-art-layer .art-math-plate {
   background: color-mix(in srgb, var(--gold) 12%, var(--desk));
 }
 
-/* === V46_HOTFIX2_MOBILE_LAYOUT_AND_UI === */
+/* === V46_HOTFIX (HOTFIX 3: .atlas-head 3段崩れ修正 + 全統合) === */
 .codex-folio select {
   width: 100%;
   max-width: 100%;
@@ -1388,16 +1388,21 @@ html body.view-sp .folio-art-layer .art-math-plate {
     padding: 5px 9px;
     font-size: 11.5px;
   }
+  /* Fix .atlas-head 3-row wrapping: stack title on row 1, single-row buttons on row 2 */
   .atlas-head {
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 6px;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
   }
   .atlas-head > div:last-child {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 4px;
-    overflow-x: auto;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    gap: 4px !important;
+    overflow-x: auto !important;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
@@ -1406,10 +1411,12 @@ html body.view-sp .folio-art-layer .art-math-plate {
   }
   .atlas-head .tab-chip,
   .atlas-head .btn-sm {
+    flex: 1 0 auto !important;
     white-space: nowrap !important;
-    flex: 0 0 auto;
-    padding: 5px 9px !important;
-    font-size: 11.5px !important;
+    text-align: center !important;
+    padding: 5px 6px !important;
+    min-height: 32px !important;
+    font-size: 11px !important;
   }
   .map-pane-head,
   .map-legend {
@@ -1480,15 +1487,19 @@ body.view-sp .util-btn {
   font-size: 11.5px;
 }
 body.view-sp .atlas-head {
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px !important;
 }
 body.view-sp .atlas-head > div:last-child {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 4px;
-  overflow-x: auto;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  gap: 4px !important;
+  overflow-x: auto !important;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
@@ -1497,10 +1508,12 @@ body.view-sp .atlas-head > div:last-child::-webkit-scrollbar {
 }
 body.view-sp .atlas-head .tab-chip,
 body.view-sp .atlas-head .btn-sm {
+  flex: 1 0 auto !important;
   white-space: nowrap !important;
-  flex: 0 0 auto;
-  padding: 5px 9px !important;
-  font-size: 11.5px !important;
+  text-align: center !important;
+  padding: 5px 6px !important;
+  min-height: 32px !important;
+  font-size: 11px !important;
 }
 body.view-sp .map-pane-head,
 body.view-sp .map-legend {
