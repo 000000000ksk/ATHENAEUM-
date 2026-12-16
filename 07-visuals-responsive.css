@@ -534,7 +534,7 @@ html[data-arch="drafting-sf"] .iwan-plaque::after {
   .nav-mobile,
   body.view-pc .nav-mobile,
   body.view-sp .nav-mobile { display: grid !important; }
-  .nota-fab { right: 10px; bottom: 76px; padding: 4px 9px; font-size: 11px; }
+  .nota-fab { right: 0 !important; bottom: 72px !important; padding: 6px 10px 6px 9px !important; font-size: 11px !important; border-radius: 2px 0 0 2px !important; }
   .toast { bottom: 82px; }
   .map-loupe-top { flex-direction: column; align-items: stretch; gap: 8px; }
   .map-loupe-top > :first-child { width: 100%; min-width: 0; overflow-wrap: break-word; word-break: normal; }
@@ -769,11 +769,12 @@ body::before {
     font-size: 11px !important;
   }
   .nota-fab {
-    right: 10px !important;
-    bottom: 66px !important;
-    padding: 4px 9px !important;
-    font-size: 10.5px !important;
-    opacity: 0.86;
+    right: 0 !important;
+    bottom: 72px !important;
+    padding: 6px 10px 6px 9px !important;
+    font-size: 11px !important;
+    border-radius: 2px 0 0 2px !important;
+    opacity: 0.92;
   }
   /* Crisp, uncropped lower-right framing for mathematical/natural plates on mobile */
   .folio-art-layer .art-math-plate {
@@ -1310,4 +1311,82 @@ html body.view-sp .folio-art-layer .art-math-plate {
 .sound-popover .sp-demos button:hover {
   border-color: var(--gold);
   background: color-mix(in srgb, var(--gold) 12%, var(--desk));
+}
+
+/* === V46_STEP1_MOBILE_POLISH_AND_ARCHIVAL_UI === */
+/* 1. セレクトボックス等の右端はみ出し防止 */
+.codex-folio > *,
+.codex-folio .row,
+.codex-folio .controls-row,
+.codex-folio .field-row {
+  min-width: 0;
+}
+.codex-folio select,
+.codex-folio input,
+.codex-folio textarea {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.codex-folio select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+
+/* 2. 写本室ボタンと背面数理図版の重なり解消（半透明紙面下地） */
+.codex-folio .btn:not(.btn-primary):not(.active),
+.codex-folio .tab-chip:not(.active),
+.codex-folio select {
+  background: color-mix(in srgb, var(--folio) 88%, transparent);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+/* 3. 右上の栞リボンと見出し干渉防止 */
+body.view-sp .running-head {
+  padding-right: 44px;
+}
+
+/* 4. 「未踏 ↻」バッジ（.wax-seal）の角張り二重枠・刻印タグ化 */
+.wax-seal {
+  border-radius: 2px !important;
+  box-shadow:
+    inset 0 0 0 1px var(--folio),
+    inset 0 0 0 2px color-mix(in srgb, var(--seal) 42%, transparent);
+  padding: 2px 9px;
+  letter-spacing: 0.06em;
+}
+
+/* 5. 外部リンクボタン（.ext-links-row .ext-link）のスマホ幅均等整列 */
+@media (max-width: 640px) {
+  .ext-links-row .ext-link {
+    flex: 1 1 calc(25% - 5px);
+    min-width: 72px;
+    justify-content: center;
+    text-align: center;
+    background: color-mix(in srgb, var(--desk) 90%, transparent);
+  }
+}
+body.view-sp .ext-links-row .ext-link {
+  flex: 1 1 calc(25% - 5px);
+  min-width: 72px;
+  justify-content: center;
+  text-align: center;
+  background: color-mix(in srgb, var(--desk) 90%, transparent);
+}
+
+/* 6. quiet-study 時も破綻しない配慮 */
+body.quiet-study .codex-folio .btn:not(.btn-primary):not(.active),
+body.quiet-study .codex-folio .tab-chip:not(.active),
+body.quiet-study .codex-folio select {
+  background: var(--folio);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+body.quiet-study .wax-seal {
+  box-shadow: none;
+}
+body.quiet-study .nota-fab {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
 }

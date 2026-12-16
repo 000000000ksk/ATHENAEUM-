@@ -12,6 +12,7 @@
      OpenRouter / OpenAI (+Compatible) / Local LLM (Ollama/LM Studio) / Gemini / Claude
    - Stable timeout (AbortController), exponential backoff retry (429/500/503),
      strict error classification, diagnostic log & connection tester
+   - Mobile resilience: API key sanitization, adaptive timeouts, auto-save on blur/change
    - Additional scholarly & web search adapters: NDL Search, arXiv (via OpenAlex),
      Perplexity Sonar, Tavily Search
    - Editorial Enricher for Japanese summaries, jaSubtitle & iconic quote / core thesis
@@ -85,9 +86,27 @@ const PROVIDER_META = {
   }
 };
 
+function sanitizeApiKey(v) {
+  return String(v || "")
+    .replace(/[\u0000-\u001F\u007F\u00A0\u200B-\u200D\uFEFF\u3000\s]+/g, "")
+    .trim();
+}
+
+function hasNonAscii(v) {
+  return /[^\x21-\x7E]/.test(String(v || ""));
+}
+
+function isMobileEnv() {
+  try {
+    return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "") || window.innerWidth <= 640;
+  } catch {
+    return false;
+  }
+}
+
 function defaultConfig() {
-  const legacyKey = (localStorage.getItem(LEGACY_GKEY) || "").trim();
-  let legacyModel = localStorage.getItem(LEGACY_GMODEL) || "gemini-flash-latest";
+  const legacyKey = sanitizeApiKey(localStorage.getItem(LEGACY_GKEY) || "");
+  let legacyModel = (localStorage.getItem(LEGACY_GMODEL) || "gemini-flash-latest").trim();
   return {
     priority: [...DEFAULT_PRIORITY],
     providers: {
@@ -137,19 +156,38 @@ function loadConfig() {
       }
     }
   } catch {}
+  // Sanitize all loaded keys
+  for (const id of DEFAULT_PRIORITY) {
+    if (base.providers[id]) {
+      base.providers[id].key = sanitizeApiKey(base.providers[id].key);
+      if (base.providers[id].customModel) base.providers[id].customModel = String(base.providers[id].customModel).trim();
+      if (base.providers[id].baseUrl) base.providers[id].baseUrl = String(base.providers[id].baseUrl).trim();
+    }
+  }
+  base.searchApis.perplexityKey = sanitizeApiKey(base.searchApis.perplexityKey);
+  base.searchApis.tavilyKey = sanitizeApiKey(base.searchApis.tavilyKey);
   // Migrate deprecated 2.0/2.5 defaults only if empty
   if (!base.providers.gemini.model) base.providers.gemini.model = "gemini-flash-latest";
   // Sync legacy key if new gemini key is empty
-  const lg = (localStorage.getItem(LEGACY_GKEY) || "").trim();
+  const lg = sanitizeApiKey(localStorage.getItem(LEGACY_GKEY) || "");
   if (!base.providers.gemini.key && lg) base.providers.gemini.key = lg;
   return base;
 }
 
 function saveConfig(nextCfg = CONFIG) {
+  for (const id of DEFAULT_PRIORITY) {
+    if (nextCfg.providers?.[id]) {
+      nextCfg.providers[id].key = sanitizeApiKey(nextCfg.providers[id].key);
+    }
+  }
+  if (nextCfg.searchApis) {
+    nextCfg.searchApis.perplexityKey = sanitizeApiKey(nextCfg.searchApis.perplexityKey);
+    nextCfg.searchApis.tavilyKey = sanitizeApiKey(nextCfg.searchApis.tavilyKey);
+  }
   CONFIG = nextCfg;
   try { localStorage.setItem(CFG_KEY, JSON.stringify(CONFIG)); } catch {}
   try {
-    localStorage.setItem(LEGACY_GKEY, (CONFIG.providers.gemini.key || "").trim());
+    localStorage.setItem(LEGACY_GKEY, sanitizeApiKey(CONFIG.providers.gemini.key));
     localStorage.setItem(LEGACY_GMODEL, (CONFIG.providers.gemini.customModel || CONFIG.providers.gemini.model || "gemini-2.5-flash").trim());
   } catch {}
 }
@@ -158,7 +196,7 @@ function isProviderReady(id) {
   const p = CONFIG.providers[id];
   if (!p || !p.enabled) return false;
   if (id === "local") return Boolean((p.baseUrl || "").trim() && (p.customModel || p.model || "").trim());
-  return Boolean((p.key || "").trim());
+  return Boolean(sanitizeApiKey(p.key));
 }
 
 function getActiveProviders() {
@@ -170,7 +208,7 @@ function hasAnyProvider() {
 }
 
 function hasSearchProvider() {
-  return Boolean((CONFIG.searchApis?.perplexityKey || "").trim() || (CONFIG.searchApis?.tavilyKey || "").trim());
+  return Boolean(sanitizeApiKey(CONFIG.searchApis?.perplexityKey) || sanitizeApiKey(CONFIG.searchApis?.tavilyKey));
 }
 
 function stripCharCounts(t) {
@@ -182,8 +220,14 @@ function stripCharCounts(t) {
 
 function classifyError(err, status = 0, providerId = "") {
   const msg = String(err?.message || err || "");
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return { code: "OFFLINE", retryable: false, message: "オフライン状態です。通信環境を確認してください" };
+  }
+  if (/ISO-8859-1|INVALID_KEY_CHARS/i.test(msg) || err?.code === "INVALID_KEY_CHARS") {
+    return { code: "AUTH", retryable: false, message: "APIキーに全角文字や不可視文字が混入しています。キーを再入力してください" };
+  }
   if (err?.name === "AbortError" || /timeout|aborted/i.test(msg)) {
-    return { code: "TIMEOUT", retryable: true, message: "タイムアウト（応答遅延）— 再試行または別プロバイダーへ切替" };
+    return { code: "TIMEOUT", retryable: true, message: "タイムアウト（応答遅延）— 回線状態を確認し再試行または別プロバイダーへ切替" };
   }
   if (status === 401 || status === 403) {
     return { code: "AUTH", retryable: false, message: `認証エラー（HTTP ${status}）— APIキーまたは利用権限を確認してください` };
@@ -197,19 +241,26 @@ function classifyError(err, status = 0, providerId = "") {
   if (status === 500 || status === 502 || status === 503 || status === 504) {
     return { code: "SERVER", retryable: true, message: `サーバー一時障害（HTTP ${status}）` };
   }
-  if (/Failed to fetch|NetworkError|CORS|Load failed/i.test(msg)) {
+  if (/Failed to fetch|NetworkError|CORS|Load failed|TypeError/i.test(msg)) {
     if (providerId === "local") {
+      const localUrl = String(CONFIG.providers?.local?.baseUrl || "");
+      if (typeof location !== "undefined" && location.protocol === "https:" && /^http:\/\//i.test(localUrl)) {
+        return { code: "CORS_LOCAL", retryable: false, message: "HTTPSページからローカルHTTPへの接続はスマホ/ブラウザで遮断されます" };
+      }
       return { code: "CORS_LOCAL", retryable: false, message: "ローカルLLM接続不可（起動状態と OLLAMA_ORIGINS=* / CORS許可を確認）" };
     }
     if (providerId === "claude") {
       return { code: "CORS", retryable: false, message: "CORS/ネットワーク遮断（Claude直接接続が制限されたため次順位へフォールバック）" };
+    }
+    if (/Load failed/i.test(msg)) {
+      return { code: "NETWORK_CORS", retryable: true, message: "通信が中断されました（Safari/モバイル回線の遮断またはタイムアウト）" };
     }
     return { code: "NETWORK_CORS", retryable: true, message: "通信失敗またはCORS遮断（ネット接続・エンドポイントを確認）" };
   }
   return { code: "UNKNOWN", retryable: false, message: msg || "不明なエラー" };
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = (isMobileEnv() ? 40000 : 25000)) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -219,11 +270,17 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
   }
 }
 
-async function callSingleProviderOnce(providerId, prompt, { expectJson = false, useSearch = false, timeoutMs = 25000 } = {}) {
+async function callSingleProviderOnce(providerId, prompt, { expectJson = false, useSearch = false, timeoutMs = (isMobileEnv() ? 40000 : 25000) } = {}) {
   const p = CONFIG.providers[providerId];
   const model = (p.customModel || p.model || "").trim();
-  const key = (p.key || "").trim();
+  const key = sanitizeApiKey(p.key);
+  if (key && hasNonAscii(key)) {
+    const e = new Error("INVALID_KEY_CHARS: APIキーに非ASCII文字が含まれています");
+    e.code = "INVALID_KEY_CHARS";
+    throw e;
+  }
   const strictPrompt = `${prompt}\n\n【厳守事項】文字数表記（例：(250字)や(200文字)など）は本文の末尾にも途中にも一切出力しないでください。絵文字も使わないでください。`;
+  const searchTimeout = isMobileEnv() ? 50000 : 35000;
 
   if (providerId === "gemini") {
     const useGrounding = Boolean(p.grounding && useSearch);
@@ -243,7 +300,7 @@ async function callSingleProviderOnce(providerId, prompt, { expectJson = false, 
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
-    }, useGrounding ? Math.max(timeoutMs, 35000) : timeoutMs);
+    }, useGrounding ? Math.max(timeoutMs, searchTimeout) : timeoutMs);
     if (!res.ok) {
       let detail = "";
       try { const j = await res.json(); detail = j?.error?.message || ""; } catch {}
@@ -361,10 +418,15 @@ async function callProviderWithRetry(providerId, prompt, opts = {}) {
 let _liveGeminiModels = [];
 
 async function fetchAvailableGeminiModels(apiKey) {
-  const key = String(apiKey || CONFIG.providers.gemini.key || "").trim();
+  const key = sanitizeApiKey(apiKey || CONFIG.providers.gemini.key || "");
   if (!key) return [];
+  if (hasNonAscii(key)) {
+    const e = new Error("INVALID_KEY_CHARS: APIキーに非ASCII文字が含まれています");
+    e.code = "INVALID_KEY_CHARS";
+    throw e;
+  }
   const url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(key)}`;
-  const res = await fetchWithTimeout(url, {}, 12000);
+  const res = await fetchWithTimeout(url, {}, isMobileEnv() ? 18000 : 12000);
   if (!res.ok) {
     let detail = "";
     try { const j = await res.json(); detail = j?.error?.message || ""; } catch {}
@@ -404,7 +466,8 @@ async function fetchAvailableGeminiModels(apiKey) {
 async function callAI(prompt, opts = {}) {
   const active = getActiveProviders();
   if (!active.length) return null;
-  const timeoutMs = opts.useSearch ? 35000 : 25000;
+  const mobile = isMobileEnv();
+  const timeoutMs = opts.useSearch ? (mobile ? 50000 : 35000) : (mobile ? 40000 : 25000);
   const errors = [];
   for (let i = 0; i < active.length; i++) {
     const pid = active[i];
@@ -465,7 +528,7 @@ async function callAI(prompt, opts = {}) {
 async function searchNdlBooks(query, { limit = 5 } = {}) {
   try {
     const url = `https://ndlsearch.ndl.go.jp/api/opensearch?title=${encodeURIComponent(query)}&cnt=${limit}`;
-    const r = await fetchWithTimeout(url, {}, 7500);
+    const r = await fetchWithTimeout(url, {}, isMobileEnv() ? 12000 : 7500);
     if (!r.ok) return [];
     const xml = await r.text();
     const doc = new DOMParser().parseFromString(xml, "text/xml");
@@ -501,7 +564,7 @@ async function searchArxivViaOpenAlex(enQuery, { limit = 4, minYear = 0 } = {}) 
     const filters = ["primary_location.source.id:S4306400194"];
     if (minYear > 0) filters.push(`publication_year:>${minYear - 1}`);
     const url = `https://api.openalex.org/works?search=${encodeURIComponent(enQuery)}&filter=${encodeURIComponent(filters.join(","))}&sort=cited_by_count:desc&per-page=${limit}`;
-    const r = await fetchWithTimeout(url, {}, 9000);
+    const r = await fetchWithTimeout(url, {}, isMobileEnv() ? 14000 : 9000);
     if (!r.ok) return [];
     const rows = (await r.json()).results || [];
     return rows.filter(i => i.display_name).map(i => {
@@ -538,10 +601,11 @@ async function searchArxivViaOpenAlex(enQuery, { limit = 4, minYear = 0 } = {}) 
 }
 
 async function searchWebWithDedicatedApi(query) {
-  const pplxKey = (CONFIG.searchApis?.perplexityKey || "").trim();
-  const tavilyKey = (CONFIG.searchApis?.tavilyKey || "").trim();
+  const pplxKey = sanitizeApiKey(CONFIG.searchApis?.perplexityKey);
+  const tavilyKey = sanitizeApiKey(CONFIG.searchApis?.tavilyKey);
+  const mobile = isMobileEnv();
 
-  if (pplxKey) {
+  if (pplxKey && !hasNonAscii(pplxKey)) {
     try {
       const res = await fetchWithTimeout("https://api.perplexity.ai/chat/completions", {
         method: "POST",
@@ -554,7 +618,7 @@ async function searchWebWithDedicatedApi(query) {
           }],
           temperature: 0.2
         })
-      }, 28000);
+      }, mobile ? 42000 : 28000);
       if (res.ok) {
         const data = await res.json();
         const txt = data?.choices?.[0]?.message?.content || "";
@@ -572,7 +636,7 @@ async function searchWebWithDedicatedApi(query) {
     }
   }
 
-  if (tavilyKey) {
+  if (tavilyKey && !hasNonAscii(tavilyKey)) {
     try {
       const res = await fetchWithTimeout("https://api.tavily.com/search", {
         method: "POST",
@@ -583,7 +647,7 @@ async function searchWebWithDedicatedApi(query) {
           search_depth: "basic",
           max_results: 5
         })
-      }, 20000);
+      }, mobile ? 32000 : 20000);
       if (res.ok) {
         const data = await res.json();
         const rows = (data?.results || []).filter(r => r.title).map(r => ({
@@ -755,10 +819,10 @@ function renderSettingsPanel(container, { onSaved, toast }) {
       </div>
       <div style="font-size:11px;color:var(--ink-faint)">${meta.hint}</div>
       ${(pid === "openai" || pid === "local") ? `
-        <input type="url" data-ai-url="${pid}" value="${String(p.baseUrl || "").replace(/"/g, "&quot;")}" placeholder="https://.../v1/chat/completions" style="font-size:12px;padding:6px 9px">
+        <input type="url" data-ai-url="${pid}" value="${String(p.baseUrl || "").replace(/"/g, "&quot;")}" placeholder="https://.../v1/chat/completions" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-size:12px;padding:6px 9px">
       ` : ""}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-        <input type="password" data-ai-key="${pid}" value="${String(p.key || "").replace(/"/g, "&quot;")}" placeholder="${meta.keyPlaceholder}" autocomplete="off" style="font-size:12px;padding:6px 9px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:6px">
+        <input type="password" data-ai-key="${pid}" value="${String(p.key || "").replace(/"/g, "&quot;")}" placeholder="${meta.keyPlaceholder}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-size:12px;padding:6px 9px">
         <select data-ai-model="${pid}" style="font-size:12px;padding:6px 8px">
           ${(() => {
             const list = (pid === "gemini" && _liveGeminiModels.length)
@@ -773,7 +837,7 @@ function renderSettingsPanel(container, { onSaved, toast }) {
           <option value="__custom__" ${isCustomModel ? "selected" : ""}>手動モデルIDを入力…</option>
         </select>
       </div>
-      <input type="text" data-ai-cmodel="${pid}" value="${String(p.customModel || "").replace(/"/g, "&quot;")}" placeholder="任意モデルID（入力時は上の選択より優先：例 claude-3.7-sonnet / gemini-2.5-flash）" style="font-size:11.5px;padding:5px 9px">
+      <input type="text" data-ai-cmodel="${pid}" value="${String(p.customModel || "").replace(/"/g, "&quot;")}" placeholder="任意モデルID（入力時は上の選択より優先：例 claude-3.7-sonnet / gemini-2.5-flash）" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-size:11.5px;padding:5px 9px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px">
         ${pid === "gemini" ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--ink-soft)"><input type="checkbox" data-ai-ground="gemini" ${p.grounding ? "checked" : ""} style="width:13px;height:13px;accent-color:var(--accent)"> Google Search Grounding</label><button type="button" class="btn btn-sm btn-ghost" id="btnFetchGeminiModels" style="padding:2px 8px;min-height:24px;font-size:10.5px">↻ 利用可能モデルを取得</button></div>` : `<span></span>`}
         <span class="numeral" data-ai-st="${pid}" style="color:var(--ink-faint)">${escapeHtmlLocal(statusTxt)}</span>
@@ -794,9 +858,9 @@ function renderSettingsPanel(container, { onSaved, toast }) {
 
     <div class="ai-prov-card">
       <div style="font-size:12px;color:var(--gold);font-weight:600">§ 検索特化API（任意・設定時は実在文献Web確認に最優先利用）</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-        <input type="password" id="cfgPplxKey" value="${String(CONFIG.searchApis.perplexityKey || "").replace(/"/g, "&quot;")}" placeholder="Perplexity Sonar Key (pplx-...)" autocomplete="off" style="font-size:12px;padding:6px 9px">
-        <input type="password" id="cfgTavilyKey" value="${String(CONFIG.searchApis.tavilyKey || "").replace(/"/g, "&quot;")}" placeholder="Tavily Search Key (tvly-...)" autocomplete="off" style="font-size:12px;padding:6px 9px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:6px">
+        <input type="password" id="cfgPplxKey" value="${String(CONFIG.searchApis.perplexityKey || "").replace(/"/g, "&quot;")}" placeholder="Perplexity Sonar Key (pplx-...)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-size:12px;padding:6px 9px">
+        <input type="password" id="cfgTavilyKey" value="${String(CONFIG.searchApis.tavilyKey || "").replace(/"/g, "&quot;")}" placeholder="Tavily Search Key (tvly-...)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-size:12px;padding:6px 9px">
       </div>
     </div>
 
@@ -817,17 +881,39 @@ function renderSettingsPanel(container, { onSaved, toast }) {
       const urlEl = container.querySelector(`[data-ai-url="${pid}"]`);
       const grEl = container.querySelector(`[data-ai-ground="${pid}"]`);
       if (enEl) p.enabled = enEl.checked;
-      if (keyEl) p.key = keyEl.value.trim();
+      if (keyEl) {
+        const cleanKey = sanitizeApiKey(keyEl.value);
+        if (keyEl.value !== cleanKey) keyEl.value = cleanKey;
+        p.key = cleanKey;
+      }
       if (modEl) p.model = modEl.value;
       if (cmodEl) p.customModel = cmodEl.value.trim();
       if (urlEl) p.baseUrl = urlEl.value.trim();
       if (grEl) p.grounding = grEl.checked;
     }
-    CONFIG.searchApis.perplexityKey = (container.querySelector("#cfgPplxKey")?.value || "").trim();
-    CONFIG.searchApis.tavilyKey = (container.querySelector("#cfgTavilyKey")?.value || "").trim();
+    const pplxEl = container.querySelector("#cfgPplxKey");
+    const tavilyEl = container.querySelector("#cfgTavilyKey");
+    if (pplxEl) {
+      const cleanPplx = sanitizeApiKey(pplxEl.value);
+      if (pplxEl.value !== cleanPplx) pplxEl.value = cleanPplx;
+      CONFIG.searchApis.perplexityKey = cleanPplx;
+    }
+    if (tavilyEl) {
+      const cleanTavily = sanitizeApiKey(tavilyEl.value);
+      if (tavilyEl.value !== cleanTavily) tavilyEl.value = cleanTavily;
+      CONFIG.searchApis.tavilyKey = cleanTavily;
+    }
     saveConfig(CONFIG);
     if (onSaved) onSaved(CONFIG);
   };
+
+  // Auto-save on change / blur so mobile users never lose entered keys when closing the modal
+  container.querySelectorAll("input, select").forEach(el => {
+    el.addEventListener("change", collectFromDom);
+    if (el.tagName === "INPUT" && el.type !== "checkbox") {
+      el.addEventListener("blur", collectFromDom);
+    }
+  });
 
   container.querySelectorAll("[data-ai-up]").forEach(b => {
     b.onclick = () => {
@@ -904,7 +990,8 @@ function renderSettingsPanel(container, { onSaved, toast }) {
     }
     btnTest.disabled = true;
     btnTest.textContent = "⚡ 接続・JSON検証中……";
-    pushDiag("TEST", `優先順テスト開始：${active.join(" → ")}`);
+    const testTimeoutMs = isMobileEnv() ? 28000 : 18000;
+    pushDiag("TEST", `優先順テスト開始：${active.join(" → ")}（timeout=${testTimeoutMs}ms）`);
     let okCnt = 0;
     for (const pid of active) {
       const stEl = container.querySelector(`[data-ai-st="${pid}"]`);
@@ -912,7 +999,7 @@ function renderSettingsPanel(container, { onSaved, toast }) {
       if (stEl) stEl.textContent = "検証中……";
       try {
         const t0 = performance.now();
-        const raw = await callSingleProviderOnce(pid, '次のJSONのみ返してください：{"status":"ok","motto":"知は光なり"}', { expectJson: true, timeoutMs: 18000 });
+        const raw = await callSingleProviderOnce(pid, '次のJSONのみ返してください：{"status":"ok","motto":"知は光なり"}', { expectJson: true, timeoutMs: testTimeoutMs });
         const ms = Math.round(performance.now() - t0);
         const hasJson = /"status"\s*:\s*"ok"/i.test(raw);
         PROVIDER_STATUS[pid] = { state: hasJson ? "ok" : "warn", ms, msg: hasJson ? `正常・JSON検証済 (${ms}ms)` : `疎通OK・JSON非厳格 (${ms}ms)` };
@@ -933,7 +1020,7 @@ function renderSettingsPanel(container, { onSaved, toast }) {
                 CONFIG.providers.gemini.model = cand;
                 CONFIG.providers.gemini.customModel = "";
                 const t1 = performance.now();
-                const raw2 = await callSingleProviderOnce("gemini", '次のJSONのみ返してください：{"status":"ok","motto":"知は光なり"}', { expectJson: true, timeoutMs: 18000 });
+                const raw2 = await callSingleProviderOnce("gemini", '次のJSONのみ返してください：{"status":"ok","motto":"知は光なり"}', { expectJson: true, timeoutMs: testTimeoutMs });
                 const ms2 = Math.round(performance.now() - t1);
                 const hasJson2 = /"status"\s*:\s*"ok"/i.test(raw2);
                 saveConfig(CONFIG);
