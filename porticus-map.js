@@ -1,11 +1,135 @@
 /**
  * @file js/ui/porticus-map.js
- * @role 静音書斎切替・測高尺(ALTIMETRUM)・平面等高線SVG・東西断面SVG・ピンルーペ・色変換ヘルパー
+ * @role 静音書斎切替・測高尺(ALTIMETRUM)・平面等高線SVG・東西断面SVG・ピンルーペ・色変換ヘルパー・点表示密度制御
  * @depends terrain.js, state-utils.js, porticus-bird3d.js/porticus-folio.js（実行時参照）
- * @provides syncQuietStudyUI, toggleQuietStudy, setAltitude, getBandPool, renderAltimetrum, renderPlotDot, renderMapLoupe, handleMapPinTap, parseColorRgb, mixRgb, rgbCss, rgbLum, renderPlanMap, renderSideProfile
- * @do-not-break #altimetrumSvgWrap, #planSvgWrap, #sideSvgWrap, #mapLoupeSlot, localStorageキー(athenaeum_quiet_v6)
+ * @provides MAP_PIN_MODE_LS_KEY, MAP_PIN_MODES, getMapPinMode, getMapPinModeLabel, filterWorksForPinMode, syncAllMapPinHudButtons, setMapPinMode, cycleMapPinMode, syncQuietStudyUI, toggleQuietStudy, setAltitude, getBandPool, renderAltimetrum, renderPlotDot, renderMapLoupe, handleMapPinTap, parseColorRgb, mixRgb, rgbCss, rgbLum, renderPlanMap, renderSideProfile
+ * @do-not-break #altimetrumSvgWrap, #planSvgWrap, #sideSvgWrap, #mapLoupeSlot, localStorageキー(athenaeum_quiet_v6, athenaeum_pin_density_v46)
  */
 "use strict";
+
+/* === PIN DISPLAY DENSITY MODE (非表示 / 少 / 標準 / 全表示) === */
+const MAP_PIN_MODE_LS_KEY = "athenaeum_pin_density_v46";
+const MAP_PIN_MODES = [
+  { id: "none", label: "非表示" },
+  { id: "few", label: "少" },
+  { id: "std", label: "標準" },
+  { id: "all", label: "全表示" }
+];
+
+function getMapPinMode() {
+  let m = STATE.mapPinMode;
+  if (!m) {
+    try { m = localStorage.getItem(MAP_PIN_MODE_LS_KEY) || "std"; } catch { m = "std"; }
+  }
+  if (!["none", "few", "std", "all"].includes(m)) m = "std";
+  STATE.mapPinMode = m;
+  return m;
+}
+
+function getMapPinModeLabel(mode = getMapPinMode()) {
+  const hit = MAP_PIN_MODES.find(x => x.id === mode);
+  return hit ? hit.label : "標準";
+}
+
+function filterWorksForPinMode(works, pool, activeWork) {
+  const mode = getMapPinMode();
+  const list = Array.isArray(works) ? works : [];
+  if (mode === "none") return [];
+  if (mode !== "few") return list;
+
+  const poolSet = new Set((pool || []).map(x => x.id));
+  const activeId = activeWork?.id || "";
+  const loupeId = STATE.loupeWorkId || "";
+  const focusRidge = STATE.ridgeFocus || "";
+  const targetAlt = Number(STATE.altitude) || 600;
+
+  const mustKeep = [];
+  const rest = [];
+  for (let i = 0; i < list.length; i++) {
+    const w = list[i];
+    if (w.id === activeId || w.id === loupeId || w.pinned) {
+      mustKeep.push(w);
+    } else {
+      rest.push(w);
+    }
+  }
+
+  rest.sort((a, b) => {
+    const ap = poolSet.has(a.id) ? 0 : 1;
+    const bp = poolSet.has(b.id) ? 0 : 1;
+    if (ap !== bp) return ap - bp;
+    if (focusRidge) {
+      const ar = a.domain === focusRidge ? 0 : 1;
+      const br = b.domain === focusRidge ? 0 : 1;
+      if (ar !== br) return ar - br;
+    }
+    const ad = Math.abs((Number(a.altitude) || 0) - targetAlt);
+    const bd = Math.abs((Number(b.altitude) || 0) - targetAlt);
+    return ad - bd;
+  });
+
+  return mustKeep.concat(rest.slice(0, 14));
+}
+
+function syncAllMapPinHudButtons() {
+  const mode = getMapPinMode();
+  const label = getMapPinModeLabel(mode);
+  const col = mode === "none" ? "var(--seal)"
+    : mode === "few" ? "var(--gold)"
+    : mode === "all" ? "var(--accent)"
+    : "var(--ink-soft)";
+  document.querySelectorAll(".mzh-pin-btn").forEach(btn => {
+    btn.textContent = `点:${label}`;
+    btn.style.color = col;
+    btn.setAttribute("aria-label", `点の表示数：${label}`);
+  });
+}
+
+function setMapPinMode(nextMode) {
+  const valid = ["none", "few", "std", "all"].includes(nextMode) ? nextMode : "std";
+  STATE.mapPinMode = valid;
+  try { localStorage.setItem(MAP_PIN_MODE_LS_KEY, valid); } catch {}
+  syncAllMapPinHudButtons();
+
+  // Refresh active 2D plan controllers without rebuilding contours
+  PLAN_CONTROLLERS.forEach(c => {
+    if (c && c.svg && document.body.contains(c.svg) && typeof c.refreshPins === "function") {
+      c.refreshPins();
+    }
+  });
+
+  // Refresh side profile if mounted
+  const pool = getBandPool();
+  const activeWork = pool[STATE.porticusIndex];
+  if ($("sideSvgWrap") && $("sideProfileSvg")) {
+    renderSideProfile(pool, activeWork, "sideSvgWrap", "sideProfileSvg");
+  }
+
+  // Refresh all active 3D bird controllers
+  if (typeof BIRD_CONTROLLERS !== "undefined" && typeof scheduleBirdDraw === "function") {
+    BIRD_CONTROLLERS.forEach(c => {
+      if (c && c.canvas && document.body.contains(c.canvas)) {
+        scheduleBirdDraw(c);
+      }
+    });
+  }
+
+  // Refresh expanded modal if open
+  if (STATE.mapExpanded && typeof renderExpandedMap === "function") {
+    renderExpandedMap();
+  }
+
+  if (typeof toast === "function") {
+    toast(`地図の点表示：${getMapPinModeLabel(valid)}`);
+  }
+}
+
+function cycleMapPinMode() {
+  const cur = getMapPinMode();
+  const idx = MAP_PIN_MODES.findIndex(x => x.id === cur);
+  const next = MAP_PIN_MODES[(idx + 1) % MAP_PIN_MODES.length].id;
+  setMapPinMode(next);
+}
 
 /* === 9. ROOM I: PORTICUS (MAP + STATUS VISUALS + REVISIT HOOK) === */
 function syncQuietStudyUI() {
@@ -255,15 +379,17 @@ function resetPlanViewSmooth(targetWrapId) {
   return handled;
 }
 
-
 function buildPlanPinLayerHtml(pool, activeWork, zoom) {
+  const pinMode = getMapPinMode();
+  if (pinMode === "none") return "";
+
   const poolSet = new Set(pool.map(x => x.id));
   const activeId = activeWork?.id || "";
   const loupeId = STATE.loupeWorkId || "";
   const focusRidge = STATE.ridgeFocus || "";
-  const works = STATE.works || [];
+  const works = filterWorksForPinMode(STATE.works || [], pool, activeWork);
   const z = Math.max(1.0, Number(zoom) || 1.0);
-  const useCluster = works.length >= 26 && z < 2.35;
+  const useCluster = pinMode === "std" && works.length >= 26 && z < 2.35;
   const clusterR = Math.max(10, 22 / z);
 
   if (!useCluster) {
@@ -403,19 +529,21 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   const prevCtrl = PLAN_CONTROLLERS.get(targetWrapId);
   if (prevCtrl?.raf) { cancelAnimationFrame(prevCtrl.raf); prevCtrl.raf = 0; }
 
-  // Compact archival vernier zoom HUD (bottom-right of 2D plan map)
+  // Compact archival vernier zoom & pin density HUD (bottom-right of 2D plan map)
   const hud = document.createElement("div");
   hud.className = "map-zoom-hud";
-  hud.setAttribute("aria-label", "地図ズーム操作");
+  hud.setAttribute("aria-label", "地図ズーム・点表示操作");
   hud.innerHTML =
+    `<button type="button" class="mzh-readout mzh-pin-btn" data-mzh="pins" style="border-left:0;padding:0 7px;white-space:nowrap" title="点の表示数切替（非表示 / 少 / 標準 / 全表示）">点:${getMapPinModeLabel()}</button>` +
     `<button type="button" class="mzh-btn" data-mzh="out" aria-label="ズームアウト" title="縮小">−</button>` +
     `<button type="button" class="mzh-readout" data-mzh="reset" title="タップで全景リセット">${STATE.mapZoom.toFixed(1)}×</button>` +
     `<button type="button" class="mzh-btn" data-mzh="in" aria-label="ズームイン" title="拡大">＋</button>`;
   wrap.appendChild(hud);
+  syncAllMapPinHudButtons();
 
   const mapEl = $(svgId);
   const tip = targetWrapId === "planSvgWrap" ? $("mapTooltip") : null;
-  const readoutEl = hud.querySelector(".mzh-readout");
+  const readoutEl = hud.querySelector('[data-mzh="reset"]');
   const MIN_Z = 1.0, MAX_Z = 4.5;
 
   const getBounds = (z) => {
@@ -443,8 +571,6 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   const clientToSvg = (clientX, clientY) => {
     const r = mapEl.getBoundingClientRect();
     const c = clampPan(STATE.mapZoom, STATE.mapPanX, STATE.mapPanY);
-    const rx = (clientX - r.left) / Math.max(1, r.width);
-    const ry = (clientY - r.top) / Math.max(1, r.height);
     // Account for preserveAspectRatio="xMidYMid meet" letterboxing
     const scale = Math.min(r.width / c.cw, r.height / c.ch);
     const drawW = c.cw * scale, drawH = c.ch * scale;
@@ -476,14 +602,19 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
       el.addEventListener("pointerleave", () => tip.classList.remove("show"));
     });
   };
+  const refreshPinLayer = () => {
+    const pinGroup = $(`${svgId}_pins`);
+    if (pinGroup) {
+      pinGroup.innerHTML = buildPlanPinLayerHtml(pool, activeWork, STATE.mapZoom);
+      bindPinTooltips();
+    }
+  };
   const refreshClusterLayerIfNeeded = () => {
     const bucket = Math.round(STATE.mapZoom * 4);
     if (bucket === lastClusterBucket) return;
     lastClusterBucket = bucket;
-    const pinGroup = $(`${svgId}_pins`);
-    if (pinGroup && STATE.works.length >= 26) {
-      pinGroup.innerHTML = buildPlanPinLayerHtml(pool, activeWork, STATE.mapZoom);
-      bindPinTooltips();
+    if (getMapPinMode() === "std" && STATE.works.length >= 26) {
+      refreshPinLayer();
     }
   };
   const applyViewBox = () => {
@@ -505,6 +636,7 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
     velX: 0,
     velY: 0,
     inertiaActive: false,
+    refreshPins: refreshPinLayer,
     startLoop() {
       if (this.raf) return;
       let lastT = performance.now();
@@ -565,7 +697,6 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
         const clamped = clampPan(nz, npX, npY);
         npX = clamped.panX; npY = clamped.panY;
       }
-      if (nz <= 1.005) { npX = 0; npY = 0; }
       this.inertiaActive = false;
       if (animate) {
         this.targetZoom = nz; this.targetPanX = npX; this.targetPanY = npY;
@@ -583,7 +714,12 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
       this.zoomTo(base * factor, anchorX, anchorY, true);
     },
     resetView() {
-      this.zoomTo(1.0, null, null, true);
+      this.inertiaActive = false;
+      this.targetZoom = 1.0;
+      this.targetPanX = 0;
+      this.targetPanY = 0;
+      this.animating = true;
+      this.startLoop();
     }
   };
   PLAN_CONTROLLERS.set(targetWrapId, ctrl);
@@ -596,19 +732,19 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   hud.addEventListener("click", e => {
     e.stopPropagation();
     const act = e.target.closest("[data-mzh]")?.dataset.mzh;
-    if (act === "in") ctrl.zoomBy(1.38);
+    if (act === "pins") cycleMapPinMode();
+    else if (act === "in") ctrl.zoomBy(1.38);
     else if (act === "out") ctrl.zoomBy(1 / 1.38);
     else if (act === "reset") ctrl.resetView();
   });
 
-  // Multi-touch pointer engine: 1-finger pan + inertia, 2-finger pinch-zoom + pan, tap-to-pin, double-tap zoom
+  // Native map-app pointer engine: 1-finger pan + inertia (NO single-finger double-tap zoom), 2-finger pinch-zoom + pan, tap-to-pin
   const pointers = new Map();
   let gestureMode = "none"; // "single" | "pinch"
   let downX = 0, downY = 0, downTime = 0, downPinId = "", downClusterIds = "";
   let totalMoved = 0;
   let lastSingleX = 0, lastSingleY = 0, lastMoveTime = 0;
   let prevPinchDist = 0, prevMidX = 0, prevMidY = 0;
-  let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
 
   const getPinchMetrics = () => {
     const arr = Array.from(pointers.values());
@@ -733,7 +869,6 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
             ctrl.zoomTo(Math.min(MAX_Z, Math.max(STATE.mapZoom * 1.65, 2.35)), e.clientX, e.clientY, true);
           }
           if (ids.length) handleMapPinTap(ids[0], ids.slice(0, 6));
-          lastTapTime = 0;
         } else if (downPinId) {
           const w = getWorkById(downPinId);
           if (w) {
@@ -751,18 +886,6 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
             wrap.appendChild(rip);
             setTimeout(() => rip.remove(), 560);
             handleMapPinTap(w.id, nearby);
-          }
-          lastTapTime = 0;
-        } else {
-          // Double-tap smart zoom (zoom into tapped spot or reset to 1.0x)
-          if (now - lastTapTime < 310 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 34) {
-            if (STATE.mapZoom < 1.85) ctrl.zoomTo(2.3, e.clientX, e.clientY, true);
-            else ctrl.resetView();
-            lastTapTime = 0;
-          } else {
-            lastTapTime = now;
-            lastTapX = e.clientX;
-            lastTapY = e.clientY;
           }
         }
       } else if (now - lastMoveTime < 90 && Math.hypot(ctrl.velX, ctrl.velY) > 0.35) {
@@ -786,6 +909,7 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
 
 function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId = "sideProfileSvg") {
   const wrap = $(targetWrapId); if (!wrap) return;
+  wrap.style.position = "relative";
   const W = 500, H = 360, L = 62, R = W - 36, T = 28, B = H - 30, maxAlt = 2780;
   const altToY = a => B - (Math.max(0, Math.min(maxAlt, a)) / maxAlt) * (B - T);
   const nxToX = nx => L + ((nx + 1) * 0.5) * (R - L);
@@ -887,7 +1011,8 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
       <text x="${L + 6}" y="${(yM - 5).toFixed(1)}" text-anchor="start" fill="var(--gold)" font-size="8.8" font-family="var(--font-mono)" font-weight="600" style="${haloStyle}">▲ 最高到達 ${fmtAlt(maxReached)}</text>`;
   }
 
-  const sideCoords = STATE.works.map(w => {
+  const filteredSideWorks = filterWorksForPinMode(STATE.works, pool, activeWork);
+  const sideCoords = filteredSideWorks.map(w => {
     const gx = Math.max(0, Math.min(GRID_W, Math.round(((w.nx || 0) + 1) * 0.5 * GRID_W)));
     const safeZ = Math.min(Number(w.z || w.altitude || 500), PROFILE_MAX[gx]);
     return { w, sx: nxToX(w.nx || 0), sy: altToY(safeZ) };
@@ -895,6 +1020,19 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
   sideCoords.forEach(({ w, sx, sy }) => { svg += renderPlotDot(sx.toFixed(1), sy.toFixed(1), w, activeWork?.id === w.id || STATE.loupeWorkId === w.id, pool.some(x => x.id === w.id), "data-side-work"); });
   svg += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="var(--ink-soft)" stroke-width="1"/></svg>`;
   wrap.innerHTML = svg;
+
+  // Compact vernier pin density HUD on side profile
+  const sideHud = document.createElement("div");
+  sideHud.className = "map-zoom-hud";
+  sideHud.setAttribute("aria-label", "断面図の点表示操作");
+  sideHud.innerHTML = `<button type="button" class="mzh-readout mzh-pin-btn" data-mzh="pins" style="border-left:0;border-right:0;padding:0 8px;white-space:nowrap" title="点の表示数切替（非表示 / 少 / 標準 / 全表示）">点:${getMapPinModeLabel()}</button>`;
+  wrap.appendChild(sideHud);
+  syncAllMapPinHudButtons();
+  sideHud.addEventListener("pointerdown", e => e.stopPropagation());
+  sideHud.addEventListener("click", e => {
+    e.stopPropagation();
+    if (e.target.closest('[data-mzh="pins"]')) cycleMapPinMode();
+  });
 
   wrap.querySelectorAll("[data-side-work]").forEach(el => {
     el.addEventListener("pointerdown", e => e.stopPropagation());
