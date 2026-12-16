@@ -1443,9 +1443,6 @@ html body.view-sp .folio-art-layer .art-math-plate {
     justify-content: center;
     white-space: nowrap;
   }
-  .nav-mobile .nav-btn .n-lat {
-    display: none !important;
-  }
   .nav-mobile .nav-btn {
     min-height: 44px;
     justify-content: center;
@@ -1539,9 +1536,6 @@ body.view-sp .ext-links-row {
 body.view-sp .ext-link {
   justify-content: center;
   white-space: nowrap;
-}
-body.view-sp .nav-mobile .nav-btn .n-lat {
-  display: none !important;
 }
 body.view-sp .nav-mobile .nav-btn {
   min-height: 44px;
