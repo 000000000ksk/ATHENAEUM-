@@ -1550,3 +1550,53 @@ body.view-sp .nota-fab {
   bottom: 72px !important;
   padding: 6px 10px 6px 11px !important;
 }
+
+/* === V47_FIX: Restore mobile bottom nav Latin/Roman labels (.n-lat) only === */
+html body .nav-mobile .nav-btn,
+html body.view-sp .nav-mobile .nav-btn {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+}
+html body .nav-mobile .nav-btn .n-lat,
+html body.view-sp .nav-mobile .nav-btn .n-lat {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 0.82 !important;
+  height: auto !important;
+  max-height: none !important;
+  font-family: var(--font-mono) !important;
+  font-size: 7.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.03em !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 100% !important;
+  color: inherit !important;
+}
+@media (max-width: 640px) {
+  html body .nav-mobile .nav-btn {
+    display: inline-flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+  }
+  html body .nav-mobile .nav-btn .n-lat {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 0.82 !important;
+    height: auto !important;
+    max-height: none !important;
+    font-family: var(--font-mono) !important;
+    font-size: 7.5px !important;
+    font-weight: 500 !important;
+    line-height: 1.2 !important;
+    letter-spacing: 0.03em !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
+    color: inherit !important;
+  }
+}
