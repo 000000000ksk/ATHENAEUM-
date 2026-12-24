@@ -795,6 +795,36 @@ function renderBird3dMap(pool, activeWork, targetWrapId = "birdSvgWrap", canvasI
     if (typeof syncAllMapPinHudButtons === "function") syncAllMapPinHudButtons();
     syncAllBirdNavHudButtons();
 
+    // v60: Synced archival ▤ 層 HUD (shared state with 2D map!)
+    if (typeof getMapLayers === "function" && typeof toggleMapLayer === "function") {
+      const bl = getMapLayers();
+      const layerHud = document.createElement("div");
+      layerHud.className = "map-layer-hud";
+      layerHud.innerHTML =
+        `<button type="button" class="mlh-toggle" data-mlh="toggle" aria-expanded="false" title="地図レイヤー表示切替（2D・3D同期）">▤ 層</button>` +
+        `<div class="mlh-panel" role="group" aria-label="3D鳥瞰図レイヤー設定">` +
+          `<button type="button" class="mlh-switch ${bl.trails ? "is-on" : ""}" role="switch" aria-checked="${bl.trails}" data-mlh-key="trails"><span class="mlh-box"></span><span>登山道・軌跡</span></button>` +
+          `<button type="button" class="mlh-switch ${bl.streams ? "is-on" : ""}" role="switch" aria-checked="${bl.streams}" data-mlh-key="streams"><span class="mlh-box"></span><span>水系・沢</span></button>` +
+          `<button type="button" class="mlh-switch ${bl.symbols ? "is-on" : ""}" role="switch" aria-checked="${bl.symbols}" data-mlh-key="symbols"><span class="mlh-box"></span><span>登山口・水場</span></button>` +
+          `<button type="button" class="mlh-switch ${bl.hazard ? "is-on" : ""}" role="switch" aria-checked="${bl.hazard}" data-mlh-key="hazard"><span class="mlh-box"></span><span>急登警戒標</span></button>` +
+          `<button type="button" class="mlh-switch ${bl.labels ? "is-on" : ""}" role="switch" aria-checked="${bl.labels}" data-mlh-key="labels"><span class="mlh-box"></span><span>拡大ラベル</span></button>` +
+        `</div>`;
+      wrap.appendChild(layerHud);
+      layerHud.addEventListener("pointerdown", e => e.stopPropagation());
+      layerHud.addEventListener("click", e => {
+        e.stopPropagation();
+        if (e.target.closest('[data-mlh="toggle"]')) {
+          const open = layerHud.classList.toggle("is-open");
+          const tg = layerHud.querySelector('[data-mlh="toggle"]');
+          if (tg) tg.setAttribute("aria-expanded", open ? "true" : "false");
+          return;
+        }
+        const sw = e.target.closest(".mlh-switch[data-mlh-key]");
+        if (sw) toggleMapLayer(sw.dataset.mlhKey);
+      });
+      if (typeof syncAllMapLayerHuds === "function") syncAllMapLayerHuds();
+    }
+
     const MIN_BZ = 0.65, MAX_BZ = 3.2;
     ctrl.animRaf = 0;
     ctrl.targetZoom = STATE.mapZoom;
@@ -1639,7 +1669,39 @@ function drawBird3dCanvas(ctrl) {
     }
   }
 
-  // LAYER 4: Peak markers & wide-clearance 2D collision-avoided haloed labels
+  // LAYER 3.5: Draped 3D BC Tent & Water-Source Cartographic Symbols (synced with ▤ 層)
+  const showSymbols3d = !STATE.mapLayers || STATE.mapLayers.symbols !== false;
+  if (showSymbols3d) {
+    ctx.save();
+    for (const w of (STATE.works || [])) {
+      if (!w || (!w.camp?.active && w.nodeRole !== "ref")) continue;
+      if (!Number.isFinite(w.nx) || !Number.isFinite(w.ny)) continue;
+      const pt = proj(w.nx, w.ny, getBirdSurfaceAlt(w.nx, w.ny) + 18);
+      if (w.camp && w.camp.active) {
+        const ox = pt.x, oy = pt.y - 8;
+        ctx.beginPath(); ctx.arc(ox, oy, 5.8, 0, Math.PI * 2);
+        ctx.fillStyle = mapBg; ctx.fill();
+        ctx.lineWidth = 1.25; ctx.strokeStyle = isLight ? "#a83c2b" : "#de6f58"; ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ox, oy - 3.0); ctx.lineTo(ox - 3.2, oy + 2.4); ctx.lineTo(ox + 3.2, oy + 2.4); ctx.closePath();
+        ctx.strokeStyle = ink; ctx.lineWidth = 0.95; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ox, oy - 3.0); ctx.lineTo(ox, oy - 5.6); ctx.lineTo(ox + 3.2, oy - 4.6); ctx.lineTo(ox, oy - 3.6);
+        ctx.fillStyle = isLight ? "#a83c2b" : "#de6f58"; ctx.fill();
+      }
+      if (w.nodeRole === "ref") {
+        const rx = pt.x - 8, ry = pt.y - 6;
+        ctx.beginPath(); ctx.arc(rx, ry, 4.6, 0, Math.PI * 2);
+        ctx.fillStyle = mapBg; ctx.fill();
+        ctx.lineWidth = 1.2; ctx.strokeStyle = isLight ? "#4b8db8" : "#5daad4"; ctx.stroke();
+        ctx.beginPath(); ctx.arc(rx, ry, 1.7, 0, Math.PI * 2);
+        ctx.fillStyle = isLight ? "#4b8db8" : "#5daad4"; ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // LAYER 4: Peak markers & wide-clearance 2D collision-avoided haloed labels (labels synced with ▤ 層)
+  const showLabels3d = !STATE.mapLayers || STATE.mapLayers.labels !== false;
   const peakItems = PARNASSUS_PEAKS.map(p => {
     const pt = proj(p.nx, p.ny, getBirdSurfaceAlt(p.nx, p.ny) + 42);
     return { p, pt };
@@ -1754,16 +1816,18 @@ function drawBird3dCanvas(ctrl) {
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = `600 ${fSize}px "Shippori Mincho", "Noto Serif JP", serif`;
-    ctx.textAlign = "center";
-    if (!lod || usedWebGL) {
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = mapBg;
-      ctx.lineWidth = 4.4;
-      ctx.strokeText(lbl, chosenX, chosenY);
+    if (showLabels3d) {
+      ctx.font = `600 ${fSize}px "Shippori Mincho", "Noto Serif JP", serif`;
+      ctx.textAlign = "center";
+      if (!lod || usedWebGL) {
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = mapBg;
+        ctx.lineWidth = 4.4;
+        ctx.strokeText(lbl, chosenX, chosenY);
+      }
+      ctx.fillStyle = ink;
+      ctx.fillText(lbl, chosenX, chosenY);
     }
-    ctx.fillStyle = ink;
-    ctx.fillText(lbl, chosenX, chosenY);
     ctx.restore();
   }
 

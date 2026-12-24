@@ -946,6 +946,9 @@ function hashStr32(str) {
 // Places each work along its peak's canonical outward ridge sector (never random 360-degree scatter)
 // using the full-bleed continuous plan terrain so foothills (150-500m) spread generously and legibly.
 function computeBookCoord(book) {
+  if (book && book.colMode && book.secondaryDomain && book.secondaryDomain !== book.domain) {
+    return computeSaddleCoord(book.domain, book.secondaryDomain, Number(book.altitude) || 900, book.id || book.title || "col");
+  }
   const peak = PARNASSUS_PEAKS.find(p => p.id === book?.domain) || PARNASSUS_PEAKS[0];
   const rawAlt = Number(book?.altitude) || 500;
   const peakTop = getPlanElevation(peak.nx, peak.ny);
@@ -1004,6 +1007,62 @@ function computeBookCoord(book) {
 
 function findContourCoord(domainId, targetAlt, salt) {
   return computeBookCoord({ id: `${domainId}-${targetAlt}-${salt}`, domain: domainId, altitude: targetAlt });
+}
+
+/* === v60: INTERDISCIPLINARY COL / SADDLE (峠) PLACEMENT === */
+function computeSaddleCoord(domainA, domainB, targetAlt, salt = "") {
+  const pA = PARNASSUS_PEAKS.find(p => p.id === domainA) || PARNASSUS_PEAKS[0];
+  const pB = PARNASSUS_PEAKS.find(p => p.id === domainB) || PARNASSUS_PEAKS[1] || pA;
+  if (pA.id === pB.id) return computeBookCoord({ id: `col-${salt}`, domain: pA.id, altitude: targetAlt });
+
+  // Scan along the line connecting the two peaks to find the lowest elevated pass (saddle/col)
+  let bestT = 0.5, bestH = 1e9, bestNx = (pA.nx + pB.nx) * 0.5, bestNy = (pA.ny + pB.ny) * 0.5;
+  const steps = 28;
+  for (let i = 5; i <= steps - 5; i++) {
+    const t = i / steps;
+    const nx = pA.nx + (pB.nx - pA.nx) * t;
+    const ny = pA.ny + (pB.ny - pA.ny) * t;
+    const h = getPlanElevation(nx, ny);
+    if (h < bestH) { bestH = h; bestT = t; bestNx = nx; bestNy = ny; }
+  }
+
+  // Slight deterministic perpendicular offset so multiple cross-peak books at the same col do not overlap
+  const dx = pB.nx - pA.nx, dy = pB.ny - pA.ny;
+  const dLen = Math.hypot(dx, dy) || 1;
+  const px = -dy / dLen, py = dx / dLen;
+  const seed = hashStr32(`${pA.id}|${pB.id}|${salt}`);
+  const off = (((seed % 1000) / 1000) * 2 - 1) * 0.045;
+  const fx = Math.max(-0.94, Math.min(0.94, bestNx + px * off));
+  const fy = Math.max(-0.92, Math.min(0.92, bestNy + py * off));
+  const fz = getPlanElevation(fx, fy);
+  const mp = normToMap(fx, fy);
+  return {
+    nx: fx, ny: fy, z: fz,
+    x: Math.round(mp.x * 10) / 10,
+    y: Math.round(mp.y * 10) / 10,
+    isCol: true,
+    colBetween: [pA.id, pB.id]
+  };
+}
+
+function listCrossPeakCols() {
+  const pairs = [
+    ["math", "phil"], ["math", "hist"], ["phil", "lit"],
+    ["hist", "art"], ["lit", "law"], ["phil", "art"]
+  ];
+  return pairs.map(([a, b]) => {
+    const pA = PARNASSUS_PEAKS.find(p => p.id === a);
+    const pB = PARNASSUS_PEAKS.find(p => p.id === b);
+    if (!pA || !pB) return null;
+    const c = computeSaddleCoord(a, b, 1200, `${a}-${b}`);
+    return {
+      id: `col_${a}_${b}`,
+      name: `${pA.short}–${pB.short} 峠`,
+      domainA: a, domainB: b,
+      nx: c.nx, ny: c.ny, x: c.x, y: c.y,
+      alt: Math.round(c.z)
+    };
+  }).filter(Boolean);
 }
 
 /* === 3. TERRAIN-COST A* RATIONAL TRAIL GENERATOR (RIDGES, SADDLES & SHARED TRUNKS) === */

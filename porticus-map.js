@@ -37,6 +37,11 @@ function setMapLayer(key, val) {
   PLAN_CONTROLLERS.forEach(c => {
     if (c && c.canvas && document.body.contains(c.canvas)) c.scheduleDraw(true);
   });
+  if (typeof BIRD_CONTROLLERS !== "undefined" && typeof scheduleBirdDraw === "function") {
+    BIRD_CONTROLLERS.forEach(bc => {
+      if (bc && bc.canvas && document.body.contains(bc.canvas)) scheduleBirdDraw(bc);
+    });
+  }
 }
 
 function toggleMapLayer(key) {
