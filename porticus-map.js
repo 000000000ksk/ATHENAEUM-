@@ -1,9 +1,9 @@
 /**
  * @file js/ui/porticus-map.js
- * @role 静音書斎切替・測高尺(ALTIMETRUM)・平面等高線SVG・東西断面SVG・ピンルーペ・色変換ヘルパー・点表示密度制御
+ * @role 静音書斎切替・測高尺(ALTIMETRUM)・平面等高線SVG（YAMAP式ケーシングトレイル・3段階LOD・レイヤーHUD・測量記号）・東西断面SVG・ピンルーペ・色変換ヘルパー・点表示密度制御
  * @depends terrain.js, state-utils.js, porticus-bird3d.js/porticus-folio.js（実行時参照）
- * @provides MAP_PIN_MODE_LS_KEY, MAP_PIN_MODES, getMapPinMode, getMapPinModeLabel, filterWorksForPinMode, syncAllMapPinHudButtons, setMapPinMode, cycleMapPinMode, syncQuietStudyUI, toggleQuietStudy, setAltitude, getBandPool, renderAltimetrum, renderPlotDot, renderMapLoupe, handleMapPinTap, parseColorRgb, mixRgb, rgbCss, rgbLum, renderPlanMap, renderSideProfile
- * @do-not-break #altimetrumSvgWrap, #planSvgWrap, #sideSvgWrap, #mapLoupeSlot, localStorageキー(athenaeum_quiet_v6, athenaeum_pin_density_v46)
+ * @provides MAP_PIN_MODE_LS_KEY, MAP_PIN_MODES, getMapPinMode, getMapPinModeLabel, filterWorksForPinMode, syncAllMapPinHudButtons, setMapPinMode, cycleMapPinMode, MAP_LAYERS_LS_KEY, getMapLayers, setMapLayer, toggleMapLayer, getPlanLod, syncQuietStudyUI, toggleQuietStudy, setAltitude, getBandPool, renderAltimetrum, renderPlotDot, renderMapLoupe, handleMapPinTap, parseColorRgb, mixRgb, rgbCss, rgbLum, renderPlanMap, renderSideProfile
+ * @do-not-break #altimetrumSvgWrap, #planSvgWrap, #sideSvgWrap, #mapLoupeSlot, localStorageキー(athenaeum_quiet_v6, athenaeum_pin_density_v46, athenaeum_map_layers_v1)
  */
 "use strict";
 
@@ -15,6 +15,93 @@ const MAP_PIN_MODES = [
   { id: "std", label: "標準" },
   { id: "all", label: "全表示" }
 ];
+
+/* === MAP LAYER TOGGLES & 3-LEVEL LOD (v48) === */
+const MAP_LAYERS_LS_KEY = "athenaeum_map_layers_v1";
+const DEFAULT_MAP_LAYERS = {
+  contours: true,
+  trails: true,
+  camps: true,
+  hazards: true,
+  labels: true
+};
+
+function getMapLayers() {
+  if (!STATE.mapLayers || typeof STATE.mapLayers !== "object") {
+    let parsed = null;
+    try {
+      const raw = localStorage.getItem(MAP_LAYERS_LS_KEY);
+      if (raw) parsed = JSON.parse(raw);
+    } catch {}
+    STATE.mapLayers = {
+      contours: parsed && typeof parsed.contours === "boolean" ? parsed.contours : DEFAULT_MAP_LAYERS.contours,
+      trails: parsed && typeof parsed.trails === "boolean" ? parsed.trails : DEFAULT_MAP_LAYERS.trails,
+      camps: parsed && typeof parsed.camps === "boolean" ? parsed.camps : DEFAULT_MAP_LAYERS.camps,
+      hazards: parsed && typeof parsed.hazards === "boolean" ? parsed.hazards : DEFAULT_MAP_LAYERS.hazards,
+      labels: parsed && typeof parsed.labels === "boolean" ? parsed.labels : DEFAULT_MAP_LAYERS.labels
+    };
+  }
+  return STATE.mapLayers;
+}
+
+function saveMapLayers(layers) {
+  try { localStorage.setItem(MAP_LAYERS_LS_KEY, JSON.stringify(layers)); } catch {}
+}
+
+function getPlanLod(zoom) {
+  const z = Math.max(1.0, Number(zoom) || 1.0);
+  if (z < 1.55) return 0; // LOD 0: 広域俯瞰（主幹トレイルのみ・ラベル非表示）
+  if (z < 2.35) return 1; // LOD 1: 中域計画（v35クラスタ境界 2.35x に整合）
+  return 2;               // LOD 2: 詳細測量（クラスタ解除・短縮タイトル・BCタグ・方向付き標高差）
+}
+
+function getPlanLodLabel(lod) {
+  if (lod === 0) return "LOD 0 広域";
+  if (lod === 1) return "LOD 1 中域";
+  return "LOD 2 詳細";
+}
+
+function syncAllMapLayerHuds() {
+  const layers = getMapLayers();
+  const activeCount = Object.keys(DEFAULT_MAP_LAYERS).filter(k => layers[k]).length;
+  const totalCount = Object.keys(DEFAULT_MAP_LAYERS).length;
+  const lod = getPlanLod(STATE.mapZoom);
+
+  document.querySelectorAll(".map-layer-hud").forEach(hud => {
+    const toggleBtn = hud.querySelector("[data-mlh-toggle]");
+    if (toggleBtn) {
+      toggleBtn.classList.toggle("has-filtered", activeCount < totalCount);
+      toggleBtn.setAttribute("aria-label", `地図レイヤー切替（${activeCount}/${totalCount} 表示中）`);
+    }
+    const lodBadge = hud.querySelector("[data-mlh-lod]");
+    if (lodBadge) lodBadge.textContent = getPlanLodLabel(lod);
+
+    hud.querySelectorAll("input[data-layer-key]").forEach(cb => {
+      const k = cb.dataset.layerKey;
+      if (k in layers) cb.checked = !!layers[k];
+    });
+  });
+}
+
+function setMapLayer(key, val) {
+  const layers = getMapLayers();
+  if (!(key in DEFAULT_MAP_LAYERS)) return;
+  layers[key] = !!val;
+  saveMapLayers(layers);
+  syncAllMapLayerHuds();
+
+  PLAN_CONTROLLERS.forEach(c => {
+    if (c && c.svg && document.body.contains(c.svg) && typeof c.refreshLayers === "function") {
+      c.refreshLayers();
+    }
+  });
+}
+
+function toggleMapLayer(key) {
+  const layers = getMapLayers();
+  if (!(key in DEFAULT_MAP_LAYERS)) return;
+  setMapLayer(key, !layers[key]);
+}
 
 function getMapPinMode() {
   let m = STATE.mapPinMode;
@@ -47,7 +134,7 @@ function filterWorksForPinMode(works, pool, activeWork) {
   const rest = [];
   for (let i = 0; i < list.length; i++) {
     const w = list[i];
-    if (w.id === activeId || w.id === loupeId || w.pinned) {
+    if (w.id === activeId || w.id === loupeId || w.pinned || (w.camp && w.camp.active) || w.nodeRole === "ref") {
       mustKeep.push(w);
     } else {
       rest.push(w);
@@ -91,21 +178,19 @@ function setMapPinMode(nextMode) {
   try { localStorage.setItem(MAP_PIN_MODE_LS_KEY, valid); } catch {}
   syncAllMapPinHudButtons();
 
-  // Refresh active 2D plan controllers without rebuilding contours
   PLAN_CONTROLLERS.forEach(c => {
-    if (c && c.svg && document.body.contains(c.svg) && typeof c.refreshPins === "function") {
-      c.refreshPins();
+    if (c && c.svg && document.body.contains(c.svg)) {
+      if (typeof c.refreshLayers === "function") c.refreshLayers();
+      else if (typeof c.refreshPins === "function") c.refreshPins();
     }
   });
 
-  // Refresh side profile if mounted
   const pool = getBandPool();
   const activeWork = pool[STATE.porticusIndex];
   if ($("sideSvgWrap") && $("sideProfileSvg")) {
     renderSideProfile(pool, activeWork, "sideSvgWrap", "sideProfileSvg");
   }
 
-  // Refresh all active 3D bird controllers
   if (typeof BIRD_CONTROLLERS !== "undefined" && typeof scheduleBirdDraw === "function") {
     BIRD_CONTROLLERS.forEach(c => {
       if (c && c.canvas && document.body.contains(c.canvas)) {
@@ -114,7 +199,6 @@ function setMapPinMode(nextMode) {
     });
   }
 
-  // Refresh expanded modal if open
   if (STATE.mapExpanded && typeof renderExpandedMap === "function") {
     renderExpandedMap();
   }
@@ -189,7 +273,6 @@ function renderAltimetrum() {
     svg += `<rect x="${x1.toFixed(1)}" y="5" width="${Math.max(6,x2-x1).toFixed(1)}" height="15" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="${arch==="swiss-industrial"?1.2:0.7}"/>`;
   }
   if (arch === "swiss-industrial") {
-    // Drone-altimeter progressive horizontal + vertical hatching scale with bold sans numerals & 1 orbital-orange line
     const isLone = STATE.style === "lone-trail";
     svg += `<line x1="${padL}" y1="18" x2="${W-padR}" y2="18" stroke="var(--ink)" stroke-width="1.8"/>`;
     svg += `<line x1="${padL}" y1="4" x2="${W-padR}" y2="4" stroke="var(--rule-strong)" stroke-width="0.6" stroke-dasharray="14,6,3,6"/>`;
@@ -243,25 +326,71 @@ function renderAltimetrum() {
   el.addEventListener("pointercancel", () => { drag=false; cachedRect = null; }, { passive: true });
 }
 
-/* Feature 3: Status-Differentiated Map Dots */
-function renderPlotDot(cx, cy, w, isAct, inPool, dataAttr) {
+/* Cartographic Symbols (YAMAP-inspired figure-ground badge medallions with map-bg halo, zero emoji) */
+function renderCartoSymbolOverlay(cx, cy, w, scaleInv, showSymbols) {
+  if (!showSymbols || !w) return "";
+  const x = Number(cx) || 0, y = Number(cy) || 0;
+  const s = Math.max(0.58, Math.min(1.05, scaleInv || 1));
+  let out = "";
+
+  // Base Camp (BC): paper-backed circular badge + geometric tent & ridge pennant
+  if (w.camp && w.camp.active) {
+    const ty = y - 12.2 * s;
+    const hw = 4.4 * s, hh = 4.6 * s;
+    out += `<g class="carto-sym carto-bc" pointer-events="none">` +
+      `<circle cx="${x.toFixed(1)}" cy="${(ty - 1.4 * s).toFixed(1)}" r="${(6.8 * s).toFixed(2)}" fill="var(--map-bg)" stroke="var(--seal)" stroke-width="${(0.85 * s).toFixed(2)}" opacity=".95"/>` +
+      `<line x1="${x.toFixed(1)}" y1="${(ty - hh - 2.0 * s).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(ty + 1.8 * s).toFixed(1)}" stroke="var(--seal)" stroke-width="${(0.95 * s).toFixed(2)}"/>` +
+      `<polygon points="${x.toFixed(1)},${(ty - hh - 2.0 * s).toFixed(1)} ${(x + 3.8 * s).toFixed(1)},${(ty - hh - 0.8 * s).toFixed(1)} ${x.toFixed(1)},${(ty - hh + 0.4 * s).toFixed(1)}" fill="var(--seal)"/>` +
+      `<polygon points="${x.toFixed(1)},${(ty - hh + 0.6 * s).toFixed(1)} ${(x - hw).toFixed(1)},${(ty + 2.0 * s).toFixed(1)} ${(x + hw).toFixed(1)},${(ty + 2.0 * s).toFixed(1)}" fill="var(--map-bg)" stroke="var(--seal)" stroke-width="${(1.1 * s).toFixed(2)}" stroke-linejoin="round"/>` +
+      `<line x1="${x.toFixed(1)}" y1="${(ty - hh + 2.4 * s).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(ty + 2.0 * s).toFixed(1)}" stroke="var(--seal)" stroke-width="${(0.8 * s).toFixed(2)}"/>` +
+      `</g>`;
+  }
+
+  // Watering / Mountain Hut (常備リファレンス): paper-backed spring double-ring medallion
+  if (w.nodeRole === "ref") {
+    const ry = (w.camp && w.camp.active) ? (y + 10.6 * s) : (y - 10.4 * s);
+    out += `<g class="carto-sym carto-ref" pointer-events="none">` +
+      `<circle cx="${x.toFixed(1)}" cy="${ry.toFixed(1)}" r="${(5.4 * s).toFixed(2)}" fill="var(--map-bg)" stroke="var(--accent)" stroke-width="${(1.05 * s).toFixed(2)}" opacity=".96"/>` +
+      `<circle cx="${x.toFixed(1)}" cy="${ry.toFixed(1)}" r="${(2.9 * s).toFixed(2)}" fill="none" stroke="var(--accent)" stroke-width="${(0.75 * s).toFixed(2)}"/>` +
+      `<circle cx="${x.toFixed(1)}" cy="${ry.toFixed(1)}" r="${(1.3 * s).toFixed(2)}" fill="var(--accent)"/>` +
+      `</g>`;
+  }
+  return out;
+}
+
+/* Feature 3: Status-Differentiated Map Dots (+ YAMAP-style junction ring & cartographic BC/Ref overlay) */
+function renderPlotDot(cx, cy, w, isAct, inPool, dataAttr, opts = null) {
   const focusRidge = STATE.ridgeFocus || "";
   const ridgeMatch = !focusRidge || w.domain === focusRidge;
   const dimmed = !ridgeMatch && !isAct;
   const st = normalizeStatus(w.status);
-  const r = (isAct ? 5.8 : (inPool ? 4.3 : 2.6)) * (dimmed ? 0.72 : 1);
+  const scaleInv = opts && opts.scaleInv ? opts.scaleInv : 1;
+  const showSymbols = opts && typeof opts.showSymbols === "boolean" ? opts.showSymbols : false;
+  const isJunction = !!(opts && opts.isJunction);
+  const r = (isAct ? 5.8 : (inPool ? 4.3 : 2.8)) * (dimmed ? 0.72 : 1) * (opts && opts.scaleInv ? Math.max(0.76, scaleInv) : 1);
   let out = dimmed ? `<g opacity="0.22">` : "";
   if (w.pinned) out += `<circle cx="${cx}" cy="${cy}" r="${(r+4.2).toFixed(1)}" fill="none" stroke="var(--gold)" stroke-width="1.15" stroke-dasharray="2.2,1.6" opacity=".92" pointer-events="none"/><circle cx="${cx}" cy="${cy}" r="${(r+6.4).toFixed(1)}" fill="none" stroke="var(--gold)" stroke-width=".65" opacity=".55" pointer-events="none"/>`;
-  if (isAct) out += `<circle cx="${cx}" cy="${cy}" r="11" fill="var(--seal-wash)" stroke="var(--seal)" stroke-width="1"/>`;
-  if (st === "登攀中") {
+  if (isAct) out += `<circle cx="${cx}" cy="${cy}" r="${(11 * Math.max(0.78, scaleInv)).toFixed(1)}" fill="var(--seal-wash)" stroke="var(--seal)" stroke-width="1" pointer-events="none"/>`;
+
+  // YAMAP-style trail junction: paper-filled outer ring + core dot for high contrast over dense contours
+  if (isJunction && !isAct && !dimmed) {
+    const jr = Math.max(r + 1.1, 4.4 * Math.max(0.78, scaleInv));
+    const jCol = st === "登攀中" ? "var(--seal)" : (st === "殿堂" ? "var(--gold)" : "var(--accent)");
+    out += `<circle cx="${cx}" cy="${cy}" r="${jr.toFixed(2)}" fill="var(--map-bg)" stroke="${jCol}" stroke-width="${(1.35 * Math.max(0.78, scaleInv)).toFixed(2)}" pointer-events="none"/>`;
+    out += `<circle cx="${cx}" cy="${cy}" r="${(jr * 0.44).toFixed(2)}" fill="${jCol}" pointer-events="none"/>`;
+  } else if (st === "登攀中") {
     out += `<circle cx="${cx}" cy="${cy}" r="${(r+2.6).toFixed(1)}" fill="var(--seal-wash)" opacity=".85" pointer-events="none"/>`;
-    out += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--accent-wash)" stroke="${isAct?'var(--seal)':'var(--seal)'}" stroke-width="1.6" pointer-events="none"/>`;
+    out += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(2)}" fill="var(--map-bg)" stroke="var(--seal)" stroke-width="1.65" pointer-events="none"/>`;
+    out += `<circle cx="${cx}" cy="${cy}" r="${(r * 0.44).toFixed(2)}" fill="var(--seal)" pointer-events="none"/>`;
   } else if (st === "踏破済" || st === "殿堂") {
     const fill = isAct ? "var(--seal)" : (st === "殿堂" ? "var(--gold)" : (inPool ? "var(--accent)" : "var(--rule-strong)"));
-    out += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="var(--folio)" stroke-width="1.2" pointer-events="none"/>`;
+    out += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(2)}" fill="${fill}" stroke="var(--map-bg)" stroke-width="1.35" pointer-events="none"/>`;
   } else {
     const stroke = isAct ? "var(--seal)" : (inPool ? "var(--accent)" : "var(--rule-strong)");
-    out += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--map-bg)" stroke="${stroke}" stroke-width="1.5" pointer-events="none"/>`;
+    out += `<circle cx="${cx}" cy="${cy}" r="${r.toFixed(2)}" fill="var(--map-bg)" stroke="${stroke}" stroke-width="1.5" pointer-events="none"/>`;
+  }
+  if (showSymbols) {
+    out += renderCartoSymbolOverlay(cx, cy, w, scaleInv, true);
   }
   out += `<circle cx="${cx}" cy="${cy}" r="${dimmed ? 10 : 17}" fill="transparent" style="cursor:pointer" ${dataAttr}="${esc(w.id)}"/>`;
   if (dimmed) out += `</g>`;
@@ -275,16 +404,20 @@ function renderMapLoupe(slotId = "mapLoupeSlot") {
   if (!w) { slot.innerHTML = ""; return; }
   const pk = peakInfo(w.domain);
   const near = (STATE.loupeNearby || []).map(id => STATE.works.find(x => x.id === id)).filter(Boolean);
+  const campTag = (w.camp && w.camp.active)
+    ? ` · <span style="color:var(--seal);font-weight:600">BC設営中${w.camp.spot ? " (" + esc(w.camp.spot) + ")" : ""}</span>`
+    : "";
+  const refTag = w.nodeRole === "ref" ? ` · <span style="color:var(--accent);font-weight:600">水場</span>` : "";
   slot.innerHTML = `<div class="map-loupe">
     <div class="map-loupe-top">
       <div style="min-width:0;flex:1">
-        <div class="numeral" style="font-size:10.5px;color:var(--gold)">${fmtAlt(w.altitude)} · ${esc(pk.disc)}（${esc(pk.name)}） · ${esc(w.status)}</div>
+        <div class="numeral" style="font-size:10.5px;color:var(--gold)">${fmtAlt(w.altitude)} · ${esc(pk.disc)}（${esc(pk.name)}） · ${esc(w.status)}${campTag}${refTag}</div>
         <div style="font-family:var(--font-title);font-weight:600;font-size:14.5px;line-height:1.35">${esc(w.title)} <span style="font-size:11.5px;font-weight:400;color:var(--ink-soft)">/ ${esc(w.author)}</span></div>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-sm btn-accent" data-loupe-folio="${esc(w.id)}" type="button">抜粋抄を開く</button>
         <button class="btn btn-sm btn-ghost" data-loupe-study="${esc(w.id)}" type="button">写本室</button>
-        <button class="btn btn-sm btn-ghost" style="padding:2px 7px;min-height:26px" data-loupe-close="1" type="button">×</button>
+        <button class="btn btn-sm btn-ghost" style="padding:2px 8px;min-height:28px" data-loupe-close="1" type="button">×</button>
       </div>
     </div>
     ${near.length > 1 ? `<div class="map-loupe-near"><span class="numeral" style="font-size:10px;color:var(--ink-faint)">近接候補：</span>${near.map(nw => `<button class="near-chip ${nw.id===w.id?"active":""}" data-loupe-pick="${esc(nw.id)}" type="button">${esc(nw.title)}（${fmtAlt(nw.altitude)}）</button>`).join("")}</div>` : ""}
@@ -379,11 +512,10 @@ function resetPlanViewSmooth(targetWrapId) {
   return handled;
 }
 
-function buildPlanPinLayerHtml(pool, activeWork, zoom) {
+/* === SHARED CLUSTERING & SNAP COORDINATE RESOLVER (aligns v35 2.35x boundary with trails) === */
+function computePlanClusterState(pool, activeWork, zoom) {
   const pinMode = getMapPinMode();
-  if (pinMode === "none") return "";
-
-  const poolSet = new Set(pool.map(x => x.id));
+  const poolSet = new Set((pool || []).map(x => x.id));
   const activeId = activeWork?.id || "";
   const loupeId = STATE.loupeWorkId || "";
   const focusRidge = STATE.ridgeFocus || "";
@@ -392,12 +524,13 @@ function buildPlanPinLayerHtml(pool, activeWork, zoom) {
   const useCluster = pinMode === "std" && works.length >= 26 && z < 2.35;
   const clusterR = Math.max(10, 22 / z);
 
+  const coordMap = new Map(); // workId -> { x, y, clusterKey }
   if (!useCluster) {
-    let out = "";
-    works.forEach(w => {
-      out += renderPlotDot(w.x, w.y, w, activeId === w.id || loupeId === w.id, poolSet.has(w.id), "data-map-work");
-    });
-    return out;
+    for (let i = 0; i < works.length; i++) {
+      const w = works[i];
+      coordMap.set(w.id, { x: Number(w.x) || 0, y: Number(w.y) || 0, clusterKey: `w:${w.id}` });
+    }
+    return { pinMode, poolSet, activeId, loupeId, focusRidge, works, useCluster: false, clusters: [], standalone: [], coordMap };
   }
 
   const standalone = [];
@@ -405,11 +538,15 @@ function buildPlanPinLayerHtml(pool, activeWork, zoom) {
   for (let i = 0; i < works.length; i++) {
     const w = works[i];
     const isAct = activeId === w.id || loupeId === w.id;
-    if (isAct || w.pinned) standalone.push({ w, isAct });
-    else candidates.push(w);
+    const isSpecial = isAct || w.pinned || (w.camp && w.camp.active) || w.nodeRole === "ref";
+    if (isSpecial) {
+      standalone.push({ w, isAct });
+      coordMap.set(w.id, { x: Number(w.x) || 0, y: Number(w.y) || 0, clusterKey: `w:${w.id}` });
+    } else {
+      candidates.push(w);
+    }
   }
 
-  // Greedy spatial clustering grouped by ridge focus visibility
   const clusters = [];
   for (let i = 0; i < candidates.length; i++) {
     const w = candidates[i];
@@ -434,13 +571,310 @@ function buildPlanPinLayerHtml(pool, activeWork, zoom) {
     }
   }
 
-  let out = "";
-  const scaleInv = Math.max(0.58, Math.min(1.0, 1 / Math.sqrt(z)));
   for (let c = 0; c < clusters.length; c++) {
     const cl = clusters[c];
     if (cl.items.length === 1) {
       const w = cl.items[0];
-      out += renderPlotDot(w.x, w.y, w, false, poolSet.has(w.id), "data-map-work");
+      coordMap.set(w.id, { x: Number(w.x) || 0, y: Number(w.y) || 0, clusterKey: `w:${w.id}` });
+    } else {
+      const ck = `c:${c}`;
+      for (let j = 0; j < cl.items.length; j++) {
+        coordMap.set(cl.items[j].id, { x: cl.cx, y: cl.cy, clusterKey: ck });
+      }
+    }
+  }
+
+  return { pinMode, poolSet, activeId, loupeId, focusRidge, works, useCluster: true, clusters, standalone, coordMap };
+}
+
+function isWorkDone(w) {
+  const st = normalizeStatus(w?.status);
+  return st === "踏破済" || st === "殿堂";
+}
+
+function resolvePrereqWorks(w, byId, byTitle) {
+  const raw = w?.prereqs;
+  if (!raw) return [];
+  const arr = Array.isArray(raw) ? raw : String(raw).split(/[,、;\n]/);
+  const out = [];
+  for (let i = 0; i < arr.length; i++) {
+    const item = arr[i];
+    if (!item) continue;
+    const key = typeof item === "object" ? (item.id || item.workId || item.title || "") : String(item).trim();
+    if (!key) continue;
+    const hit = byId.get(key) || byTitle.get(key.toLowerCase());
+    if (hit && hit.id !== w.id) out.push(hit);
+  }
+  return out;
+}
+
+function computeQuadCurve(x1, y1, x2, y2, curveRatio = 0.13) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1) return { d: `M${x1.toFixed(1)},${y1.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}`, midX: (x1 + x2) * 0.5, midY: (y1 + y2) * 0.5, dist };
+  const mx = (x1 + x2) * 0.5, my = (y1 + y2) * 0.5;
+  let nx = -dy / dist, ny = dx / dist;
+  const centerX = MAP_W * 0.5, centerY = MAP_H * 0.5;
+  const toOutX = mx - centerX, toOutY = my - centerY;
+  if (nx * toOutX + ny * toOutY < 0) { nx = -nx; ny = -ny; }
+  const offset = Math.min(34, dist * curveRatio);
+  const cx = mx + nx * offset, cy = my + ny * offset;
+  const qMidX = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
+  const qMidY = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
+  return {
+    d: `M${x1.toFixed(1)},${y1.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`,
+    midX: qMidX,
+    midY: qMidY,
+    dist
+  };
+}
+
+function buildPlanTrailData(clusterState, zoom) {
+  const layers = getMapLayers();
+  if (!layers.trails) return { html: "", routeLabels: [], junctionIds: new Set() };
+
+  const allWorks = STATE.works || [];
+  if (allWorks.length < 2) return { html: "", routeLabels: [], junctionIds: new Set() };
+
+  const lod = getPlanLod(zoom);
+  const z = Math.max(1.0, Number(zoom) || 1.0);
+  const scaleInv = Math.max(0.56, Math.min(1.0, 1 / Math.sqrt(z)));
+  const focusId = clusterState.loupeId || clusterState.activeId || "";
+  const focusRidge = clusterState.focusRidge || "";
+  const byId = new Map();
+  const byTitle = new Map();
+  for (let i = 0; i < allWorks.length; i++) {
+    const w = allWorks[i];
+    byId.set(w.id, w);
+    if (w.title) byTitle.set(String(w.title).trim().toLowerCase(), w);
+  }
+
+  const focusWork = focusId ? byId.get(focusId) : null;
+  const focusQSet = new Set(Array.isArray(focusWork?.questionIds) ? focusWork.questionIds : []);
+  const hasFocus = !!(focusWork || focusRidge);
+
+  const coordFor = w => {
+    const snapped = clusterState.coordMap.get(w.id);
+    if (snapped) return snapped;
+    return { x: Number(w.x) || 0, y: Number(w.y) || 0, clusterKey: `w:${w.id}` };
+  };
+
+  const edgeMap = new Map();
+  const degreeMap = new Map();
+  const bumpDeg = id => degreeMap.set(id, (degreeMap.get(id) || 0) + 1);
+
+  const addEdge = (a, b, meta) => {
+    if (!a || !b || a.id === b.id) return;
+    const ca = coordFor(a), cb = coordFor(b);
+    if (ca.clusterKey === cb.clusterKey) return;
+    const dist = Math.hypot(cb.x - ca.x, cb.y - ca.y);
+    if (dist < 4) return;
+    const k = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+    const prev = edgeMap.get(k);
+    const prio = meta.kind === "detour" ? 4 : meta.kind === "prereq" ? 3 : meta.kind === "question" ? 2 : 1;
+    if (prev && prev.prio > prio) {
+      if (meta.unreadPrereq) prev.unreadPrereq = true;
+      return;
+    }
+    const altA = Number(a.altitude) || 0, altB = Number(b.altitude) || 0;
+    const dz = Math.abs(altB - altA);
+    const climbsRight = altB >= altA ? (cb.x >= ca.x) : (ca.x >= cb.x);
+    const bothDone = isWorkDone(a) && isWorkDone(b);
+    const revisit = Math.max(Number(a.revisitCount) || 0, Number(b.revisitCount) || 0);
+    const isFocusedEdge = !hasFocus
+      || a.id === focusId || b.id === focusId
+      || (meta.qId && focusQSet.has(meta.qId))
+      || (!focusWork && focusRidge && a.domain === focusRidge && b.domain === focusRidge);
+
+    edgeMap.set(k, {
+      a, b, ca, cb, dz, climbsRight, bothDone, revisit,
+      kind: meta.kind,
+      qId: meta.qId || "",
+      unreadPrereq: !!meta.unreadPrereq || (prev ? prev.unreadPrereq : false),
+      prio,
+      isFocused: isFocusedEdge
+    });
+  };
+
+  // 1. Explicit Detours (detourOf -> only when parent exists AND parent.camp.active === true)
+  for (let i = 0; i < allWorks.length; i++) {
+    const w = allWorks[i];
+    if (!w.detourOf) continue;
+    const parent = byId.get(w.detourOf);
+    if (parent && parent.camp && parent.camp.active) {
+      addEdge(parent, w, { kind: "detour" });
+    }
+  }
+
+  // 2. Explicit Prerequisites (prereqs)
+  for (let i = 0; i < allWorks.length; i++) {
+    const w = allWorks[i];
+    const pres = resolvePrereqWorks(w, byId, byTitle);
+    for (let j = 0; j < pres.length; j++) {
+      const pre = pres[j];
+      addEdge(pre, w, { kind: "prereq", unreadPrereq: !isWorkDone(pre) && !isWorkDone(w) });
+    }
+  }
+
+  // 3. Sparse Question Chains (sorted ascending by altitude; connect adjacent only)
+  const qBuckets = new Map();
+  const hasQuestionSet = new Set();
+  for (let i = 0; i < allWorks.length; i++) {
+    const w = allWorks[i];
+    const qids = Array.isArray(w.questionIds) ? w.questionIds : [];
+    for (let j = 0; j < qids.length; j++) {
+      const qid = qids[j];
+      if (!qid) continue;
+      hasQuestionSet.add(w.id);
+      if (!qBuckets.has(qid)) qBuckets.set(qid, []);
+      qBuckets.get(qid).push(w);
+    }
+  }
+  qBuckets.forEach((list, qid) => {
+    if (list.length < 2) return;
+    list.sort((x, y) => (Number(x.altitude) || 0) - (Number(y.altitude) || 0));
+    for (let i = 0; i < list.length - 1; i++) {
+      addEdge(list[i], list[i + 1], { kind: "question", qId: qid });
+    }
+  });
+
+  // 4. Domain fallback chains: ONLY for works without a question, or when ridgeFocus is active
+  const dBuckets = new Map();
+  for (let i = 0; i < allWorks.length; i++) {
+    const w = allWorks[i];
+    if (!w.domain) continue;
+    if (!focusRidge && hasQuestionSet.has(w.id)) continue;
+    if (focusRidge && w.domain !== focusRidge) continue;
+    if (!dBuckets.has(w.domain)) dBuckets.set(w.domain, []);
+    dBuckets.get(w.domain).push(w);
+  }
+  dBuckets.forEach(list => {
+    if (list.length < 2) return;
+    list.sort((x, y) => (Number(x.altitude) || 0) - (Number(y.altitude) || 0));
+    for (let i = 0; i < list.length - 1; i++) {
+      addEdge(list[i], list[i + 1], { kind: "domain" });
+    }
+  });
+
+  let casingHtml = "";
+  let trailHtml = "";
+  let markHtml = "";
+  const routeLabels = [];
+  const edges = Array.from(edgeMap.values());
+  edges.sort((x, y) => (x.isFocused ? 1 : 0) - (y.isFocused ? 1 : 0));
+
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    if (lod === 0 && !e.bothDone && e.kind !== "detour" && !e.isFocused && !e.unreadPrereq) continue;
+
+    bumpDeg(e.a.id);
+    bumpDeg(e.b.id);
+
+    const steepHazard = e.dz >= 450 && !e.bothDone && (e.isFocused || (lod === 2 && !hasFocus && edges.length <= 18));
+    const isHazard = layers.hazards && (e.unreadPrereq || steepHazard);
+
+    const curveRatio = e.kind === "detour" ? 0.23 : 0.12;
+    const q = computeQuadCurve(e.ca.x, e.ca.y, e.cb.x, e.cb.y, curveRatio);
+    const dimClass = hasFocus ? (e.isFocused ? " is-focused" : " is-dimmed") : "";
+
+    // YAMAP-style paper-color casing underneath trail for clean Figure-Ground separation over contours
+    const caseW = ((e.bothDone ? 3.2 : 2.6) * scaleInv).toFixed(2);
+    if (!hasFocus || e.isFocused) {
+      casingHtml += `<path class="map-trail trail-casing" d="${q.d}" stroke-width="${caseW}" pointer-events="none"/>`;
+    }
+
+    if (e.kind === "detour") {
+      const sw = (1.25 * scaleInv).toFixed(2);
+      trailHtml += `<path class="map-trail trail-detour${dimClass}" d="${q.d}" stroke-width="${sw}" pointer-events="none"/>`;
+      if (lod >= 1) {
+        markHtml += `<circle class="trail-detour-dot${dimClass}" cx="${q.midX.toFixed(1)}" cy="${q.midY.toFixed(1)}" r="${(2.1 * scaleInv).toFixed(2)}" pointer-events="none"/>`;
+      }
+      continue;
+    }
+
+    if (isHazard) {
+      const sw = (1.3 * scaleInv).toFixed(2);
+      trailHtml += `<path class="map-trail trail-hazard${dimClass}" d="${q.d}" stroke-width="${sw}" pointer-events="none"/>`;
+      if (lod >= 1) {
+        // YAMAP-style triangular hazard badge with map-bg halo + inner dot
+        const hs = 4.2 * scaleInv;
+        const tx = q.midX, ty = q.midY;
+        markHtml += `<g class="trail-hazard-mark${dimClass}" pointer-events="none">` +
+          `<polygon points="${tx.toFixed(1)},${(ty - hs).toFixed(1)} ${(tx + hs).toFixed(1)},${(ty + hs * 0.78).toFixed(1)} ${(tx - hs).toFixed(1)},${(ty + hs * 0.78).toFixed(1)}" fill="var(--map-bg)" stroke="var(--seal)" stroke-width="${(1.15 * scaleInv).toFixed(2)}" stroke-linejoin="round"/>` +
+          `<circle cx="${tx.toFixed(1)}" cy="${(ty + hs * 0.25).toFixed(1)}" r="${(0.95 * scaleInv).toFixed(2)}" fill="var(--seal)"/>` +
+          `</g>`;
+      }
+      if (lod === 2 && e.dz >= 450) {
+        const dirTxt = e.climbsRight ? `+${Math.round(e.dz)}m ›` : `‹ +${Math.round(e.dz)}m`;
+        routeLabels.push({ x: q.midX, y: q.midY - 6.2 * scaleInv, text: dirTxt, focused: e.isFocused, hazard: true });
+      }
+      continue;
+    }
+
+    if (e.bothDone) {
+      const revBoost = Math.min(1.0, (e.revisit || 0) * 0.25);
+      const sw = ((1.25 + revBoost) * scaleInv).toFixed(2);
+      const op = hasFocus
+        ? (e.isFocused ? Math.min(0.96, 0.80 + revBoost * 0.16) : 0.16)
+        : Math.min(0.92, (lod === 0 ? 0.62 : 0.76) + revBoost * 0.18);
+      trailHtml += `<path class="map-trail trail-done${dimClass}" d="${q.d}" stroke-width="${sw}" style="opacity:${op.toFixed(2)}" pointer-events="none"/>`;
+    } else {
+      const sw = (1.15 * scaleInv).toFixed(2);
+      trailHtml += `<path class="map-trail trail-plan${dimClass}" d="${q.d}" stroke-width="${sw}" pointer-events="none"/>`;
+    }
+
+    // YAMAP-style directional elevation gain label along focused/detailed segments (LOD 2, dist >= 34)
+    if (lod === 2 && q.dist >= 34 && e.dz >= 100 && (!hasFocus || e.isFocused)) {
+      const dirTxt = e.climbsRight ? `+${Math.round(e.dz)}m ›` : `‹ +${Math.round(e.dz)}m`;
+      routeLabels.push({ x: q.midX, y: q.midY - 4.2 * scaleInv, text: dirTxt, focused: e.isFocused, hazard: false });
+    }
+  }
+
+  // Junction nodes (degree >= 2) get YAMAP-style double-ring clarity at LOD >= 1
+  const junctionIds = new Set();
+  if (lod >= 1) {
+    degreeMap.forEach((deg, id) => { if (deg >= 2) junctionIds.add(id); });
+  }
+
+  return { html: casingHtml + trailHtml + markHtml, routeLabels, junctionIds };
+}
+
+function buildPlanPinLayerHtml(pool, activeWork, zoom, precomputedState = null, junctionIds = null) {
+  const st = precomputedState || computePlanClusterState(pool, activeWork, zoom);
+  if (st.pinMode === "none") return "";
+
+  const layers = getMapLayers();
+  const lod = getPlanLod(zoom);
+  const z = Math.max(1.0, Number(zoom) || 1.0);
+  const scaleInv = Math.max(0.58, Math.min(1.0, 1 / Math.sqrt(z)));
+  const showSymbols = !!layers.camps && (lod >= 1);
+  const jSet = junctionIds || new Set();
+
+  if (!st.useCluster) {
+    let out = "";
+    for (let i = 0; i < st.works.length; i++) {
+      const w = st.works[i];
+      const isAct = st.activeId === w.id || st.loupeId === w.id;
+      const showSym = showSymbols || (!!layers.camps && (isAct || (w.camp && w.camp.active)));
+      out += renderPlotDot(w.x, w.y, w, isAct, st.poolSet.has(w.id), "data-map-work", {
+        scaleInv,
+        showSymbols: showSym,
+        isJunction: jSet.has(w.id)
+      });
+    }
+    return out;
+  }
+
+  let out = "";
+  for (let c = 0; c < st.clusters.length; c++) {
+    const cl = st.clusters[c];
+    if (cl.items.length === 1) {
+      const w = cl.items[0];
+      out += renderPlotDot(w.x, w.y, w, false, st.poolSet.has(w.id), "data-map-work", {
+        scaleInv,
+        showSymbols,
+        isJunction: jSet.has(w.id)
+      });
       continue;
     }
     const dimmed = !cl.ridgeMatch;
@@ -459,17 +893,113 @@ function buildPlanPinLayerHtml(pool, activeWork, zoom) {
       `</g>`;
   }
 
-  for (let i = 0; i < standalone.length; i++) {
-    const { w, isAct } = standalone[i];
-    out += renderPlotDot(w.x, w.y, w, isAct, poolSet.has(w.id), "data-map-work");
+  for (let i = 0; i < st.standalone.length; i++) {
+    const { w, isAct } = st.standalone[i];
+    const showSym = !!layers.camps && (lod >= 1 || isAct || (w.camp && w.camp.active));
+    out += renderPlotDot(w.x, w.y, w, isAct, st.poolSet.has(w.id), "data-map-work", {
+      scaleInv,
+      showSymbols: showSym,
+      isJunction: jSet.has(w.id)
+    });
   }
+  return out;
+}
+
+/* === LOD 2 COLLISION-AVOIDED LABELS (Short titles + BC retreat tags + YAMAP-style directional +Δzm) === */
+function buildPlanLabelLayerHtml(clusterState, zoom, routeLabels = []) {
+  const layers = getMapLayers();
+  const lod = getPlanLod(zoom);
+  if (lod < 2 || !layers.labels || clusterState.pinMode === "none") return "";
+
+  const z = Math.max(2.35, Number(zoom) || 2.35);
+  const scaleInv = Math.max(0.42, Math.min(0.68, 1.35 / z));
+  const fSize = 8.4 * scaleInv;
+  const subSize = 7.0 * scaleInv;
+  const placed = [];
+
+  const overlaps = (x1, y1, x2, y2) => {
+    for (let i = 0; i < placed.length; i++) {
+      const b = placed[i];
+      if (x1 < b.x2 && x2 > b.x1 && y1 < b.y2 && y2 > b.y1) return true;
+    }
+    return false;
+  };
+  const reserve = (x1, y1, x2, y2) => placed.push({ x1, y1, x2, y2 });
+
+  PARNASSUS_PEAKS.forEach(p => {
+    const mp = normToMap(p.nx, p.ny);
+    reserve(mp.x - 28, mp.y - 16, mp.x + 28, mp.y + 18);
+  });
+
+  const ranked = clusterState.works.slice().sort((a, b) => {
+    const score = w => {
+      let s = 0;
+      if (w.id === clusterState.activeId || w.id === clusterState.loupeId) s += 100;
+      if (w.camp && w.camp.active) s += 60;
+      if (w.pinned) s += 40;
+      if (w.nodeRole === "ref") s += 30;
+      if (clusterState.poolSet.has(w.id)) s += 15;
+      if (!clusterState.focusRidge || w.domain === clusterState.focusRidge) s += 10;
+      return s;
+    };
+    return score(b) - score(a);
+  });
+
+  let out = "";
+  let count = 0;
+  const MAX_LABELS = 30;
+  for (let i = 0; i < ranked.length && count < MAX_LABELS; i++) {
+    const w = ranked[i];
+    const ridgeMatch = !clusterState.focusRidge || w.domain === clusterState.focusRidge;
+    const isAct = w.id === clusterState.activeId || w.id === clusterState.loupeId;
+    if (!ridgeMatch && !isAct) continue;
+
+    const wx = Number(w.x) || 0, wy = Number(w.y) || 0;
+    const rawTitle = String(w.title || "").trim();
+    const shortTitle = rawTitle.length > 12 ? rawTitle.slice(0, 11) + "…" : rawTitle;
+    const hasBcNote = !!(layers.camps && w.camp && w.camp.active);
+    const bcLine = hasBcNote ? (`BC ${w.camp.spot ? String(w.camp.spot).slice(0, 10) : "設営"}`) : "";
+
+    const estW = Math.max(shortTitle.length * fSize * 0.85, bcLine.length * subSize * 0.72) + 4;
+    const lx = wx + 7 * scaleInv;
+    const ly = wy + 2.5 * scaleInv;
+    const bx1 = lx - 2, by1 = ly - fSize, bx2 = lx + estW, by2 = ly + (hasBcNote ? subSize + 3 : 2);
+
+    if (!isAct && overlaps(bx1, by1, bx2, by2)) continue;
+    reserve(bx1, by1, bx2, by2);
+    count++;
+
+    out += `<g class="map-lod-label${isAct ? " is-active" : ""}" pointer-events="none">` +
+      `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="${fSize.toFixed(2)}">${esc(shortTitle)}</text>` +
+      (hasBcNote ? `<text class="map-lod-bc-tag" x="${lx.toFixed(1)}" y="${(ly + subSize + 1.8 * scaleInv).toFixed(1)}" font-size="${subSize.toFixed(2)}">${esc(bcLine)}</text>` : "") +
+      `</g>`;
+  }
+
+  // YAMAP-style directional elevation tags (+Δzm ›) along trail segments
+  if (routeLabels.length) {
+    for (let i = 0; i < routeLabels.length; i++) {
+      const h = routeLabels[i];
+      if (h.hazard && !layers.hazards) continue;
+      const estW = h.text.length * subSize * 0.72 + 4;
+      const bx1 = h.x - estW * 0.5, by1 = h.y - subSize, bx2 = h.x + estW * 0.5, by2 = h.y + 2;
+      if (overlaps(bx1, by1, bx2, by2)) continue;
+      reserve(bx1, by1, bx2, by2);
+      const cls = h.hazard
+        ? `map-lod-hazard-tag${h.focused ? " is-focused" : ""}`
+        : `map-lod-route-tag${h.focused ? " is-focused" : ""}`;
+      out += `<text class="${cls}" x="${h.x.toFixed(1)}" y="${h.y.toFixed(1)}" text-anchor="middle" font-size="${subSize.toFixed(2)}" pointer-events="none">${esc(h.text)}</text>`;
+    }
+  }
+
   return out;
 }
 
 function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "planMapSvg") {
   const wrap = $(targetWrapId); if (!wrap) return;
   const tol = STATE.bandTol, targetAlt = STATE.altitude;
-  // Pull back default panorama viewBox by 18% so outermost contours never clip
+  const layers = getMapLayers();
+  const initialLod = getPlanLod(STATE.mapZoom);
+
   const baseVw = MAP_W * 1.18, baseVh = MAP_H * 1.18;
   const vw = baseVw / STATE.mapZoom, vh = baseVh / STATE.mapZoom;
   const minVx = -(baseVw - MAP_W) * 0.5 - 30, maxVx = MAP_W - vw + (baseVw - MAP_W) * 0.5 + 30;
@@ -477,8 +1007,15 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   const vx = Math.max(minVx, Math.min(maxVx, (MAP_W - vw) * 0.5 + STATE.mapPanX));
   const vy = Math.max(minVy, Math.min(maxVy, (MAP_H - vh) * 0.5 + STATE.mapPanY));
 
-  let svg = `<svg class="map-svg plan-svg" id="${svgId}" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" preserveAspectRatio="xMidYMid meet">`;
-  // 1. Subtle hypsometric tinting layers (merged into 2 combined <path> elements to minimize SVG DOM nodes)
+  const clusterState = computePlanClusterState(pool, activeWork, STATE.mapZoom);
+  const trailData = buildPlanTrailData(clusterState, STATE.mapZoom);
+  const pinHtml = buildPlanPinLayerHtml(pool, activeWork, STATE.mapZoom, clusterState, trailData.junctionIds);
+  const labelHtml = buildPlanLabelLayerHtml(clusterState, STATE.mapZoom, trailData.routeLabels);
+
+  let svg = `<svg class="map-svg plan-svg" id="${svgId}" data-lod="${initialLod}" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" preserveAspectRatio="xMidYMid meet">`;
+
+  // Layer 1: Terrain (hypsometric tint + style overlay + batched contour lines)
+  svg += `<g id="${svgId}_terrain"${layers.contours ? "" : ' style="display:none"'}>`;
   let hypsoEven = "", hypsoOdd = "";
   for (let i = 0; i < HYPSO_BANDS.length; i++) {
     if (i % 2 === 0) hypsoEven += HYPSO_BANDS[i].d;
@@ -486,13 +1023,11 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   }
   if (hypsoEven) svg += `<path d="${hypsoEven}" fill="var(--accent)" fill-rule="nonzero" opacity="0.055" pointer-events="none"/>`;
   if (hypsoOdd) svg += `<path d="${hypsoOdd}" fill="var(--ink)" fill-rule="nonzero" opacity="0.045" pointer-events="none"/>`;
-  // 1.5 Style-specific cartographic overlay (compass arc for drafting-sf, survey frame for lone-trail)
   if (STATE.arch === "drafting-sf") {
     svg += `<g pointer-events="none" opacity="0.38"><circle cx="${(MAP_W*0.52).toFixed(1)}" cy="${(MAP_H*0.48).toFixed(1)}" r="142" fill="none" stroke="var(--accent)" stroke-width="0.7" stroke-dasharray="4,4"/><line x1="24" y1="${MAP_H-28}" x2="${MAP_W-24}" y2="28" stroke="var(--accent)" stroke-width="0.55" opacity="0.65"/></g>`;
   } else if (STATE.style === "lone-trail") {
     svg += `<g pointer-events="none" opacity="0.45"><path d="M18 32V18H32M${MAP_W-32} 18H${MAP_W-18}V32M18 ${MAP_H-32}V${MAP_H-18}H32M${MAP_W-32} ${MAP_H-18}H${MAP_W-18}V${MAP_H-32}" fill="none" stroke="#111312" stroke-width="1.6"/></g>`;
   }
-  // 2. Contour lines batched by style into at most 5 <path> elements (massive DOM reduction)
   const isLoneMap = STATE.style === "lone-trail";
   let dBaseMinor = "", dBaseIndex = "", dBandMinor = "", dBandIndex = "", dExact = "";
   for (let i = 0; i < CONTOUR_LEVELS.length; i++) {
@@ -509,42 +1044,95 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   if (dBandMinor) svg += `<path d="${dBandMinor}" fill="none" stroke="${isLoneMap?"#111312":"var(--accent-line)"}" stroke-width="${isLoneMap?0.82:0.72}" opacity="${isLoneMap?0.88:0.80}" pointer-events="none"/>`;
   if (dBandIndex) svg += `<path d="${dBandIndex}" fill="none" stroke="${isLoneMap?"#111312":"var(--accent-line)"}" stroke-width="${isLoneMap?1.75:1.65}" opacity="${isLoneMap?0.92:0.84}" pointer-events="none"/>`;
   if (dExact) svg += `<path d="${dExact}" fill="none" stroke="${isLoneMap?"#f29100":"var(--accent)"}" stroke-width="${isLoneMap?2.9:2.3}" opacity="${isLoneMap?1:0.98}" pointer-events="none"/>`;
-  // 3. Book pins & zoom-adaptive clusters (drawn beneath peak halos so peak names always remain readable)
-  svg += `<g id="${svgId}_pins">${buildPlanPinLayerHtml(pool, activeWork, STATE.mapZoom)}</g>`;
-  // 4. All 6 Peaks with uniform clarity & background halo
+  svg += `</g>`;
+
+  // Layer 2: Topographic Trails (paper casing + completed solid, planned dashed, detour curves, steep hazards)
+  svg += `<g id="${svgId}_trails">${trailData.html}</g>`;
+
+  // Layer 3: Book Pins, Junction Rings, Cartographic Symbols (BC/Ref) & Zoom-Adaptive Clusters
+  svg += `<g id="${svgId}_pins">${pinHtml}</g>`;
+
+  // Layer 4: LOD 2 Collision-Avoided Labels (short titles, BC tags, directional +Δzm)
+  svg += `<g id="${svgId}_labels">${labelHtml}</g>`;
+
+  // Layer 5: All 6 Peaks with uniform clarity & background halo
   const haloStyle = 'paint-order:stroke;stroke:var(--map-bg);stroke-width:4px;stroke-linejoin:round';
+  svg += `<g id="${svgId}_peaks" pointer-events="none">`;
   PARNASSUS_PEAKS.forEach(p => {
     const mp = normToMap(p.nx, p.ny), px = mp.x, py = mp.y, dim = STATE.ridgeFocus && STATE.ridgeFocus !== p.id;
-    svg += `<g opacity="${dim ? 0.42 : 1}" pointer-events="none">
+    svg += `<g opacity="${dim ? 0.42 : 1}">
       <polygon points="${px.toFixed(1)},${(py-5.5).toFixed(1)} ${(px-5).toFixed(1)},${(py+3.5).toFixed(1)} ${(px+5).toFixed(1)},${(py+3.5).toFixed(1)}" fill="var(--map-bg)" stroke="var(--gold)" stroke-width="1.25"/>
       <circle cx="${px.toFixed(1)}" cy="${(py+0.5).toFixed(1)}" r="1.25" fill="var(--gold)"/>
       <text x="${px.toFixed(1)}" y="${(py-9).toFixed(1)}" text-anchor="middle" fill="var(--ink)" font-size="10.2" font-weight="600" style="${haloStyle}">${esc(p.name)}</text>
       <text x="${px.toFixed(1)}" y="${(py+14.5).toFixed(1)}" text-anchor="middle" fill="var(--ink-soft)" font-size="8.2" font-family="var(--font-mono)" style="${haloStyle}">${esc(p.disc)} · ${p.maxAlt}m</text>
     </g>`;
   });
-  svg += `</svg>`;
+  svg += `</g></svg>`;
   wrap.innerHTML = svg;
 
-  // Cancel any prior animation frame for this wrap before replacing controller
   const prevCtrl = PLAN_CONTROLLERS.get(targetWrapId);
   if (prevCtrl?.raf) { cancelAnimationFrame(prevCtrl.raf); prevCtrl.raf = 0; }
+  if (prevCtrl?.docCloseHandler) {
+    document.removeEventListener("pointerdown", prevCtrl.docCloseHandler);
+  }
+
+  // Compact archival vernier layer HUD (top-right of 2D plan map, 8px spacing rhythm, zero native blue inputs)
+  const layerHud = document.createElement("div");
+  layerHud.className = "map-layer-hud";
+  layerHud.setAttribute("aria-label", "地図レイヤー切替");
+  layerHud.innerHTML =
+    `<button type="button" class="mlh-btn" data-mlh-toggle="1" aria-expanded="false" title="地図レイヤー切替（等高線・軌跡・記号・急登・ラベル）">▤ 層</button>` +
+    `<div class="map-layer-popover" role="dialog" aria-label="表示レイヤー設定">` +
+      `<div class="mlp-head"><span>測量レイヤー</span><span class="mlp-lod" data-mlh-lod="1">${getPlanLodLabel(initialLod)}</span></div>` +
+      `<label class="mlp-row"><span class="mlp-key"><i class="mlp-sym mlp-sym-contour"></i>等高線</span><input type="checkbox" data-layer-key="contours"${layers.contours ? " checked" : ""}></label>` +
+      `<label class="mlp-row"><span class="mlp-key"><i class="mlp-sym mlp-sym-trail"></i>軌跡トレイル</span><input type="checkbox" data-layer-key="trails"${layers.trails ? " checked" : ""}></label>` +
+      `<label class="mlp-row"><span class="mlp-key"><i class="mlp-sym mlp-sym-camp"></i>BC・水場</span><input type="checkbox" data-layer-key="camps"${layers.camps ? " checked" : ""}></label>` +
+      `<label class="mlp-row"><span class="mlp-key"><i class="mlp-sym mlp-sym-hazard"></i>急登警告</span><input type="checkbox" data-layer-key="hazards"${layers.hazards ? " checked" : ""}></label>` +
+      `<label class="mlp-row"><span class="mlp-key"><i class="mlp-sym mlp-sym-label"></i>詳細ラベル</span><input type="checkbox" data-layer-key="labels"${layers.labels ? " checked" : ""}></label>` +
+    `</div>`;
+  wrap.appendChild(layerHud);
 
   // Compact archival vernier zoom & pin density HUD (bottom-right of 2D plan map)
   const hud = document.createElement("div");
   hud.className = "map-zoom-hud";
   hud.setAttribute("aria-label", "地図ズーム・点表示操作");
   hud.innerHTML =
-    `<button type="button" class="mzh-readout mzh-pin-btn" data-mzh="pins" style="border-left:0;padding:0 7px;white-space:nowrap" title="点の表示数切替（非表示 / 少 / 標準 / 全表示）">点:${getMapPinModeLabel()}</button>` +
+    `<button type="button" class="mzh-readout mzh-pin-btn" data-mzh="pins" style="border-left:0;padding:0 8px;white-space:nowrap" title="点の表示数切替（非表示 / 少 / 標準 / 全表示）">点:${getMapPinModeLabel()}</button>` +
     `<button type="button" class="mzh-btn" data-mzh="out" aria-label="ズームアウト" title="縮小">−</button>` +
     `<button type="button" class="mzh-readout" data-mzh="reset" title="タップで全景リセット">${STATE.mapZoom.toFixed(1)}×</button>` +
     `<button type="button" class="mzh-btn" data-mzh="in" aria-label="ズームイン" title="拡大">＋</button>`;
   wrap.appendChild(hud);
   syncAllMapPinHudButtons();
+  syncAllMapLayerHuds();
 
   const mapEl = $(svgId);
   const tip = targetWrapId === "planSvgWrap" ? $("mapTooltip") : null;
   const readoutEl = hud.querySelector('[data-mzh="reset"]');
+  const layerToggleBtn = layerHud.querySelector("[data-mlh-toggle]");
+  const layerPop = layerHud.querySelector(".map-layer-popover");
   const MIN_Z = 1.0, MAX_Z = 4.5;
+
+  const closeLayerPopover = () => {
+    layerPop?.classList.remove("open");
+    layerToggleBtn?.setAttribute("aria-expanded", "false");
+  };
+  const docCloseHandler = (ev) => {
+    if (!layerHud.contains(ev.target)) closeLayerPopover();
+  };
+  document.addEventListener("pointerdown", docCloseHandler);
+
+  layerHud.addEventListener("pointerdown", e => e.stopPropagation());
+  layerHud.addEventListener("click", e => e.stopPropagation());
+  layerToggleBtn.addEventListener("click", () => {
+    const willOpen = !layerPop.classList.contains("open");
+    layerPop.classList.toggle("open", willOpen);
+    layerToggleBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+  });
+  layerHud.querySelectorAll("input[data-layer-key]").forEach(cb => {
+    cb.addEventListener("change", () => {
+      setMapLayer(cb.dataset.layerKey, cb.checked);
+    });
+  });
 
   const getBounds = (z) => {
     const cw = baseVw / z, ch = baseVh / z;
@@ -571,7 +1159,6 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   const clientToSvg = (clientX, clientY) => {
     const r = mapEl.getBoundingClientRect();
     const c = clampPan(STATE.mapZoom, STATE.mapPanX, STATE.mapPanY);
-    // Account for preserveAspectRatio="xMidYMid meet" letterboxing
     const scale = Math.min(r.width / c.cw, r.height / c.ch);
     const drawW = c.cw * scale, drawH = c.ch * scale;
     const offX = (r.width - drawW) * 0.5, offY = (r.height - drawH) * 0.5;
@@ -581,13 +1168,16 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   };
 
   let lastClusterBucket = Math.round(STATE.mapZoom * 4);
+  let lastLod = initialLod;
+
   const bindPinTooltips = () => {
     if (!tip) return;
     wrap.querySelectorAll("[data-map-work]").forEach(el => {
       const w = getWorkById(el.dataset.mapWork);
       el.addEventListener("pointerenter", () => {
         if (!w) return;
-        tip.innerHTML = `<span><strong>${esc(w.title)}</strong>（${esc(w.status)}）</span><span class="numeral" style="color:var(--gold)">${fmtAlt(w.altitude)}</span>`;
+        const extra = (w.camp && w.camp.active) ? ` · BC${w.camp.spot ? " " + esc(w.camp.spot) : ""}` : (w.nodeRole === "ref" ? " · 水場" : "");
+        tip.innerHTML = `<span><strong>${esc(w.title)}</strong>（${esc(w.status)}${extra}）</span><span class="numeral" style="color:var(--gold)">${fmtAlt(w.altitude)}</span>`;
         tip.classList.add("show");
       });
       el.addEventListener("pointerleave", () => tip.classList.remove("show"));
@@ -602,33 +1192,56 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
       el.addEventListener("pointerleave", () => tip.classList.remove("show"));
     });
   };
-  const refreshPinLayer = () => {
+
+  const refreshDynamicLayers = () => {
+    const curLayers = getMapLayers();
+    const curLod = getPlanLod(STATE.mapZoom);
+    mapEl.setAttribute("data-lod", String(curLod));
+
+    const terrainGroup = $(`${svgId}_terrain`);
+    if (terrainGroup) terrainGroup.style.display = curLayers.contours ? "" : "none";
+
+    const cs = computePlanClusterState(pool, activeWork, STATE.mapZoom);
+    const td = buildPlanTrailData(cs, STATE.mapZoom);
+
+    const trailGroup = $(`${svgId}_trails`);
+    if (trailGroup) trailGroup.innerHTML = td.html;
+
     const pinGroup = $(`${svgId}_pins`);
-    if (pinGroup) {
-      pinGroup.innerHTML = buildPlanPinLayerHtml(pool, activeWork, STATE.mapZoom);
-      bindPinTooltips();
-    }
+    if (pinGroup) pinGroup.innerHTML = buildPlanPinLayerHtml(pool, activeWork, STATE.mapZoom, cs, td.junctionIds);
+
+    const labelGroup = $(`${svgId}_labels`);
+    if (labelGroup) labelGroup.innerHTML = buildPlanLabelLayerHtml(cs, STATE.mapZoom, td.routeLabels);
+
+    bindPinTooltips();
+    syncAllMapLayerHuds();
   };
-  const refreshClusterLayerIfNeeded = () => {
+
+  const refreshLayersIfNeeded = () => {
     const bucket = Math.round(STATE.mapZoom * 4);
-    if (bucket === lastClusterBucket) return;
+    const curLod = getPlanLod(STATE.mapZoom);
+    if (bucket === lastClusterBucket && curLod === lastLod) return;
+    const lodChanged = curLod !== lastLod;
     lastClusterBucket = bucket;
-    if (getMapPinMode() === "std" && STATE.works.length >= 26) {
-      refreshPinLayer();
+    lastLod = curLod;
+    if (lodChanged || (getMapPinMode() === "std" && STATE.works.length >= 26) || curLod === 2) {
+      refreshDynamicLayers();
     }
   };
+
   const applyViewBox = () => {
     const c = clampPan(STATE.mapZoom, STATE.mapPanX, STATE.mapPanY);
     STATE.mapPanX = c.panX;
     STATE.mapPanY = c.panY;
     mapEl.setAttribute("viewBox", `${c.vx.toFixed(2)} ${c.vy.toFixed(2)} ${c.cw.toFixed(2)} ${c.ch.toFixed(2)}`);
     if (readoutEl) readoutEl.textContent = `${STATE.mapZoom.toFixed(1)}×`;
-    refreshClusterLayerIfNeeded();
+    refreshLayersIfNeeded();
   };
 
   const ctrl = {
     svg: mapEl,
     raf: 0,
+    docCloseHandler,
     targetZoom: STATE.mapZoom,
     targetPanX: STATE.mapPanX,
     targetPanY: STATE.mapPanY,
@@ -636,7 +1249,8 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
     velX: 0,
     velY: 0,
     inertiaActive: false,
-    refreshPins: refreshPinLayer,
+    refreshPins: refreshDynamicLayers,
+    refreshLayers: refreshDynamicLayers,
     startLoop() {
       if (this.raf) return;
       let lastT = performance.now();
@@ -724,10 +1338,8 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   };
   PLAN_CONTROLLERS.set(targetWrapId, ctrl);
 
-  // Hover tooltips for pins & clusters (desktop)
   bindPinTooltips();
 
-  // HUD button handlers (stop propagation so map pan never triggers)
   hud.addEventListener("pointerdown", e => e.stopPropagation());
   hud.addEventListener("click", e => {
     e.stopPropagation();
@@ -738,9 +1350,8 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
     else if (act === "reset") ctrl.resetView();
   });
 
-  // Native map-app pointer engine: 1-finger pan + inertia (NO single-finger double-tap zoom), 2-finger pinch-zoom + pan, tap-to-pin
   const pointers = new Map();
-  let gestureMode = "none"; // "single" | "pinch"
+  let gestureMode = "none";
   let downX = 0, downY = 0, downTime = 0, downPinId = "", downClusterIds = "";
   let totalMoved = 0;
   let lastSingleX = 0, lastSingleY = 0, lastMoveTime = 0;
@@ -758,6 +1369,7 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
 
   mapEl.addEventListener("pointerdown", e => {
     if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+    closeLayerPopover();
     ctrl.inertiaActive = false;
     ctrl.animating = false;
     ctrl.velX = 0; ctrl.velY = 0;
@@ -796,11 +1408,9 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
       const r = mapEl.getBoundingClientRect();
       const c = clampPan(STATE.mapZoom, STATE.mapPanX, STATE.mapPanY);
       const scale = Math.min(r.width / c.cw, r.height / c.ch);
-      // Pan by midpoint delta first
       STATE.mapPanX -= (m.midX - prevMidX) / Math.max(0.2, scale);
       STATE.mapPanY -= (m.midY - prevMidY) / Math.max(0.2, scale);
       applyViewBox();
-      // Then anchor-zoom around midpoint
       if (Math.abs(ratio - 1) > 0.002) {
         ctrl.zoomTo(STATE.mapZoom * ratio, m.midX, m.midY, false);
       }
@@ -838,7 +1448,6 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
     try { mapEl.releasePointerCapture(e.pointerId); } catch {}
 
     if (pointers.size === 1) {
-      // Seamless handoff from 2-finger pinch to 1-finger pan (zero jump)
       const rem = Array.from(pointers.values())[0];
       gestureMode = "single";
       lastSingleX = rem.x;
@@ -897,7 +1506,6 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   mapEl.addEventListener("pointerup", endPointer, { passive: true });
   mapEl.addEventListener("pointercancel", endPointer, { passive: true });
 
-  // Cursor-anchored smooth wheel & trackpad-pinch zoom (zero SVG DOM rebuild!)
   mapEl.addEventListener("wheel", e => {
     e.preventDefault();
     const mult = e.ctrlKey ? 0.0085 : 0.0019;
@@ -950,7 +1558,6 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
     dMax += `L${x.toFixed(1)},${altToY(PROFILE_MAX[gx]).toFixed(1)} `;
     dFront += `L${x.toFixed(1)},${altToY(PROFILE_FRONT[gx]).toFixed(1)} `;
   }
-  // Kjerag (Karlan Sanctuary) Easter Egg: Ethereal Iridescent Solar Halo (日暈・ハロ) behind Liakoura summit
   if (STATE.style === "kjerag") {
     const liak = PARNASSUS_PEAKS[0];
     const hx = nxToX(liak.nx), hy = altToY(Math.max(getElevation(liak.nx, liak.ny), 2200)) + 16;
@@ -982,7 +1589,6 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
   svg += `<path d="${dMax}L${R},${B} Z" fill="url(#${svgId}_mtn)" stroke="${STATE.style==="lone-trail"?"#111312":"var(--gold)"}" stroke-width="${STATE.style==="lone-trail"?1.8:1.35}" opacity=".95"/>`;
   svg += `<path d="${dFront}L${R},${B} Z" fill="url(#${svgId}_front)" stroke="var(--ink-soft)" stroke-width="0.9" opacity=".72"/>`;
 
-  // Vertical survey guide lines & short labels for the 6 peaks (with horizontal collision avoidance)
   const peakItems = PARNASSUS_PEAKS.map(p => {
     const sx = nxToX(p.nx);
     const gx = Math.max(0, Math.min(GRID_W, Math.round(((p.nx + 1) * 0.5) * GRID_W)));
@@ -1021,7 +1627,6 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
   svg += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="var(--ink-soft)" stroke-width="1"/></svg>`;
   wrap.innerHTML = svg;
 
-  // Compact vernier pin density HUD on side profile
   const sideHud = document.createElement("div");
   sideHud.className = "map-zoom-hud";
   sideHud.setAttribute("aria-label", "断面図の点表示操作");
