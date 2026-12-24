@@ -69,32 +69,34 @@ function getBirdThemePalette() {
   const isLight = rgbLum(bgRgb) > 0.55;
   const isLone3d = STATE.style === "lone-trail";
 
-  // Carefully balanced alpine lighting palette for both light parchment and obsidian dark themes
-  const hiBaseRgb = isLight ? mixRgb(bgRgb, accentRgb, 0.28) : mixRgb(folioRgb, goldRgb, 0.34);
-  const loBaseRgb = isLight ? mixRgb(bgRgb, inkRgb, 0.08) : mixRgb(bgRgb, folioRgb, 0.72);
-  const shadowRgb = isLight ? mixRgb(bgRgb, inkRgb, 0.32) : mixRgb(bgRgb, [0, 0, 0], 0.56);
-  const sunlitRgb = isLight ? mixRgb(bgRgb, [255, 255, 255], 0.68) : mixRgb(goldRgb, inkRgb, 0.45);
-  const rockRgb = isLone3d
-    ? [38, 42, 40]
-    : (isLight ? mixRgb(inkRgb, accentDeepRgb, 0.36) : mixRgb(folioRgb, inkRgb, 0.22));
+  // USGS / GSI 1:25,000 draped cartographic relief palette (white valleys + flat sage-green slopes + sepia contours)
+  const loBaseRgb = isLight ? mixRgb(bgRgb, [252, 251, 247], 0.60) : mixRgb(bgRgb, folioRgb, 0.48);
   const meadowRgb = isLone3d
-    ? mixRgb(bgRgb, [84, 112, 74], 0.38)
-    : (isLight ? mixRgb(bgRgb, accentRgb, 0.32) : mixRgb(folioRgb, accentRgb, 0.36));
-  const peakSnowRgb = isLight ? mixRgb(bgRgb, [255, 255, 255], 0.84) : mixRgb(goldRgb, [255, 248, 232], 0.56);
-  const rimRgb = isLight ? mixRgb(goldRgb, [255, 255, 255], 0.55) : mixRgb(goldRgb, accentRgb, 0.40);
+    ? mixRgb(bgRgb, [98, 126, 86], 0.38)
+    : (isLight ? mixRgb(bgRgb, [176, 206, 146], 0.72) : mixRgb(bgRgb, [48, 86, 68], 0.56));
+  const hiBaseRgb = isLight ? mixRgb(bgRgb, [196, 214, 164], 0.64) : mixRgb(folioRgb, [78, 108, 88], 0.44);
+  const shadowRgb = isLight ? mixRgb(bgRgb, [126, 140, 114], 0.42) : mixRgb(bgRgb, [6, 10, 14], 0.54);
+  const sunlitRgb = isLight ? mixRgb(bgRgb, [255, 254, 248], 0.62) : mixRgb(goldRgb, inkRgb, 0.28);
+  const rockRgb = isLone3d
+    ? [44, 48, 46]
+    : (isLight ? mixRgb(bgRgb, [168, 158, 142], 0.56) : mixRgb(folioRgb, [104, 114, 118], 0.36));
+  const peakSnowRgb = isLight ? mixRgb(bgRgb, [250, 247, 238], 0.86) : mixRgb(goldRgb, [224, 218, 204], 0.38);
+  const rimRgb = isLight ? mixRgb(bgRgb, [255, 252, 242], 0.58) : mixRgb(goldRgb, accentRgb, 0.30);
 
-  const minorCol = isLone3d ? "rgba(17,19,18,0.40)" : (isLight ? rgbCss(mixRgb(inkRgb, bgRgb, 0.45), 0.32) : rgbCss(parseColorRgb(ruleStrong), 0.36));
-  const majorCol = isLone3d ? "rgba(17,19,18,0.86)" : (isLight ? rgbCss(mixRgb(inkRgb, goldRgb, 0.45), 0.72) : rgbCss(goldRgb, 0.72));
-  const activeRingCol = isLone3d ? "#f29100" : (isLight ? accentDeep : accent);
-  const minorRgb = isLone3d ? [17, 19, 18] : (isLight ? mixRgb(inkRgb, bgRgb, 0.45) : parseColorRgb(ruleStrong, [79, 109, 145]));
-  const majorRgb = isLone3d ? [17, 19, 18] : (isLight ? mixRgb(inkRgb, goldRgb, 0.45) : goldRgb);
-  const activeRingRgb = parseColorRgb(activeRingCol, [242, 145, 0]);
+  const minorRgb = isLone3d ? [17, 19, 18] : (isLight ? [146, 114, 76] : mixRgb(goldRgb, folioRgb, 0.46));
+  const majorRgb = isLone3d ? [17, 19, 18] : (isLight ? [112, 82, 48] : mixRgb(goldRgb, [236, 214, 168], 0.35));
+  const activeRingRgb = isLone3d ? [242, 145, 0] : (isLight ? [132, 84, 52] : [206, 174, 110]);
+  const minorCol = rgbCss(minorRgb, isLight ? 0.38 : 0.30);
+  const majorCol = rgbCss(majorRgb, isLight ? 0.72 : 0.64);
+  const activeRingCol = rgbCss(activeRingRgb, 0.88);
+  const trailCol = isLone3d ? "#111312" : (isLight ? "#C44B37" : "#DE6F58");
+  const streamCol = isLight ? "#4B8DB8" : "#5DAAD4";
 
   BIRD_THEME_CACHE = {
     mapBg, folio, ruleStrong, gold, accent, accentDeep, seal, ink,
     bgRgb, folioRgb, inkRgb, goldRgb, accentRgb, isLight, isLone3d,
     hiBaseRgb, loBaseRgb, shadowRgb, sunlitRgb, rockRgb, meadowRgb, peakSnowRgb, rimRgb,
-    minorCol, majorCol, activeRingCol, minorRgb, majorRgb, activeRingRgb
+    minorCol, majorCol, activeRingCol, minorRgb, majorRgb, activeRingRgb, trailCol, streamCol
   };
   return BIRD_THEME_CACHE;
 }
@@ -367,54 +369,51 @@ void main() {
   float ao = vShade.x;
   float sunVis = vShade.y;
 
-  // Everest-style high-contrast Slope x Elevation material stratification
+  // USGS / GSI 1:25,000 cartographic relief stratification:
+  // White valley floors & flat plains -> flat sage-green forested mountain slopes -> subtle limestone scree on steep high ridges
   float elevT = clamp(h / 2457.0, 0.0, 1.0);
   float slope = clamp(1.0 - N.z, 0.0, 1.0);
-  // Subtle diagonal rock strata lines on exposed cliffs
-  float strata = 0.5 + 0.5 * sin(h * 0.045 + vUv.x * 22.0 + g0 * 3.2);
-  vec3 cliffRock = mix(uRockCol * 0.76, uRockCol * 1.12, strata * 0.65 + g0 * 0.35);
+  float woodMask = smoothstep(0.06, 0.22, elevT + slope * 0.24) * (1.0 - smoothstep(0.76, 0.94, elevT));
+  vec3 matCol = mix(uLoCol, uMeadowCol, woodMask * 0.92);
+  matCol = mix(matCol, uHiCol, smoothstep(0.46, 0.86, elevT) * 0.62);
 
-  vec3 matCol = mix(uLoCol, uMeadowCol, smoothstep(0.03, 0.34, elevT) * (1.0 - smoothstep(0.42, 0.74, elevT)));
-  matCol = mix(matCol, uHiCol, smoothstep(0.22, 0.76, elevT));
+  // Subtle pale limestone scree only on genuinely steep high rock faces
+  float rockMask = smoothstep(0.24, 0.48, slope + (g0 - 0.5) * 0.10) * smoothstep(0.32, 0.70, elevT);
+  matCol = mix(matCol, uRockCol, rockMask * 0.48);
 
-  // Exposed steep slate/granite faces break sharply through snowpack
-  float rockMask = smoothstep(0.11, 0.36, slope + (g0 - 0.5) * 0.14) * smoothstep(0.05, 0.20, elevT);
-  matCol = mix(matCol, cliffRock, rockMask * 0.84);
+  // Clean pale limestone crest highlight near the highest summits (no harsh snowcap blobs)
+  float crestMask = smoothstep(0.76, 0.96, elevT) * (1.0 - smoothstep(0.26, 0.50, slope));
+  matCol = mix(matCol, uSnowCol, crestMask * (uIsLight > 0.5 ? 0.54 : 0.34));
+  matCol *= (0.96 + 0.08 * g0);
 
-  // Crisp alpine snow accumulation on ledges, sunlit ridges & high cirques
-  float snowLine = smoothstep(0.24, 0.62, elevT + (g0 - 0.45) * 0.18);
-  float snowSlope = 1.0 - smoothstep(0.18, 0.44, slope - (g0 - 0.5) * 0.16);
-  float snowMask = snowLine * snowSlope;
-  matCol = mix(matCol, uSnowCol, snowMask * (uIsLight > 0.5 ? 0.82 : 0.62));
-  matCol *= (0.92 + 0.16 * g0);
-
-  // High-impact Alpine 3-point lighting: crisp sun + cool sky ambient in shadow troughs + ridge rim
+  // Gentle, clean cartographic hillshade so V-valleys and ridges read crisply without muddy dark shadows
   float hemi = 0.5 + 0.5 * N.z;
-  float lit = clamp((ndl * sunVis * 0.90 + hemi * 0.18) * (0.28 + 0.72 * ao), 0.0, 1.22);
-  vec3 deepShadow = mix(uShadowCol * 0.58 + matCol * 0.42, uShadowCol * 0.82 + uRimCol * 0.18, snowMask * 0.45);
-  vec3 col = mix(deepShadow, matCol, smoothstep(0.05, 0.52, lit));
-  col = mix(col, uSunCol, smoothstep(0.52, 1.06, lit) * (uIsLight > 0.5 ? (0.46 + snowMask * 0.24) : 0.42));
+  float lit = clamp((ndl * sunVis * 0.68 + hemi * 0.38) * (0.58 + 0.42 * ao), 0.0, 1.15);
+  vec3 softShadow = mix(uShadowCol * 0.36 + matCol * 0.64, matCol, 0.32);
+  vec3 col = mix(softShadow, matCol, smoothstep(0.18, 0.64, lit));
+  col = mix(col, uSunCol, smoothstep(0.64, 1.08, lit) * (uIsLight > 0.5 ? 0.26 : 0.22));
 
-  float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 2.4) * smoothstep(0.14, 0.88, elevT) * (0.42 + 0.58 * sunVis);
-  col = mix(col, uRimCol, rim * (uIsLight > 0.5 ? 0.26 : 0.38));
+  float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 2.6) * smoothstep(0.22, 0.92, elevT) * (0.45 + 0.55 * sunVis);
+  col = mix(col, uRimCol, rim * (uIsLight > 0.5 ? 0.14 : 0.22));
 
-  // Crisp anti-aliased draped contour lines
+  // Crisp anti-aliased draped USGS contours (100m fine minor + 500m index) & delicate dashed active altitude line
   if (uShowContours > 0.5) {
     float fw = ${fwExpr};
     if (uLod < 0.5) {
-      float cMin = abs(fract(h / 250.0 + 0.5) - 0.5) * 250.0;
-      float aMin = 1.0 - smoothstep(fw * 0.40, fw * 1.25, cMin);
-      col = mix(col, uMinorCol, aMin * (uIsLight > 0.5 ? 0.22 : 0.24));
+      float cMin = abs(fract(h / 100.0 + 0.5) - 0.5) * 100.0;
+      float aMin = 1.0 - smoothstep(fw * 0.34, fw * 1.10, cMin);
+      col = mix(col, uMinorCol, aMin * (uIsLight > 0.5 ? 0.34 : 0.28));
     }
     float cMaj = abs(fract(h / 500.0 + 0.5) - 0.5) * 500.0;
-    float aMaj = 1.0 - smoothstep(fw * 0.55, fw * 1.55, cMaj);
-    col = mix(col, uMajorCol, aMaj * (uIsLight > 0.5 ? 0.56 : 0.60));
+    float aMaj = 1.0 - smoothstep(fw * 0.46, fw * 1.38, cMaj);
+    col = mix(col, uMajorCol, aMaj * (uIsLight > 0.5 ? 0.68 : 0.62));
     if (uSnapAlt >= 150.0) {
       float dAct = abs(h - uSnapAlt);
-      float aGlow = 1.0 - smoothstep(fw * 1.0, fw * 4.5, dAct);
-      float aAct = 1.0 - smoothstep(fw * 0.85, fw * 2.1, dAct);
-      col = mix(col, uActiveCol, aGlow * 0.26);
-      col = mix(col, uActiveCol, aAct * 0.94);
+      float aBand = 1.0 - smoothstep(fw * 0.8, fw * 5.2, dAct);
+      float dash = smoothstep(-0.15, 0.15, sin((vUv.x * 78.0 + vUv.y * 62.0)));
+      float aAct = (1.0 - smoothstep(fw * 0.45, fw * 1.35, dAct)) * dash;
+      col = mix(col, uActiveCol, aBand * 0.12);
+      col = mix(col, uActiveCol, aAct * 0.78);
     }
   }
 
@@ -1222,7 +1221,7 @@ function drawBird3dCanvas(ctrl) {
         ctrl.glCanvas.style.background = buildKjeragSkyBackdropCss(kjeragHalo.hx, kjeragHalo.hy, kjeragHalo.hr, mapBg, bgRgb, pal.accentRgb);
       } else {
         ctrl.glCanvas.style.background = isLight
-          ? `linear-gradient(180deg, ${rgbCss(mixRgb(bgRgb, pal.accentRgb, 0.16), 1)} 0%, ${mapBg} 56%, ${mapBg} 100%)`
+          ? `linear-gradient(180deg, ${rgbCss(mixRgb(bgRgb, pal.loBaseRgb, 0.45), 1)} 0%, ${mapBg} 52%, ${mapBg} 100%)`
           : `linear-gradient(180deg, ${rgbCss(mixRgb(bgRgb, pal.folioRgb, 0.65), 1)} 0%, ${mapBg} 54%, ${mapBg} 100%)`;
       }
     }
@@ -1313,6 +1312,104 @@ function drawBird3dCanvas(ctrl) {
     } else {
       for (let i = iStart; i !== iEnd; i += iStep) for (let j = jStart; j !== jEnd; j += jStep) renderCell(i, j);
     }
+  }
+
+  // LAYER 1.5: Draped USGS valley streams & real A* mountain trails hugging the 3D Mount Parnassus surface
+  const showStreams3d = !STATE.mapLayers || STATE.mapLayers.streams !== false;
+  if (showStreams3d && typeof PLAN_STREAMS !== "undefined" && Array.isArray(PLAN_STREAMS) && typeof mapToNorm === "function") {
+    ctx.save();
+    ctx.strokeStyle = pal.streamCol || "#4B8DB8";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let si = 0; si < PLAN_STREAMS.length; si++) {
+      const st = PLAN_STREAMS[si];
+      if (!st || !st.pts || st.pts.length < 5) continue;
+      if (lod && (st.order || 1) < 1.8) continue;
+      const isMain = (st.order || 1) >= 1.8;
+      ctx.lineWidth = isMain ? (isCompact ? 1.1 : 1.35) : (isCompact ? 0.7 : 0.85);
+      ctx.globalAlpha = isMain ? (isLight ? 0.72 : 0.64) : (isLight ? 0.44 : 0.38);
+      ctx.beginPath();
+      let penDown = false;
+      const step = lod ? 2 : 1;
+      for (let k = 0; k < st.pts.length; k += step) {
+        const pt = st.pts[k];
+        const { nx: snx, ny: sny } = mapToNorm(pt.x != null ? pt.x : pt[0], pt.y != null ? pt.y : pt[1]);
+        if (Math.abs(snx) > 0.96 || Math.abs(sny) > 0.96) { penDown = false; continue; }
+        const salt = getBirdSurfaceAlt(snx, sny);
+        if (salt < 105) { penDown = false; continue; }
+        if (isBirdPinOccluded(snx, sny, salt + 20, sinY, cosY, tanP)) { penDown = false; continue; }
+        const p3 = proj(snx, sny, salt + 10);
+        if (!penDown) { ctx.moveTo(p3.x, p3.y); penDown = true; }
+        else ctx.lineTo(p3.x, p3.y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  const showTrails3d = !STATE.mapLayers || STATE.mapLayers.trails !== false;
+  if (showTrails3d && typeof buildRationalTrails === "function" && typeof mapToNorm === "function" && STATE.works.length > 1) {
+    const tSig = (typeof PLAN_VERSION !== "undefined" ? PLAN_VERSION : 0) + ":" + STATE.works.length + ":" + (STATE.works[0]?.id || "");
+    if (!drawBird3dCanvas._trailCache || drawBird3dCanvas._trailCache.sig !== tSig) {
+      const td3d = buildRationalTrails(STATE.works || [], STATE.questions || [], { ridgeFocus: STATE.ridgeFocus || '' });
+      drawBird3dCanvas._trailCache = { sig: tSig, segs: Array.isArray(td3d?.segments) ? td3d.segments : [] };
+    }
+    const segs3d = drawBird3dCanvas._trailCache.segs || [];
+    const focusRidge3d = STATE.ridgeFocus || "";
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let ti = 0; ti < segs3d.length; ti++) {
+      const seg = segs3d[ti];
+      if (!seg || !seg.pts || seg.pts.length < 2) continue;
+      const dimmed = focusRidge3d && seg.domain !== focusRidge3d && !seg.isSaddle;
+      if (lod && dimmed) continue;
+      const step = lod ? 3 : 2;
+      const runPts = [];
+      let curRun = [];
+      for (let k = 0; k < seg.pts.length; k += step) {
+        const pt = seg.pts[k];
+        const { nx: tnx, ny: tny } = mapToNorm(pt.x != null ? pt.x : pt[0], pt.y != null ? pt.y : pt[1]);
+        if (Math.abs(tnx) > 0.95 || Math.abs(tny) > 0.95) {
+          if (curRun.length >= 2) runPts.push(curRun);
+          curRun = [];
+          continue;
+        }
+        const talt = getBirdSurfaceAlt(tnx, tny);
+        if (talt < 105 || isBirdPinOccluded(tnx, tny, talt + 24, sinY, cosY, tanP)) {
+          if (curRun.length >= 2) runPts.push(curRun);
+          curRun = [];
+          continue;
+        }
+        curRun.push(proj(tnx, tny, talt + 14));
+      }
+      if (curRun.length >= 2) runPts.push(curRun);
+      if (!runPts.length) continue;
+
+      const drawRuns = () => {
+        ctx.beginPath();
+        for (let r = 0; r < runPts.length; r++) {
+          const run = runPts[r];
+          ctx.moveTo(run[0].x, run[0].y);
+          for (let j = 1; j < run.length; j++) ctx.lineTo(run[j].x, run[j].y);
+        }
+        ctx.stroke();
+      };
+      // Paper casing for crisp separation over contours
+      ctx.setLineDash([]);
+      ctx.strokeStyle = mapBg;
+      ctx.lineWidth = seg.isSaddle ? 2.0 : 2.3;
+      ctx.globalAlpha = dimmed ? 0.16 : 0.68;
+      drawRuns();
+      // Vermilion dashed mountain trail
+      ctx.setLineDash(seg.isSaddle ? [2.6, 2.6] : [4.2, 2.8]);
+      ctx.strokeStyle = pal.trailCol || "#C44B37";
+      ctx.lineWidth = seg.isSaddle ? 0.85 : 1.05;
+      ctx.globalAlpha = dimmed ? 0.22 : (isLight ? 0.86 : 0.82);
+      drawRuns();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   // LAYER 2 & 3: Book pins completely decoupled from terrain cells (respecting Pin Display Mode)

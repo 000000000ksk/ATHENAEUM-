@@ -3,7 +3,7 @@
  * @role ATHENAEUM フラット配置マルチファイル対応 Service Worker（GitHub Pages サブパス対応・更新通知連携）
  * @maintenance CSS/JSファイルを追加・削除・更新したら必ず CACHE_NAME の版番号と PRECACHE_URLS を同時更新すること
  */
-const CACHE_NAME = "athenaeum-split-v54";
+const CACHE_NAME = "athenaeum-split-v55";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
