@@ -262,6 +262,50 @@ function renderRevisitBox() {
   });
 }
 
+
+/* === v59: LIGHTWEIGHT 60FPS ALTITUDE DIFFERENTIAL UPDATE === */
+let _porticusHeavyDebouncer = null;
+function _getPorticusHeavyDebouncer() {
+  if (!_porticusHeavyDebouncer) {
+    _porticusHeavyDebouncer = typeof createRafDebouncer === "function"
+      ? createRafDebouncer(() => { renderPorticus(); }, 120)
+      : { schedule: () => renderPorticus(), flush: () => renderPorticus(), cancel: () => {} };
+  }
+  return _porticusHeavyDebouncer;
+}
+function flushPorticusHeavyUpdate() {
+  if (_porticusHeavyDebouncer) _porticusHeavyDebouncer.flush();
+}
+function updatePorticusAltitudeFast() {
+  if ($("altReadout")) $("altReadout").textContent = STATE.bandTol >= 9000 ? "全標高" : fmtAlt(STATE.altitude);
+  if (typeof updateAltimetrumFast === "function") updateAltimetrumFast();
+  else if (typeof renderAltimetrum === "function") renderAltimetrum();
+
+  const pool = getBandPool();
+  if (STATE.porticusIndex >= pool.length) STATE.porticusIndex = 0;
+  if (STATE.porticusIndex < 0) STATE.porticusIndex = Math.max(0, pool.length - 1);
+  const w = pool[STATE.porticusIndex];
+
+  if ($("planCount")) $("planCount").textContent = `${pool.length} 件`;
+  if ($("bandStripCount")) $("bandStripCount").textContent = `${pool.length} 件`;
+  if ($("sideFocusLabel")) $("sideFocusLabel").textContent = w ? `${w.title}（${fmtAlt(w.altitude)}）` : "—";
+  if ($("traversePos")) $("traversePos").textContent = `FOLIO ${toRoman(STATE.porticusIndex + 1)} / ${toRoman(Math.max(1, pool.length))}`;
+
+  if (STATE.mapMode !== "folded") {
+    if ((STATE.mapMode === "both" || STATE.mapMode === "plan") && typeof PLAN_CONTROLLERS !== "undefined") {
+      PLAN_CONTROLLERS.forEach(c => {
+        c.pool = pool;
+        c.activeWork = w || null;
+        if (c.scheduleDraw) c.scheduleDraw(false);
+      });
+    }
+    if ((STATE.mapMode === "both" || STATE.mapMode === "side") && typeof renderSideProfile === "function") {
+      renderSideProfile(pool, w, "sideSvgWrap", "sideProfileSvg", { fast: true });
+    }
+  }
+  _getPorticusHeavyDebouncer().schedule();
+}
+
 function renderPorticus() {
   $("altBandTol").value = String(STATE.bandTol);
   $("altReadout").textContent = STATE.bandTol >= 9000 ? "全標高" : fmtAlt(STATE.altitude);

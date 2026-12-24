@@ -205,3 +205,160 @@ async function deleteQuestion(qid) {
   saveLS();
 }
 
+/* === v59: FAST ALTITUDE DEBOUNCER & ALONG-TRAIL ELEVATION PROFILE === */
+function createRafDebouncer(fn, delayMs = 120) {
+  let tid = 0, raf = 0;
+  return {
+    schedule() {
+      if (tid) clearTimeout(tid);
+      tid = setTimeout(() => {
+        tid = 0;
+        if (raf) cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(() => { raf = 0; fn(); });
+      }, delayMs);
+    },
+    flush() {
+      if (tid) { clearTimeout(tid); tid = 0; }
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      fn();
+    },
+    cancel() {
+      if (tid) { clearTimeout(tid); tid = 0; }
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    }
+  };
+}
+
+function computeTrailElevationProfile(works, questions, opts = {}) {
+  const list = Array.isArray(works) ? works : [];
+  const qList = Array.isArray(questions) ? questions : [];
+  const focusDomain = opts.ridgeFocus || (opts.activeWork && opts.activeWork.domain) || "";
+  const trailData = typeof buildRationalTrails === "function"
+    ? buildRationalTrails(list, qList, { ridgeFocus: opts.ridgeFocus || "" })
+    : { segments: [], junctions: [], symbols: [] };
+
+  let segs = (trailData.segments || []).filter(s => s && Array.isArray(s.pts) && s.pts.length >= 2);
+  if (focusDomain) {
+    const domSegs = segs.filter(s => s.domain === focusDomain || s.domainB === focusDomain);
+    if (domSegs.length) segs = domSegs;
+  }
+  segs = segs.slice().sort((a, b) =>
+    Math.min(Number(a.from?.altitude) || 0, Number(a.to?.altitude) || 0) -
+    Math.min(Number(b.from?.altitude) || 0, Number(b.to?.altitude) || 0)
+  ).slice(0, 10);
+
+  const sampleEl = typeof samplePlanElevation === "function"
+    ? (x, y) => samplePlanElevation(x, y)
+    : (x, y) => 600;
+
+  const samples = [];
+  const nodes = [];
+  const hazards = [];
+  const seenWorkIds = new Set();
+  const KM_PER_PX = 0.016; // Parnassus map scale (~14km across full width)
+  let cumDist = 0, totalGain = 0, totalLoss = 0, maxGradePct = 0;
+  let maxAltM = 0, minAltM = 3000;
+
+  const pushSample = (x, y, altOverride, isDetour) => {
+    const alt = Math.max(0, Math.min(2650, Number.isFinite(altOverride) ? altOverride : sampleEl(x, y)));
+    if (samples.length) {
+      const prev = samples[samples.length - 1];
+      const dPx = Math.hypot(x - prev.x, y - prev.y);
+      const dKm = dPx * KM_PER_PX;
+      if (dKm < 0.01) return;
+      cumDist += dKm;
+      const da = alt - prev.alt;
+      if (da > 0) totalGain += da; else totalLoss += -da;
+      if (dKm >= 0.04) {
+        const grade = Math.abs(da) / (dKm * 1000) * 100;
+        if (grade > maxGradePct && grade < 140) maxGradePct = grade;
+      }
+    }
+    if (alt > maxAltM) maxAltM = alt;
+    if (alt < minAltM) minAltM = alt;
+    samples.push({ distKm: cumDist, alt, x, y, isDetour: Boolean(isDetour) });
+  };
+
+  if (segs.length) {
+    for (let sIdx = 0; sIdx < segs.length; sIdx++) {
+      const seg = segs[sIdx];
+      const pts = seg.pts;
+      if (sIdx > 0 && samples.length) {
+        // Gentle bridge gap between disconnected trail segments
+        cumDist += 0.25;
+      }
+      const startDist = cumDist;
+      const step = Math.max(1, Math.floor(pts.length / 22));
+      for (let k = 0; k < pts.length; k += step) {
+        const p = pts[k];
+        pushSample(p.x, p.y, p.alt, seg.isDetour);
+      }
+      const last = pts[pts.length - 1];
+      pushSample(last.x, last.y, last.alt, seg.isDetour);
+      const endDist = cumDist;
+
+      if (seg.isSteep) {
+        const midPt = pts[Math.floor(pts.length * 0.5)];
+        hazards.push({
+          distKm: (startDist + endDist) * 0.5,
+          alt: Number.isFinite(midPt.alt) ? midPt.alt : sampleEl(midPt.x, midPt.y),
+          dAlt: seg.dAlt || 0,
+          label: "急登"
+        });
+      }
+      for (const [wObj, dAt] of [[seg.from, startDist], [seg.to, endDist]]) {
+        if (!wObj || !wObj.id || seenWorkIds.has(wObj.id)) continue;
+        seenWorkIds.add(wObj.id);
+        nodes.push({
+          work: wObj,
+          distKm: dAt,
+          alt: Math.max(40, Math.min(2550, Number(wObj.altitude) || sampleEl(wObj.x || 0, wObj.y || 0))),
+          isBc: Boolean(wObj.camp && wObj.camp.active),
+          bcSpot: String(wObj.camp?.spot || "").trim(),
+          isRef: wObj.nodeRole === "ref",
+          isDetour: Boolean(wObj.detourOf)
+        });
+      }
+    }
+  } else {
+    // Fallback when fewer than 2 connected works exist: plot works sorted by altitude
+    const sorted = (focusDomain ? list.filter(w => w.domain === focusDomain) : list)
+      .slice()
+      .sort((a, b) => (Number(a.altitude) || 0) - (Number(b.altitude) || 0));
+    sorted.forEach((w, idx) => {
+      const alt = Math.max(40, Math.min(2550, Number(w.altitude) || 500));
+      const d = idx * 1.1;
+      cumDist = d;
+      if (idx > 0) {
+        const da = alt - samples[samples.length - 1].alt;
+        if (da > 0) totalGain += da; else totalLoss += -da;
+      }
+      if (alt > maxAltM) maxAltM = alt;
+      if (alt < minAltM) minAltM = alt;
+      samples.push({ distKm: d, alt, x: w.x || 0, y: w.y || 0, isDetour: Boolean(w.detourOf) });
+      nodes.push({
+        work: w, distKm: d, alt,
+        isBc: Boolean(w.camp && w.camp.active),
+        bcSpot: String(w.camp?.spot || "").trim(),
+        isRef: w.nodeRole === "ref",
+        isDetour: Boolean(w.detourOf)
+      });
+    });
+  }
+
+  const pk = focusDomain && typeof PARNASSUS_PEAKS !== "undefined"
+    ? PARNASSUS_PEAKS.find(p => p.id === focusDomain)
+    : null;
+  return {
+    samples,
+    nodes,
+    hazards,
+    totalDistKm: Math.max(0.5, Math.round(cumDist * 10) / 10),
+    totalGainM: Math.round(totalGain),
+    totalLossM: Math.round(totalLoss),
+    maxAltM: maxAltM > 0 ? Math.round(maxAltM) : 2457,
+    minAltM: minAltM < 3000 ? Math.round(minAltM) : 0,
+    maxGradePct: Math.round(maxGradePct),
+    routeLabel: pk ? `${pk.short || pk.name} 縦走ルート` : "パルナッソス主幹ルート"
+  };
+}

@@ -198,14 +198,18 @@ function toggleQuietStudy() {
   if (STATE.room === "porticus") renderPorticus();
   toast(STATE.quietStudy ? "素描モード（装飾を抑えた集中表示）にしました" : "彩飾表示へ戻しました");
 }
-function setAltitude(newAlt, resetIdx = true) {
+function setAltitude(newAlt, resetIdx = true, opts = {}) {
   const snapped = Math.max(50, Math.min(2450, Math.round(newAlt / 50) * 50));
   if (snapped === STATE.altitude && !resetIdx) return;
   const changed = snapped !== STATE.altitude;
   STATE.altitude = snapped;
   document.documentElement.style.setProperty("--astro-deg", `${((STATE.altitude / 2450) * 180).toFixed(1)}deg`);
   if (resetIdx) STATE.porticusIndex = 0;
-  renderPorticus();
+  if (opts && opts.fast && typeof updatePorticusAltitudeFast === "function") {
+    updatePorticusAltitudeFast();
+  } else {
+    renderPorticus();
+  }
   if (changed && STATE.arch === "swiss-industrial") {
     const ar = $("altReadout");
     if (ar) { ar.classList.remove("is-rolling"); void ar.offsetWidth; ar.classList.add("is-rolling"); }
@@ -278,11 +282,12 @@ function renderAltimetrum() {
   svg += `</svg>`;
   $("altimetrumSvgWrap").innerHTML = svg;
   const el = $("altRulerSvg"); let drag = false, cachedRect = null;
-  const pick = cx => { const r = cachedRect || el.getBoundingClientRect(); setAltitude(minA + Math.max(0, Math.min(1, (cx-r.left-(padL/W)*r.width)/(((W-padL-padR)/W)*r.width)))*(maxA-minA), true); };
-  el.addEventListener("pointerdown", e => { drag=true; cachedRect = el.getBoundingClientRect(); try{el.setPointerCapture(e.pointerId);}catch{} pick(e.clientX); });
-  el.addEventListener("pointermove", e => { if (drag) pick(e.clientX); }, { passive: true });
-  el.addEventListener("pointerup", () => { drag=false; cachedRect = null; }, { passive: true });
-  el.addEventListener("pointercancel", () => { drag=false; cachedRect = null; }, { passive: true });
+  const pick = (cx, fast = true) => { const r = cachedRect || el.getBoundingClientRect(); setAltitude(minA + Math.max(0, Math.min(1, (cx-r.left-(padL/W)*r.width)/(((W-padL-padR)/W)*r.width)))*(maxA-minA), true, { fast }); };
+  el.addEventListener("pointerdown", e => { drag=true; cachedRect = el.getBoundingClientRect(); try{el.setPointerCapture(e.pointerId);}catch{} pick(e.clientX, true); });
+  el.addEventListener("pointermove", e => { if (drag) pick(e.clientX, true); }, { passive: true });
+  const endDrag = () => { if (!drag) return; drag=false; cachedRect = null; if (typeof flushPorticusHeavyUpdate === "function") flushPorticusHeavyUpdate(); };
+  el.addEventListener("pointerup", endDrag, { passive: true });
+  el.addEventListener("pointercancel", endDrag, { passive: true });
 }
 
 /* Feature 3: Status-Differentiated Map Dots (SVG helper used by Side Profile) */
@@ -1891,12 +1896,41 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", canvasId 
 }
 
 /* === SIDE PROFILE (Phase 1 preserves existing SVG cleanly; Phase 2 upgrades to Canvas + Route Profile) === */
-function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId = "sideProfileSvg") {
+function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId = "sideProfileSvg", opts = {}) {
   const wrap = $(targetWrapId); if (!wrap) return;
   wrap.style.position = "relative";
   const W = 520, H = 360, L = 54, R = W - 46, T = 24, B = H - 34, maxAlt = 2780;
   const altToY = a => B - (Math.max(0, Math.min(maxAlt, a)) / maxAlt) * (B - T);
   const nxToX = nx => L + ((nx + 1) * 0.5) * (R - L);
+
+  // v59 Fast 60fps Altitude-Only DOM Diff Path (zero SVG teardown while dragging!)
+  if (opts && opts.fast) {
+    const existingSvg = $(svgId);
+    const lineEl = existingSvg && $(`${svgId}_altLine`);
+    if (lineEl) {
+      const yD = altToY(STATE.altitude);
+      lineEl.setAttribute("y1", yD.toFixed(1));
+      lineEl.setAttribute("y2", yD.toFixed(1));
+      const bRect = $(`${svgId}_altBadgeRect`);
+      const bTxt = $(`${svgId}_altBadgeText`);
+      if (bRect) bRect.setAttribute("y", (yD - 7).toFixed(1));
+      if (bTxt) { bTxt.setAttribute("y", (yD + 3).toFixed(1)); bTxt.textContent = `${STATE.altitude}m`; }
+      const bandEl = $(`${svgId}_altBand`);
+      if (bandEl) {
+        if (STATE.bandTol < 9000) {
+          const yH = altToY(Math.min(maxAlt, STATE.altitude + STATE.bandTol));
+          const yL = altToY(Math.max(0, STATE.altitude - STATE.bandTol));
+          bandEl.setAttribute("y", yH.toFixed(1));
+          bandEl.setAttribute("height", Math.max(4, yL - yH).toFixed(1));
+          bandEl.style.display = "";
+        } else {
+          bandEl.style.display = "none";
+        }
+      }
+      return;
+    }
+  }
+  const sideMode = STATE.sideProfileMode === "trail" ? "trail" : "panoramic";
 
   const cs = getComputedStyle(document.body);
   const C = k => cs.getPropertyValue(k).trim();
@@ -1934,6 +1968,142 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
   const actLineCol = isLone ? "#f29100" : (isLight ? "#7A5234" : "#C9A86A");
   const actBandCol = isLight ? "rgba(156,122,60,0.09)" : "rgba(201,168,106,0.11)";
   const haloStyle = 'paint-order:stroke;stroke:var(--map-bg);stroke-width:3.2px;stroke-linejoin:round';
+
+  // v59 Mode: Along-Trail Elevation Profile (累積獲得標高・勾配・BC/水場/急登マーカー)
+  if (sideMode === "trail" && typeof computeTrailElevationProfile === "function") {
+    const prof = computeTrailElevationProfile(STATE.works || [], STATE.questions || [], {
+      ridgeFocus: STATE.ridgeFocus || "",
+      activeWork
+    });
+    const maxD = Math.max(0.5, prof.totalDistKm || 1);
+    const distToX = d => L + (Math.max(0, Math.min(maxD, d)) / maxD) * (R - L);
+
+    let areaD = `M${L.toFixed(1)},${B.toFixed(1)} `;
+    let crestD = "";
+    prof.samples.forEach((pt, idx) => {
+      const px = distToX(pt.distKm).toFixed(1), py = altToY(pt.alt).toFixed(1);
+      areaD += `L${px},${py} `;
+      crestD += `${idx === 0 ? "M" : "L"}${px},${py} `;
+    });
+    areaD += `L${R.toFixed(1)},${B.toFixed(1)} Z`;
+
+    let tsvg = `<svg class="map-svg side-svg" id="${svgId}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <clipPath id="${svgId}_clipTrail"><path d="${areaD}"/></clipPath>
+        <linearGradient id="${svgId}_trailFill" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="${midFill}"/>
+          <stop offset="65%" stop-color="${midFill}"/>
+          <stop offset="82%" stop-color="${subAlpineFill}"/>
+          <stop offset="100%" stop-color="${crestFill}"/>
+        </linearGradient>
+      </defs>
+      <rect x="${L}" y="${T}" width="${R - L}" height="${B - T}" fill="${mapBg}"/>`;
+
+    // Horizontal elevation grid
+    for (let alt = 0; alt <= 2500; alt += 250) {
+      const y = altToY(alt);
+      const isMaj = alt % 500 === 0;
+      tsvg += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${R}" y2="${y.toFixed(1)}" stroke="${gridCol}" stroke-width="${isMaj ? 0.65 : 0.4}" ${isMaj ? "" : 'stroke-dasharray="2.5,3.5"'}/>`;
+      if (isMaj) tsvg += `<text x="${L - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="var(--ink-soft)" font-size="8.6" font-family="var(--font-mono)">${alt}m</text>`;
+    }
+    // Vertical distance grid
+    const dStep = maxD <= 4 ? 1 : maxD <= 10 ? 2 : 3;
+    for (let dk = 0; dk <= maxD + 0.01; dk += dStep) {
+      const x = distToX(dk);
+      tsvg += `<line x1="${x.toFixed(1)}" y1="${T}" x2="${x.toFixed(1)}" y2="${B}" stroke="${gridCol}" stroke-width="0.5"/>`;
+      tsvg += `<text x="${x.toFixed(1)}" y="${(B + 14).toFixed(1)}" text-anchor="middle" fill="var(--ink-soft)" font-size="8.0" font-family="var(--font-mono)">${dk.toFixed(0)}km</text>`;
+    }
+
+    // Terrain area + clipped 100m/500m contour lines
+    if (prof.samples.length >= 2) {
+      tsvg += `<path d="${areaD}" fill="url(#${svgId}_trailFill)"/>`;
+      tsvg += `<g clip-path="url(#${svgId}_clipTrail)" pointer-events="none">`;
+      for (let alt = 100; alt <= 2400; alt += 100) {
+        const y = altToY(alt), is500 = alt % 500 === 0;
+        tsvg += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${R}" y2="${y.toFixed(1)}" stroke="${is500 ? contourMajor : contourMinor}" stroke-width="${is500 ? 0.8 : 0.42}"/>`;
+      }
+      tsvg += `</g>`;
+      // Trail crest line (paper casing + vermilion trail stroke)
+      tsvg += `<path d="${crestD}" fill="none" stroke="${mapBg}" stroke-width="3.0" stroke-linejoin="round" pointer-events="none"/>`;
+      tsvg += `<path d="${crestD}" fill="none" stroke="${trailCol}" stroke-width="1.45" stroke-linejoin="round" pointer-events="none"/>`;
+    }
+
+    // Active altitude band & line (fast-update IDs)
+    const yH0 = STATE.bandTol < 9000 ? altToY(Math.min(maxAlt, STATE.altitude + STATE.bandTol)) : T;
+    const yL0 = STATE.bandTol < 9000 ? altToY(Math.max(0, STATE.altitude - STATE.bandTol)) : B;
+    tsvg += `<rect id="${svgId}_altBand" x="${L}" y="${yH0.toFixed(1)}" width="${R - L}" height="${Math.max(4, yL0 - yH0).toFixed(1)}" fill="${actBandCol}" style="${STATE.bandTol < 9000 ? "" : "display:none"}" pointer-events="none"/>`;
+    const yD = altToY(STATE.altitude);
+    tsvg += `<line id="${svgId}_altLine" x1="${L}" y1="${yD.toFixed(1)}" x2="${R}" y2="${yD.toFixed(1)}" stroke="${actLineCol}" stroke-width="1.15" stroke-dasharray="6,4" opacity="0.92" pointer-events="none"/>`;
+    tsvg += `<rect id="${svgId}_altBadgeRect" x="${(R + 3).toFixed(1)}" y="${(yD - 7).toFixed(1)}" width="38" height="14" rx="2" fill="${mapBg}" stroke="${actLineCol}" stroke-width="0.7" opacity="0.92" pointer-events="none"/>`;
+    tsvg += `<text id="${svgId}_altBadgeText" x="${(R + 22).toFixed(1)}" y="${(yD + 3).toFixed(1)}" text-anchor="middle" fill="${actLineCol}" font-size="8.2" font-family="var(--font-mono)" font-weight="600" pointer-events="none">${STATE.altitude}m</text>`;
+
+    // Steep hazard markers along trail
+    for (const hz of (prof.hazards || []).slice(0, 4)) {
+      const hx = distToX(hz.distKm), hy = altToY(hz.alt) - 7;
+      tsvg += `<polygon points="${hx.toFixed(1)},${(hy - 4.5).toFixed(1)} ${(hx - 4.2).toFixed(1)},${(hy + 3.2).toFixed(1)} ${(hx + 4.2).toFixed(1)},${(hy + 3.2).toFixed(1)}" fill="${mapBg}" stroke="${trailCol}" stroke-width="1.1" pointer-events="none"/>`;
+      tsvg += `<text x="${hx.toFixed(1)}" y="${(hy + 2.0).toFixed(1)}" text-anchor="middle" fill="${trailCol}" font-size="6.2" font-weight="700" pointer-events="none">!</text>`;
+    }
+
+    // Waypoint work pins + BC tent & Water-Source symbols
+    const trailCoords = [];
+    for (const nd of (prof.nodes || [])) {
+      const sx = distToX(nd.distKm), sy = altToY(nd.alt);
+      trailCoords.push({ w: nd.work, sx, sy });
+      tsvg += renderPlotDot(sx.toFixed(1), sy.toFixed(1), nd.work, activeWork?.id === nd.work.id || STATE.loupeWorkId === nd.work.id, pool.some(x => x.id === nd.work.id), "data-side-work");
+      if (nd.isBc) {
+        const bx = sx + 8, by = sy - 7;
+        tsvg += `<polygon points="${bx.toFixed(1)},${(by - 3.6).toFixed(1)} ${(bx - 3.6).toFixed(1)},${(by + 2.8).toFixed(1)} ${(bx + 3.6).toFixed(1)},${(by + 2.8).toFixed(1)}" fill="${mapBg}" stroke="${trailCol}" stroke-width="1.05" pointer-events="none"/>`;
+        if (nd.bcSpot) tsvg += `<text x="${(bx + 5).toFixed(1)}" y="${(by + 2).toFixed(1)}" fill="${trailCol}" font-size="7.4" font-family="var(--font-mono)" font-weight="600" style="${haloStyle}" pointer-events="none">BC ${esc(nd.bcSpot.slice(0, 8))}</text>`;
+      }
+      if (nd.isRef) {
+        const rx = sx - 8, ry = sy - 7;
+        tsvg += `<circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="4.2" fill="${mapBg}" stroke="${hydroCol}" stroke-width="1.1" pointer-events="none"/><circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="1.6" fill="${hydroCol}" pointer-events="none"/>`;
+      }
+      const lbl = String(nd.work.title || "").slice(0, 9) + (String(nd.work.title || "").length > 9 ? "…" : "");
+      tsvg += `<text x="${sx.toFixed(1)}" y="${(sy - 10).toFixed(1)}" text-anchor="middle" fill="var(--ink)" font-size="7.3" style="${haloStyle}" pointer-events="none">${esc(lbl)}</text>`;
+    }
+
+    // Top archival route metrics strip
+    tsvg += `<text x="${R - 4}" y="${(T + 11).toFixed(1)}" text-anchor="end" fill="var(--ink-soft)" font-size="8.0" font-family="var(--font-mono)" style="${haloStyle}" pointer-events="none">${esc(prof.routeLabel)} · 獲得 +${prof.totalGainM}m · 距離 ${prof.totalDistKm}km · 最大勾配 ${prof.maxGradePct}%</text>`;
+    tsvg += `<rect x="${L}" y="${T}" width="${R - L}" height="${B - T}" fill="none" stroke="${foreStroke}" stroke-width="0.7" opacity="0.58" pointer-events="none"/>`;
+    tsvg += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="var(--ink-soft)" stroke-width="1" pointer-events="none"/>`;
+    tsvg += `</svg>`;
+    wrap.innerHTML = tsvg;
+
+    // Mount mode toggle HUD + pin HUD + fast drag
+    const modeHud = document.createElement("div");
+    modeHud.className = "map-zoom-hud";
+    modeHud.style.cssText = "right:auto;left:8px;bottom:auto;top:6px";
+    modeHud.innerHTML =
+      `<button type="button" class="mzh-readout" data-smode="panoramic" style="border-left:0;padding:0 8px;opacity:.72">全域パノラマ</button>` +
+      `<button type="button" class="mzh-readout" data-smode="trail" style="padding:0 8px;font-weight:700;color:var(--seal)">沿線プロファイル</button>`;
+    wrap.appendChild(modeHud);
+    modeHud.addEventListener("pointerdown", e => e.stopPropagation());
+    modeHud.querySelectorAll("[data-smode]").forEach(b => {
+      b.onclick = e => { e.stopPropagation(); STATE.sideProfileMode = b.dataset.smode; renderSideProfile(pool, activeWork, targetWrapId, svgId); };
+    });
+
+    const sideHud = document.createElement("div");
+    sideHud.className = "map-zoom-hud";
+    sideHud.innerHTML = `<button type="button" class="mzh-readout mzh-pin-btn" data-mzh="pins" style="border-left:0;border-right:0;padding:0 8px;white-space:nowrap">点:${getMapPinModeLabel()}</button>`;
+    wrap.appendChild(sideHud);
+    syncAllMapPinHudButtons();
+    sideHud.addEventListener("pointerdown", e => e.stopPropagation());
+    sideHud.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest('[data-mzh="pins"]')) cycleMapPinMode(); });
+
+    wrap.querySelectorAll("[data-side-work]").forEach(el => {
+      el.addEventListener("pointerdown", e => e.stopPropagation());
+      el.onclick = e => { e.stopPropagation(); handleMapPinTap(el.dataset.sideWork, [el.dataset.sideWork]); };
+    });
+    const sideEl = $(svgId); let drag = false, sideRect = null;
+    const pickY = (cy, fast = true) => { const r = sideRect || sideEl.getBoundingClientRect(); setAltitude(Math.max(0, Math.min(1, (B - ((cy - r.top) / r.height) * H) / (B - T))) * maxAlt, true, { fast }); };
+    sideEl.addEventListener("pointerdown", e => { if (e.target.hasAttribute("data-side-work")) return; drag = true; sideRect = sideEl.getBoundingClientRect(); try { sideEl.setPointerCapture(e.pointerId); } catch {} pickY(e.clientY, true); });
+    sideEl.addEventListener("pointermove", e => { if (drag) pickY(e.clientY, true); }, { passive: true });
+    const endSideDrag = () => { if (!drag) return; drag = false; sideRect = null; if (typeof flushPorticusHeavyUpdate === "function") flushPorticusHeavyUpdate(); };
+    sideEl.addEventListener("pointerup", endSideDrag, { passive: true });
+    sideEl.addEventListener("pointercancel", endSideDrag, { passive: true });
+    return;
+  }
 
   // Sample 4 real North-to-South Mount Parnassus depth horizons from the embedded wide-area DEM
   const S = 156;
@@ -2115,15 +2285,13 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
     }
   }
 
-  if (STATE.bandTol < 9000) {
-    const yH = altToY(Math.min(maxAlt, STATE.altitude + STATE.bandTol));
-    const yL = altToY(Math.max(0, STATE.altitude - STATE.bandTol));
-    svg += `<rect x="${L}" y="${yH.toFixed(1)}" width="${R - L}" height="${Math.max(4, yL - yH).toFixed(1)}" fill="${actBandCol}" pointer-events="none"/>`;
-  }
+  const yH0 = STATE.bandTol < 9000 ? altToY(Math.min(maxAlt, STATE.altitude + STATE.bandTol)) : T;
+  const yL0 = STATE.bandTol < 9000 ? altToY(Math.max(0, STATE.altitude - STATE.bandTol)) : B;
+  svg += `<rect id="${svgId}_altBand" x="${L}" y="${yH0.toFixed(1)}" width="${R - L}" height="${Math.max(4, yL0 - yH0).toFixed(1)}" fill="${actBandCol}" style="${STATE.bandTol < 9000 ? "" : "display:none"}" pointer-events="none"/>`;
   const yD = altToY(STATE.altitude);
-  svg += `<line x1="${L}" y1="${yD.toFixed(1)}" x2="${R}" y2="${yD.toFixed(1)}" stroke="${actLineCol}" stroke-width="1.15" stroke-dasharray="6,4" opacity="0.92" pointer-events="none"/>`;
-  svg += `<rect x="${(R + 3).toFixed(1)}" y="${(yD - 7).toFixed(1)}" width="38" height="14" rx="2" fill="${mapBg}" stroke="${actLineCol}" stroke-width="0.7" opacity="0.92" pointer-events="none"/>`;
-  svg += `<text x="${(R + 22).toFixed(1)}" y="${(yD + 3).toFixed(1)}" text-anchor="middle" fill="${actLineCol}" font-size="8.2" font-family="var(--font-mono)" font-weight="600" pointer-events="none">${STATE.altitude}m</text>`;
+  svg += `<line id="${svgId}_altLine" x1="${L}" y1="${yD.toFixed(1)}" x2="${R}" y2="${yD.toFixed(1)}" stroke="${actLineCol}" stroke-width="1.15" stroke-dasharray="6,4" opacity="0.92" pointer-events="none"/>`;
+  svg += `<rect id="${svgId}_altBadgeRect" x="${(R + 3).toFixed(1)}" y="${(yD - 7).toFixed(1)}" width="38" height="14" rx="2" fill="${mapBg}" stroke="${actLineCol}" stroke-width="0.7" opacity="0.92" pointer-events="none"/>`;
+  svg += `<text id="${svgId}_altBadgeText" x="${(R + 22).toFixed(1)}" y="${(yD + 3).toFixed(1)}" text-anchor="middle" fill="${actLineCol}" font-size="8.2" font-family="var(--font-mono)" font-weight="600" pointer-events="none">${STATE.altitude}m</text>`;
 
   // Peak triangulation benchmarks with TRUE 2D AABB collision avoidance
   const peakItems = PARNASSUS_PEAKS.map(p => {
@@ -2208,6 +2376,19 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
   svg += `</svg>`;
   wrap.innerHTML = svg;
 
+  const modeHud = document.createElement("div");
+  modeHud.className = "map-zoom-hud";
+  modeHud.style.cssText = "right:auto;left:8px;bottom:auto;top:6px";
+  modeHud.setAttribute("aria-label", "縦マップ表示切替");
+  modeHud.innerHTML =
+    `<button type="button" class="mzh-readout" data-smode="panoramic" style="border-left:0;padding:0 8px;font-weight:700;color:var(--seal)">全域パノラマ</button>` +
+    `<button type="button" class="mzh-readout" data-smode="trail" style="padding:0 8px;opacity:.72">沿線プロファイル</button>`;
+  wrap.appendChild(modeHud);
+  modeHud.addEventListener("pointerdown", e => e.stopPropagation());
+  modeHud.querySelectorAll("[data-smode]").forEach(b => {
+    b.onclick = e => { e.stopPropagation(); STATE.sideProfileMode = b.dataset.smode; renderSideProfile(pool, activeWork, targetWrapId, svgId); };
+  });
+
   const sideHud = document.createElement("div");
   sideHud.className = "map-zoom-hud";
   sideHud.setAttribute("aria-label", "断面図の点表示操作");
@@ -2235,11 +2416,12 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
     };
   });
   const sideEl = $(svgId); let drag = false, sideRect = null;
-  const pickY = cy => { const r = sideRect || sideEl.getBoundingClientRect(); setAltitude(Math.max(0, Math.min(1, (B - ((cy - r.top) / r.height) * H) / (B - T))) * maxAlt, true); };
-  sideEl.addEventListener("pointerdown", e => { if (e.target.hasAttribute("data-side-work")) return; drag = true; sideRect = sideEl.getBoundingClientRect(); try { sideEl.setPointerCapture(e.pointerId); } catch {} pickY(e.clientY); });
-  sideEl.addEventListener("pointermove", e => { if (drag) pickY(e.clientY); }, { passive: true });
-  sideEl.addEventListener("pointerup", () => { drag = false; sideRect = null; }, { passive: true });
-  sideEl.addEventListener("pointercancel", () => { drag = false; sideRect = null; }, { passive: true });
+  const pickY = (cy, fast = true) => { const r = sideRect || sideEl.getBoundingClientRect(); setAltitude(Math.max(0, Math.min(1, (B - ((cy - r.top) / r.height) * H) / (B - T))) * maxAlt, true, { fast }); };
+  sideEl.addEventListener("pointerdown", e => { if (e.target.hasAttribute("data-side-work")) return; drag = true; sideRect = sideEl.getBoundingClientRect(); try { sideEl.setPointerCapture(e.pointerId); } catch {} pickY(e.clientY, true); });
+  sideEl.addEventListener("pointermove", e => { if (drag) pickY(e.clientY, true); }, { passive: true });
+  const endSideDrag = () => { if (!drag) return; drag = false; sideRect = null; if (typeof flushPorticusHeavyUpdate === "function") flushPorticusHeavyUpdate(); };
+  sideEl.addEventListener("pointerup", endSideDrag, { passive: true });
+  sideEl.addEventListener("pointercancel", endSideDrag, { passive: true });
 }
 
 
