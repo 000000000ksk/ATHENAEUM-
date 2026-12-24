@@ -241,7 +241,7 @@ function renderRevisitBox() {
   const hodieOpen = localStorage.getItem("athenaeum_hodie_open_v1") === "1";
   if (hodieHtml || revisitHtml) {
     slot.innerHTML = `
-      <details class="mensura-box hodie-details" id="hodieDetails" ${hodieOpen ? "open" : ""}>
+      <details class="balance-panel hodie-details" id="hodieDetails" ${hodieOpen ? "open" : ""}>
         <summary>
           <span>✦ 今日の問い・再訪（HODIE）${summaryParts.length ? `— ${esc(summaryParts.join(" / "))}` : ""}</span>
           <span>開く / 閉じる ▾</span>

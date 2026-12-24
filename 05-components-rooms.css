@@ -685,13 +685,44 @@ body.view-sp .map-zoom-hud:not(.side-mode-hud):not(.side-pin-hud) .mzh-readout {
   padding: 0 7px !important;
 }
 
-/* Plan 2 Part 2 — 案E: Collapsible HODIE & Revisit drawer */
-.hodie-details { margin-top: 12px; }
+/* Plan 2 Part 2 — 案E: Collapsible HODIE & Revisit drawer (v63 fixed balance-panel alignment) */
+.hodie-details {
+  margin-top: 12px;
+  border: 1px solid var(--rule-strong);
+  background: var(--folio);
+  padding: 10px 14px;
+}
+.hodie-details > summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--ink);
+  user-select: none;
+}
+.hodie-details > summary::-webkit-details-marker { display: none; }
+.hodie-details > summary > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hodie-details > summary > span:last-child {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--gold);
+  white-space: nowrap;
+}
 .hodie-details-body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-top: 10px;
+  padding-top: 12px;
+  margin-top: 10px;
+  border-top: 1px solid var(--rule);
 }
 
 /* Plan 2 Part 2 — 案G: Scriptorium collapsible export popover */
