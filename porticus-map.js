@@ -486,6 +486,190 @@ const rgbLum = c => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
 
 const PLAN_CONTROLLERS = new Map();
 
+/* === 60fps OFFSCREEN 2x HILLSHADE + REFINED CONTOUR RASTER CACHE (v48) === */
+const PLAN_TERRAIN_CACHE = { key: "", url: "" };
+
+const PEAK_LABEL_ANCHORS = {
+  math: { dx: 0,  dyTitle: -9.5,  dySub: -20.5, anchor: "middle" },
+  life: { dx: 0,  dyTitle: -9.5,  dySub: -20.5, anchor: "middle" },
+  lang: { dx: 0,  dyTitle: -9.5,  dySub: -20.5, anchor: "middle" },
+  hist: { dx: 0,  dyTitle: 14.0,  dySub: 23.5,  anchor: "middle" },
+  art:  { dx: -6, dyTitle: 14.0,  dySub: 23.5,  anchor: "middle" },
+  phil: { dx: 6,  dyTitle: 14.0,  dySub: 23.5,  anchor: "middle" }
+};
+
+function buildPlanTerrainRasterDataUrl(targetAlt, tol) {
+  if (typeof document === "undefined" || typeof Path2D === "undefined") return "";
+  const demVer = typeof BIRD_DEM_VERSION !== "undefined" ? BIRD_DEM_VERSION : 0;
+  const key = `${STATE.style || ""}|${STATE.theme || ""}|${STATE.quietStudy ? 1 : 0}|${demVer}|${tol < 9000 ? targetAlt : -1}|${tol}`;
+  if (PLAN_TERRAIN_CACHE.key === key && PLAN_TERRAIN_CACHE.url) return PLAN_TERRAIN_CACHE.url;
+
+  try {
+    const cs = getComputedStyle(document.body);
+    const getVar = (name, fb) => cs.getPropertyValue(name).trim() || fb;
+    const mapBgRgb = parseColorRgb(getVar("--map-bg", "#f4f1e6"), [244, 241, 230]);
+    const inkRgb = parseColorRgb(getVar("--ink", "#1e1b18"), [30, 27, 24]);
+    const goldRgb = parseColorRgb(getVar("--gold", "#9b7b3e"), [155, 123, 62]);
+    const accentRgb = parseColorRgb(getVar("--accent", "#8b3a2b"), [139, 58, 43]);
+    const accentLineRgb = parseColorRgb(getVar("--accent-line", getVar("--accent", "#8b3a2b")), accentRgb);
+    const ruleRgb = parseColorRgb(getVar("--rule-strong", "#8a8275"), [138, 130, 117]);
+    const isDark = rgbLum(mapBgRgb) < 0.45;
+    const isLone = STATE.style === "lone-trail";
+
+    const dpr = 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = MAP_W * dpr;
+    canvas.height = MAP_H * dpr;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return "";
+    ctx.scale(dpr, dpr);
+
+    // 1. Subtle NW-lit Swisstopo/YAMAP Hillshade + soft hypsometric tint from HEIGHT_GRID
+    if (typeof HEIGHT_GRID !== "undefined" && HEIGHT_GRID && HEIGHT_GRID.length >= (GRID_W + 1) * (GRID_H + 1)) {
+      const gw = GRID_W + 1, gh = GRID_H + 1;
+      const hCan = document.createElement("canvas");
+      hCan.width = gw;
+      hCan.height = gh;
+      const hCtx = hCan.getContext("2d");
+      if (hCtx) {
+        const img = hCtx.createImageData(gw, gh);
+        const data = img.data;
+        const Lx = -0.58, Ly = -0.58, Lz = 0.57;
+        const hiCol = isDark ? [245, 238, 220] : [255, 253, 246];
+        const shCol = isDark ? [4, 7, 12] : inkRgb;
+
+        for (let gy = 0; gy < gh; gy++) {
+          const gyU = gy > 0 ? gy - 1 : 0;
+          const gyD = gy < GRID_H ? gy + 1 : GRID_H;
+          for (let gx = 0; gx < gw; gx++) {
+            const idx = gy * gw + gx;
+            const h = HEIGHT_GRID[idx];
+            const p = idx * 4;
+            if (h <= 10) {
+              data[p + 3] = 0;
+              continue;
+            }
+            const gxL = gx > 0 ? gx - 1 : 0;
+            const gxR = gx < GRID_W ? gx + 1 : GRID_W;
+            const hx = (HEIGHT_GRID[gy * gw + gxR] - HEIGHT_GRID[gy * gw + gxL]) * 0.5;
+            const hy = (HEIGHT_GRID[gyD * gw + gx] - HEIGHT_GRID[gyU * gw + gx]) * 0.5;
+            const zScale = 1 / 128;
+            let nx = -hx * zScale, ny = -hy * zScale, nz = 1.0;
+            const invLen = 1 / Math.hypot(nx, ny, nz);
+            nx *= invLen; ny *= invLen; nz *= invLen;
+
+            const shade = (nx * Lx + ny * Ly + nz * Lz) - 0.57;
+            const fade = Math.min(1, (h - 10) / 140);
+            const elevT = Math.min(1, h / 2457);
+
+            // Base gentle hypsometric wash blended with NW illumination
+            let r = accentRgb[0] * 0.45 + goldRgb[0] * 0.55;
+            let g = accentRgb[1] * 0.45 + goldRgb[1] * 0.55;
+            let b = accentRgb[2] * 0.45 + goldRgb[2] * 0.55;
+            let a = (0.025 + elevT * 0.055) * fade;
+
+            if (shade < -0.01) {
+              const st = Math.min(1, (-shade) * 2.1);
+              r = r * (1 - st) + shCol[0] * st;
+              g = g * (1 - st) + shCol[1] * st;
+              b = b * (1 - st) + shCol[2] * st;
+              a = Math.min(isDark ? 0.24 : 0.16, a + st * (isDark ? 0.17 : 0.12) * fade);
+            } else if (shade > 0.02) {
+              const lt = Math.min(1, shade * 1.9);
+              r = r * (1 - lt) + hiCol[0] * lt;
+              g = g * (1 - lt) + hiCol[1] * lt;
+              b = b * (1 - lt) + hiCol[2] * lt;
+              a = Math.min(0.14, a + lt * 0.08 * fade);
+            }
+
+            data[p] = Math.round(r);
+            data[p + 1] = Math.round(g);
+            data[p + 2] = Math.round(b);
+            data[p + 3] = Math.round(a * 255);
+          }
+        }
+        hCtx.putImageData(img, 0, 0);
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(hCan, MAP_PAD_X, MAP_PAD_Y, MAP_W - MAP_PAD_X * 2, MAP_H - MAP_PAD_Y * 2);
+        ctx.restore();
+      }
+    }
+
+    // 2. Subtle survey grid crosshairs (cartographic registration ticks)
+    ctx.save();
+    ctx.strokeStyle = rgbCss(ruleRgb, isDark ? 0.24 : 0.28);
+    ctx.lineWidth = 0.55;
+    ctx.beginPath();
+    for (let gx = 92; gx < MAP_W - 40; gx += 92) {
+      for (let gy = 90; gy < MAP_H - 40; gy += 90) {
+        ctx.moveTo(gx - 3.2, gy); ctx.lineTo(gx + 3.2, gy);
+        ctx.moveTo(gx, gy - 3.2); ctx.lineTo(gx, gy + 3.2);
+      }
+    }
+    ctx.stroke();
+
+    // Style-specific subtle architectural frame accents
+    if (STATE.arch === "drafting-sf") {
+      ctx.strokeStyle = rgbCss(accentRgb, 0.28);
+      ctx.lineWidth = 0.65;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(MAP_W * 0.52, MAP_H * 0.48, 142, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (isLone) {
+      ctx.strokeStyle = rgbCss(inkRgb, 0.34);
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(16, 28); ctx.lineTo(16, 16); ctx.lineTo(28, 16);
+      ctx.moveTo(MAP_W - 28, 16); ctx.lineTo(MAP_W - 16, 16); ctx.lineTo(MAP_W - 16, 28);
+      ctx.moveTo(16, MAP_H - 28); ctx.lineTo(16, MAP_H - 16); ctx.lineTo(28, MAP_H - 16);
+      ctx.moveTo(MAP_W - 28, MAP_H - 16); ctx.lineTo(MAP_W - 16, MAP_H - 16); ctx.lineTo(MAP_W - 16, MAP_H - 28);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. Refined, low-contrast contour lines (Figure-Ground: terrain recedes so trails & pins lead)
+    let dBaseMinor = "", dBaseIndex = "", dBandMinor = "", dBandIndex = "", dExact = "";
+    for (let i = 0; i < CONTOUR_LEVELS.length; i++) {
+      const c = CONTOUR_LEVELS[i];
+      if (!c.d) continue;
+      const exact = tol < 9000 && Math.abs(c.alt - targetAlt) <= 25;
+      const inB = tol < 9000 && Math.abs(c.alt - targetAlt) <= tol;
+      if (exact) dExact += c.d;
+      else if (inB) { if (c.isIndex) dBandIndex += c.d; else dBandMinor += c.d; }
+      else { if (c.isIndex) dBaseIndex += c.d; else dBaseMinor += c.d; }
+    }
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    const strokePath = (d, color, width) => {
+      if (!d) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke(new Path2D(d));
+    };
+
+    strokePath(dBaseMinor, rgbCss(ruleRgb, isLone ? 0.28 : 0.24), 0.52);
+    strokePath(dBaseIndex, rgbCss(isLone ? inkRgb : goldRgb, isLone ? 0.46 : 0.50), 1.02);
+    strokePath(dBandMinor, rgbCss(accentLineRgb, 0.38), 0.72);
+    strokePath(dBandIndex, rgbCss(accentLineRgb, 0.56), 1.15);
+    if (dExact) {
+      strokePath(dExact, rgbCss(accentRgb, 0.16), 3.4);
+      strokePath(dExact, rgbCss(accentRgb, 0.86), 1.45);
+    }
+
+    const url = canvas.toDataURL("image/png");
+    PLAN_TERRAIN_CACHE.key = key;
+    PLAN_TERRAIN_CACHE.url = url;
+    return url;
+  } catch {
+    return "";
+  }
+}
+
 function smoothPlanZoom(factor, targetWrapId) {
   const keys = targetWrapId ? [targetWrapId] : Array.from(PLAN_CONTROLLERS.keys());
   let handled = false;
@@ -765,7 +949,7 @@ function buildPlanTrailData(clusterState, zoom) {
 
   for (let i = 0; i < edges.length; i++) {
     const e = edges[i];
-    if (lod === 0 && !e.bothDone && e.kind !== "detour" && !e.isFocused && !e.unreadPrereq) continue;
+    if (lod === 0 && !e.bothDone && e.kind !== "detour" && e.kind !== "question" && e.kind !== "prereq" && !e.isFocused && !e.unreadPrereq) continue;
 
     bumpDeg(e.a.id);
     bumpDeg(e.b.id);
@@ -1014,36 +1198,35 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
 
   let svg = `<svg class="map-svg plan-svg" id="${svgId}" data-lod="${initialLod}" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}" preserveAspectRatio="xMidYMid meet">`;
 
-  // Layer 1: Terrain (hypsometric tint + style overlay + batched contour lines)
+  // Layer 1: Terrain (60fps 2x offscreen Canvas Hillshade + refined low-contrast contours; SVG fallback if unavailable)
+  const terrainRasterUrl = buildPlanTerrainRasterDataUrl(targetAlt, tol);
   svg += `<g id="${svgId}_terrain"${layers.contours ? "" : ' style="display:none"'}>`;
-  let hypsoEven = "", hypsoOdd = "";
-  for (let i = 0; i < HYPSO_BANDS.length; i++) {
-    if (i % 2 === 0) hypsoEven += HYPSO_BANDS[i].d;
-    else hypsoOdd += HYPSO_BANDS[i].d;
+  if (terrainRasterUrl) {
+    svg += `<image id="${svgId}_terrain_img" href="${terrainRasterUrl}" x="0" y="0" width="${MAP_W}" height="${MAP_H}" preserveAspectRatio="none" pointer-events="none"/>`;
+  } else {
+    let hypsoEven = "", hypsoOdd = "";
+    for (let i = 0; i < HYPSO_BANDS.length; i++) {
+      if (i % 2 === 0) hypsoEven += HYPSO_BANDS[i].d;
+      else hypsoOdd += HYPSO_BANDS[i].d;
+    }
+    if (hypsoEven) svg += `<path d="${hypsoEven}" fill="var(--accent)" fill-rule="nonzero" opacity="0.045" pointer-events="none"/>`;
+    if (hypsoOdd) svg += `<path d="${hypsoOdd}" fill="var(--ink)" fill-rule="nonzero" opacity="0.035" pointer-events="none"/>`;
+    let dBaseMinor = "", dBaseIndex = "", dBandMinor = "", dBandIndex = "", dExact = "";
+    for (let i = 0; i < CONTOUR_LEVELS.length; i++) {
+      const c = CONTOUR_LEVELS[i];
+      if (!c.d) continue;
+      const exact = tol < 9000 && Math.abs(c.alt - targetAlt) <= 25;
+      const inB = tol < 9000 && Math.abs(c.alt - targetAlt) <= tol;
+      if (exact) dExact += c.d;
+      else if (inB) { if (c.isIndex) dBandIndex += c.d; else dBandMinor += c.d; }
+      else { if (c.isIndex) dBaseIndex += c.d; else dBaseMinor += c.d; }
+    }
+    if (dBaseMinor) svg += `<path d="${dBaseMinor}" fill="none" stroke="var(--rule-strong)" stroke-width="0.5" opacity="0.24" pointer-events="none"/>`;
+    if (dBaseIndex) svg += `<path d="${dBaseIndex}" fill="none" stroke="var(--gold)" stroke-width="1.0" opacity="0.50" pointer-events="none"/>`;
+    if (dBandMinor) svg += `<path d="${dBandMinor}" fill="none" stroke="var(--accent-line)" stroke-width="0.7" opacity="0.38" pointer-events="none"/>`;
+    if (dBandIndex) svg += `<path d="${dBandIndex}" fill="none" stroke="var(--accent-line)" stroke-width="1.15" opacity="0.56" pointer-events="none"/>`;
+    if (dExact) svg += `<path d="${dExact}" fill="none" stroke="var(--accent)" stroke-width="1.5" opacity="0.86" pointer-events="none"/>`;
   }
-  if (hypsoEven) svg += `<path d="${hypsoEven}" fill="var(--accent)" fill-rule="nonzero" opacity="0.055" pointer-events="none"/>`;
-  if (hypsoOdd) svg += `<path d="${hypsoOdd}" fill="var(--ink)" fill-rule="nonzero" opacity="0.045" pointer-events="none"/>`;
-  if (STATE.arch === "drafting-sf") {
-    svg += `<g pointer-events="none" opacity="0.38"><circle cx="${(MAP_W*0.52).toFixed(1)}" cy="${(MAP_H*0.48).toFixed(1)}" r="142" fill="none" stroke="var(--accent)" stroke-width="0.7" stroke-dasharray="4,4"/><line x1="24" y1="${MAP_H-28}" x2="${MAP_W-24}" y2="28" stroke="var(--accent)" stroke-width="0.55" opacity="0.65"/></g>`;
-  } else if (STATE.style === "lone-trail") {
-    svg += `<g pointer-events="none" opacity="0.45"><path d="M18 32V18H32M${MAP_W-32} 18H${MAP_W-18}V32M18 ${MAP_H-32}V${MAP_H-18}H32M${MAP_W-32} ${MAP_H-18}H${MAP_W-18}V${MAP_H-32}" fill="none" stroke="#111312" stroke-width="1.6"/></g>`;
-  }
-  const isLoneMap = STATE.style === "lone-trail";
-  let dBaseMinor = "", dBaseIndex = "", dBandMinor = "", dBandIndex = "", dExact = "";
-  for (let i = 0; i < CONTOUR_LEVELS.length; i++) {
-    const c = CONTOUR_LEVELS[i];
-    if (!c.d) continue;
-    const exact = tol < 9000 && Math.abs(c.alt - targetAlt) <= 25;
-    const inB = tol < 9000 && Math.abs(c.alt - targetAlt) <= tol;
-    if (exact) dExact += c.d;
-    else if (inB) { if (c.isIndex) dBandIndex += c.d; else dBandMinor += c.d; }
-    else { if (c.isIndex) dBaseIndex += c.d; else dBaseMinor += c.d; }
-  }
-  if (dBaseMinor) svg += `<path d="${dBaseMinor}" fill="none" stroke="${isLoneMap?"#3a3e38":"var(--rule-strong)"}" stroke-width="${isLoneMap?0.48:0.38}" opacity="${isLoneMap?0.44:0.34}" pointer-events="none"/>`;
-  if (dBaseIndex) svg += `<path d="${dBaseIndex}" fill="none" stroke="${isLoneMap?"#111312":"var(--gold)"}" stroke-width="${isLoneMap?1.55:1.45}" opacity="${isLoneMap?0.92:0.88}" pointer-events="none"/>`;
-  if (dBandMinor) svg += `<path d="${dBandMinor}" fill="none" stroke="${isLoneMap?"#111312":"var(--accent-line)"}" stroke-width="${isLoneMap?0.82:0.72}" opacity="${isLoneMap?0.88:0.80}" pointer-events="none"/>`;
-  if (dBandIndex) svg += `<path d="${dBandIndex}" fill="none" stroke="${isLoneMap?"#111312":"var(--accent-line)"}" stroke-width="${isLoneMap?1.75:1.65}" opacity="${isLoneMap?0.92:0.84}" pointer-events="none"/>`;
-  if (dExact) svg += `<path d="${dExact}" fill="none" stroke="${isLoneMap?"#f29100":"var(--accent)"}" stroke-width="${isLoneMap?2.9:2.3}" opacity="${isLoneMap?1:0.98}" pointer-events="none"/>`;
   svg += `</g>`;
 
   // Layer 2: Topographic Trails (paper casing + completed solid, planned dashed, detour curves, steep hazards)
@@ -1055,16 +1238,18 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   // Layer 4: LOD 2 Collision-Avoided Labels (short titles, BC tags, directional +Δzm)
   svg += `<g id="${svgId}_labels">${labelHtml}</g>`;
 
-  // Layer 5: All 6 Peaks with uniform clarity & background halo
+  // Layer 5: All 6 Peaks with non-overlapping cartographic anchors & LOD-progressive sublabels
   const haloStyle = 'paint-order:stroke;stroke:var(--map-bg);stroke-width:4px;stroke-linejoin:round';
   svg += `<g id="${svgId}_peaks" pointer-events="none">`;
   PARNASSUS_PEAKS.forEach(p => {
     const mp = normToMap(p.nx, p.ny), px = mp.x, py = mp.y, dim = STATE.ridgeFocus && STATE.ridgeFocus !== p.id;
+    const anc = PEAK_LABEL_ANCHORS[p.id] || { dx: 0, dyTitle: -9.5, dySub: 14.5, anchor: "middle" };
+    const tx = px + anc.dx;
     svg += `<g opacity="${dim ? 0.42 : 1}">
-      <polygon points="${px.toFixed(1)},${(py-5.5).toFixed(1)} ${(px-5).toFixed(1)},${(py+3.5).toFixed(1)} ${(px+5).toFixed(1)},${(py+3.5).toFixed(1)}" fill="var(--map-bg)" stroke="var(--gold)" stroke-width="1.25"/>
-      <circle cx="${px.toFixed(1)}" cy="${(py+0.5).toFixed(1)}" r="1.25" fill="var(--gold)"/>
-      <text x="${px.toFixed(1)}" y="${(py-9).toFixed(1)}" text-anchor="middle" fill="var(--ink)" font-size="10.2" font-weight="600" style="${haloStyle}">${esc(p.name)}</text>
-      <text x="${px.toFixed(1)}" y="${(py+14.5).toFixed(1)}" text-anchor="middle" fill="var(--ink-soft)" font-size="8.2" font-family="var(--font-mono)" style="${haloStyle}">${esc(p.disc)} · ${p.maxAlt}m</text>
+      <polygon points="${px.toFixed(1)},${(py-5.2).toFixed(1)} ${(px-4.8).toFixed(1)},${(py+3.4).toFixed(1)} ${(px+4.8).toFixed(1)},${(py+3.4).toFixed(1)}" fill="var(--map-bg)" stroke="var(--gold)" stroke-width="1.25"/>
+      <circle cx="${px.toFixed(1)}" cy="${(py+0.4).toFixed(1)}" r="1.15" fill="var(--gold)"/>
+      <text class="peak-title" x="${tx.toFixed(1)}" y="${(py+anc.dyTitle).toFixed(1)}" text-anchor="${anc.anchor}" fill="var(--ink)" font-size="9.8" font-weight="600" style="${haloStyle}">${esc(p.name)}</text>
+      <text class="peak-sub" x="${tx.toFixed(1)}" y="${(py+anc.dySub).toFixed(1)}" text-anchor="${anc.anchor}" fill="var(--ink-soft)" font-size="7.8" font-family="var(--font-mono)" style="${haloStyle}">${esc(p.disc)} · ${p.maxAlt}m</text>
     </g>`;
   });
   svg += `</g></svg>`;
@@ -1072,6 +1257,7 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
 
   const prevCtrl = PLAN_CONTROLLERS.get(targetWrapId);
   if (prevCtrl?.raf) { cancelAnimationFrame(prevCtrl.raf); prevCtrl.raf = 0; }
+  if (prevCtrl?.refreshTimer) { clearTimeout(prevCtrl.refreshTimer); prevCtrl.refreshTimer = 0; }
   if (prevCtrl?.docCloseHandler) {
     document.removeEventListener("pointerdown", prevCtrl.docCloseHandler);
   }
@@ -1102,6 +1288,16 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
     `<button type="button" class="mzh-readout" data-mzh="reset" title="タップで全景リセット">${STATE.mapZoom.toFixed(1)}×</button>` +
     `<button type="button" class="mzh-btn" data-mzh="in" aria-label="ズームイン" title="拡大">＋</button>`;
   wrap.appendChild(hud);
+
+  // Minimal bottom-left cartographic north & elevation scale legend (pointer-events: none)
+  const scaleHud = document.createElement("div");
+  scaleHud.className = "map-scale-hud";
+  scaleHud.setAttribute("aria-hidden", "true");
+  scaleHud.innerHTML =
+    `<span class="msh-north"><svg width="8" height="10" viewBox="0 0 8 10" aria-hidden="true"><polygon points="4,0 8,9 4,7 0,9" fill="currentColor"/></svg>N</span>` +
+    `<span class="msh-bar"><i></i><span>0–2457m</span></span>`;
+  wrap.appendChild(scaleHud);
+
   syncAllMapPinHudButtons();
   syncAllMapLayerHuds();
 
@@ -1220,12 +1416,22 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   const refreshLayersIfNeeded = () => {
     const bucket = Math.round(STATE.mapZoom * 4);
     const curLod = getPlanLod(STATE.mapZoom);
-    if (bucket === lastClusterBucket && curLod === lastLod) return;
-    const lodChanged = curLod !== lastLod;
-    lastClusterBucket = bucket;
-    lastLod = curLod;
-    if (lodChanged || (getMapPinMode() === "std" && STATE.works.length >= 26) || curLod === 2) {
+    if (curLod !== lastLod) {
+      lastLod = curLod;
+      lastClusterBucket = bucket;
+      if (ctrl && ctrl.refreshTimer) { clearTimeout(ctrl.refreshTimer); ctrl.refreshTimer = 0; }
       refreshDynamicLayers();
+      return;
+    }
+    if (bucket !== lastClusterBucket && ((getMapPinMode() === "std" && STATE.works.length >= 26) || curLod === 2)) {
+      lastClusterBucket = bucket;
+      if (ctrl) {
+        if (ctrl.refreshTimer) clearTimeout(ctrl.refreshTimer);
+        ctrl.refreshTimer = setTimeout(() => {
+          ctrl.refreshTimer = 0;
+          if (mapEl && document.body.contains(mapEl)) refreshDynamicLayers();
+        }, 140);
+      }
     }
   };
 
@@ -1241,6 +1447,7 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", svgId = "
   const ctrl = {
     svg: mapEl,
     raf: 0,
+    refreshTimer: 0,
     docCloseHandler,
     targetZoom: STATE.mapZoom,
     targetPanX: STATE.mapPanX,
