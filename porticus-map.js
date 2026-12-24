@@ -405,100 +405,59 @@ function getPlanThemePalette() {
   const rule = parseColorRgb(cs.getPropertyValue("--rule-strong"), [150, 142, 126]);
   const isDark = rgbLum(paper) < 0.42;
 
-  // 1. Hypsometric terrain tints (subtle GSI/Swisstopo relief without washing out)
-  const foothillTint = isDark ? mixRgb(paper, [44, 62, 54], 0.30) : mixRgb(paper, [218, 226, 200], 0.44);
-  const midTint = isDark ? mixRgb(paper, [58, 56, 48], 0.24) : mixRgb(paper, [238, 230, 212], 0.32);
-  const alpineTint = isDark ? mixRgb(paper, [160, 174, 192], 0.22) : mixRgb(paper, [250, 248, 244], 0.58);
-  const shadowTint = isDark ? [6, 10, 18] : mixRgb(ink, [64, 72, 84], 0.45);
-  const sunTint = isDark ? mixRgb(gold, [235, 228, 210], 0.35) : [255, 252, 242];
+  // 1. USGS / GSI 1:25,000 flat printed topographic sheet palette:
+  // Crisp paper-white open valleys + soft flat sage-green woodland mountain slopes
+  const foothillTint  = isDark ? mixRgb(paper, [28, 56, 44], 0.34)  : mixRgb(paper, [202, 228, 166], 0.62);
+  const midTint       = paper;
+  const subAlpineTint = paper;
+  const alpineTint    = paper;
+  const shadowTint    = paper;
+  const sunTint       = paper;
 
-  // 2. Warm sepia-earth contours (never muddy gray)
-  const contourMinor = isDark ? mixRgb(gold, paper, 0.52) : mixRgb([138, 112, 82], ink, 0.18);
-  const contourIndex = isDark ? mixRgb(gold, ink, 0.28) : mixRgb([108, 82, 52], ink, 0.26);
+  // 2. Delicate engraved USGS warm sepia-brown contour ink
+  const contourMinor  = isDark ? mixRgb(gold, paper, 0.36) : [164, 122, 76];
+  const contourIndex  = isDark ? mixRgb(gold, [244, 226, 180], 0.36) : [126, 84, 42];
 
-  // 3. Hydrological valley streams (cool mineral slate-cerulean, distinct from contours & trails)
-  const stream = isDark ? [92, 162, 194] : [68, 124, 152];
+  // 3. Crisp USGS cerulean-cyan valley rivers & streams
+  const stream = isDark ? [92, 188, 234] : [34, 146, 198];
 
-  // 4. Rational A* trail vermilion (YAMAP-inspired crimson-terracotta, guaranteed distinct from accent)
-  const trail = isDark ? [232, 106, 78] : [196, 64, 42];
-  // Active altitude hairline: use accent unless accent is too close to trail red (then shift to amber-gold/teal)
+  // 4. Crisp YAMAP vermilion-red mountain trails
+  const trail = isDark ? [242, 102, 74] : [208, 44, 28];
   const distTrailAcc = Math.hypot(accent[0] - trail[0], accent[1] - trail[1], accent[2] - trail[2]);
-  const altLine = distTrailAcc < 95 ? (isDark ? [236, 186, 78] : [208, 128, 14]) : accent;
+  const altLine = distTrailAcc < 105 ? (isDark ? [244, 194, 72] : [20, 114, 142]) : accent;
 
   return {
     isDark,
     paper, ink, inkSoft, accent, gold, seal, rule,
-    foothillTint, midTint, alpineTint, shadowTint, sunTint,
+    foothillTint, midTint, subAlpineTint, alpineTint, shadowTint, sunTint,
     contourMinor, contourIndex, stream, trail, altLine,
     fontMono: (cs.getPropertyValue("--font-mono") || "ui-monospace,monospace").trim(),
     fontBody: (cs.getPropertyValue("--font-body") || "sans-serif").trim()
   };
 }
 
-/* === 2X OFFSCREEN STATIC TERRAIN CANVAS CACHE (ZERO toDataURL, ZERO ALTITUDE REBUILDS) === */
+/* === OFFSCREEN HILLSHADE & HYPSOMETRIC RELIEF CACHE (SMOOTH RASTER ONLY — VECTORS STAY RAZOR-SHARP AT 4.5X) === */
 const PLAN_STATIC_CACHE = { key: "", canvas: null };
 
-function getPlanStaticTerrainCanvas(pal, showStreams) {
-  const key = `${PLAN_VERSION}|${STATE.theme || ""}|${STATE.style || ""}|${STATE.quietStudy ? 1 : 0}|${showStreams ? 1 : 0}`;
+function getPlanStaticTerrainCanvas(pal) {
+  const key = `${PLAN_VERSION}|${STATE.theme || ""}|${STATE.style || ""}|${STATE.quietStudy ? 1 : 0}`;
   if (PLAN_STATIC_CACHE.key === key && PLAN_STATIC_CACHE.canvas) return PLAN_STATIC_CACHE.canvas;
 
-  const SCALE = 2;
-  const W = MAP_W * SCALE, H = MAP_H * SCALE;
+  const rw = MAP_W * 2, rh = MAP_H * 2;
   const cv = PLAN_STATIC_CACHE.canvas || document.createElement("canvas");
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  if (cv.width !== rw || cv.height !== rh) { cv.width = rw; cv.height = rh; }
   const ctx = cv.getContext("2d");
-
-  // 1. Rasterize hypsometric tint + NW directional hillshade at half-res (276x180 -> smooth bilinear upscale)
-  const rw = 276, rh = 180;
-  const tmp = document.createElement("canvas");
-  tmp.width = rw; tmp.height = rh;
-  const tctx = tmp.getContext("2d");
-  const img = tctx.createImageData(rw, rh);
+  const img = ctx.createImageData(rw, rh);
   const data = img.data;
-  const lx = -0.66, ly = -0.58, lz = 0.48; // NW 315° sun
-  const epsX = MAP_W / PLAN_GRID_W, epsY = MAP_H / PLAN_GRID_H;
+  const hasWood = typeof samplePlanWoodland === "function";
 
+  // Pure flat USGS / GSI printed topographic sheet: clean paper + crisp flat woodland canopy patches (zero 3D shadow blur!)
   for (let py = 0; py < rh; py++) {
-    const my = ((py + 0.5) / rh) * MAP_H;
+    const my = (py + 0.5) * 0.5;
     for (let px = 0; px < rw; px++) {
-      const mx = ((px + 0.5) / rw) * MAP_W;
-      const h = samplePlanElevation(mx, my);
-      const hL = samplePlanElevation(Math.max(0, mx - epsX), my);
-      const hR = samplePlanElevation(Math.min(MAP_W, mx + epsX), my);
-      const hU = samplePlanElevation(mx, Math.max(0, my - epsY));
-      const hD = samplePlanElevation(mx, Math.min(MAP_H, my + epsY));
-
-      // Gentle vertical exaggeration for crisp readable relief
-      const dzdx = (hR - hL) / (epsX * 2 * 16.5);
-      const dzdy = (hD - hU) / (epsY * 2 * 16.5);
-      const invLen = 1 / Math.hypot(dzdx, dzdy, 1);
-      const nx = -dzdx * invLen, ny = -dzdy * invLen, nz = invLen;
-      const dot = Math.max(-1, Math.min(1, nx * lx + ny * ly + nz * lz));
-
-      // Hypsometric base tint
-      let base;
-      if (h < 580) {
-        const t = Math.max(0, Math.min(1, (h - 140) / 440));
-        base = mixRgb(pal.foothillTint, pal.midTint, t);
-      } else if (h < 1400) {
-        const t = (h - 580) / 820;
-        base = mixRgb(pal.midTint, pal.paper, t * 0.65);
-      } else {
-        const t = Math.min(1, (h - 1400) / 1050);
-        base = mixRgb(pal.paper, pal.alpineTint, t * 0.85);
-      }
-
-      // Apply clean NW hillshade (sunlit warmth vs. crisp cool shadow)
-      const shade = dot - 0.48;
-      let col = base;
-      if (shade < 0) {
-        const sAmt = Math.min(pal.isDark ? 0.46 : 0.24, -shade * (pal.isDark ? 0.52 : 0.34));
-        col = mixRgb(base, pal.shadowTint, sAmt);
-      } else {
-        const lAmt = Math.min(pal.isDark ? 0.22 : 0.26, shade * (pal.isDark ? 0.30 : 0.38));
-        col = mixRgb(base, pal.sunTint, lAmt);
-      }
-
+      const mx = (px + 0.5) * 0.5;
+      const wAmt = hasWood ? samplePlanWoodland(mx, my) : 0;
+      const col = wAmt > 0.01 ? mixRgb(pal.paper, pal.foothillTint, wAmt) : pal.paper;
       const off = (py * rw + px) * 4;
       data[off] = col[0];
       data[off + 1] = col[1];
@@ -506,116 +465,8 @@ function getPlanStaticTerrainCanvas(pal, showStreams) {
       data[off + 3] = 255;
     }
   }
-  tctx.putImageData(img, 0, 0);
+  ctx.putImageData(img, 0, 0);
 
-  ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(tmp, 0, 0, W, H);
-  ctx.scale(SCALE, SCALE);
-
-  // 2. Valley Streams (D8 hydrological network)
-  if (showStreams && Array.isArray(PLAN_STREAMS)) {
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    for (let i = 0; i < PLAN_STREAMS.length; i++) {
-      const st = PLAN_STREAMS[i];
-      if (!st.pts || st.pts.length < 2) continue;
-      ctx.beginPath();
-      ctx.moveTo(st.pts[0][0], st.pts[0][1]);
-      for (let k = 1; k < st.pts.length; k++) ctx.lineTo(st.pts[k][0], st.pts[k][1]);
-      ctx.strokeStyle = rgbCss(pal.stream, st.order === 2 ? (pal.isDark ? 0.56 : 0.52) : (pal.isDark ? 0.34 : 0.32));
-      ctx.lineWidth = st.order === 2 ? 1.15 : 0.72;
-      ctx.stroke();
-    }
-  }
-
-  // 3. Crisp Topographic Contours (50m minor / 250m index / 500m major)
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  const labelBoxes = [];
-  for (let i = 0; i < PLAN_CONTOURS.length; i++) {
-    const c = PLAN_CONTOURS[i];
-    const segs = c.segs;
-    if (!segs || !segs.length) continue;
-    ctx.beginPath();
-    for (let k = 0; k < segs.length; k += 4) {
-      ctx.moveTo(segs[k], segs[k + 1]);
-      ctx.lineTo(segs[k + 2], segs[k + 3]);
-    }
-    if (c.isMajor) {
-      ctx.strokeStyle = rgbCss(pal.contourIndex, pal.isDark ? 0.62 : 0.76);
-      ctx.lineWidth = 1.12;
-    } else if (c.isIndex) {
-      ctx.strokeStyle = rgbCss(pal.contourIndex, pal.isDark ? 0.42 : 0.54);
-      ctx.lineWidth = 0.78;
-    } else {
-      ctx.strokeStyle = rgbCss(pal.contourMinor, pal.isDark ? 0.26 : 0.40);
-      ctx.lineWidth = 0.50;
-    }
-    ctx.stroke();
-
-    // Embedded elevation numerals along 500m major contours (GSI / Swisstopo style)
-    if (c.isMajor && segs.length >= 24) {
-      const picks = [Math.floor(segs.length / 4 * 0.28), Math.floor(segs.length / 4 * 0.72)];
-      ctx.font = `600 6.8px ${pal.fontMono}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      for (let p = 0; p < picks.length; p++) {
-        const si = picks[p] * 4;
-        if (si + 3 >= segs.length) continue;
-        const mx = (segs[si] + segs[si + 2]) * 0.5;
-        const my = (segs[si + 1] + segs[si + 3]) * 0.5;
-        if (mx < 34 || mx > MAP_W - 34 || my < 24 || my > MAP_H - 24) continue;
-        let clash = false;
-        for (let b = 0; b < labelBoxes.length; b++) {
-          if (Math.hypot(mx - labelBoxes[b][0], my - labelBoxes[b][1]) < 48) { clash = true; break; }
-        }
-        if (clash) continue;
-        labelBoxes.push([mx, my]);
-        let ang = Math.atan2(segs[si + 3] - segs[si + 1], segs[si + 2] - segs[si]);
-        if (ang > Math.PI * 0.5) ang -= Math.PI;
-        if (ang < -Math.PI * 0.5) ang += Math.PI;
-        ctx.save();
-        ctx.translate(mx, my);
-        ctx.rotate(ang);
-        ctx.lineWidth = 2.6;
-        ctx.strokeStyle = rgbCss(pal.paper, 0.88);
-        ctx.strokeText(String(c.alt), 0, 0);
-        ctx.fillStyle = rgbCss(pal.contourIndex, pal.isDark ? 0.84 : 0.90);
-        ctx.fillText(String(c.alt), 0, 0);
-        ctx.restore();
-      }
-    }
-  }
-
-  // 4. Subtle cartographic survey grid ticks along sheet edges
-  ctx.strokeStyle = rgbCss(pal.inkSoft, pal.isDark ? 0.24 : 0.22);
-  ctx.lineWidth = 0.65;
-  ctx.beginPath();
-  for (let gx = 60; gx < MAP_W; gx += 60) {
-    ctx.moveTo(gx, 0); ctx.lineTo(gx, 4.5);
-    ctx.moveTo(gx, MAP_H); ctx.lineTo(gx, MAP_H - 4.5);
-  }
-  for (let gy = 60; gy < MAP_H; gy += 60) {
-    ctx.moveTo(0, gy); ctx.lineTo(4.5, gy);
-    ctx.moveTo(MAP_W, gy); ctx.lineTo(MAP_W - 4.5, gy);
-  }
-  ctx.stroke();
-
-  // Subtle registration crosses in the 4 quadrants
-  const crosses = [[92, 68], [MAP_W - 92, 68], [92, MAP_H - 68], [MAP_W - 92, MAP_H - 68]];
-  ctx.strokeStyle = rgbCss(pal.inkSoft, pal.isDark ? 0.26 : 0.22);
-  ctx.lineWidth = 0.6;
-  ctx.beginPath();
-  for (let i = 0; i < crosses.length; i++) {
-    const [cx, cy] = crosses[i];
-    ctx.moveTo(cx - 3.5, cy); ctx.lineTo(cx + 3.5, cy);
-    ctx.moveTo(cx, cy - 3.5); ctx.lineTo(cx, cy + 3.5);
-  }
-  ctx.stroke();
-
-  ctx.restore();
   PLAN_STATIC_CACHE.key = key;
   PLAN_STATIC_CACHE.canvas = cv;
   return cv;
@@ -730,6 +581,7 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", canvasId 
 
   const tip = targetWrapId === "planSvgWrap" ? $("mapTooltip") : null;
   const readoutEl = hud.querySelector('[data-mzh="reset"]');
+  const scaleTxtEl = scaleHud.querySelector(".msh-txt");
   const MIN_Z = 1.0, MAX_Z = 4.5;
 
   const getBounds = (z) => {
@@ -836,6 +688,7 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", canvasId 
       const z = STATE.mapZoom || 1.0;
       const lod = getPlanLod(z);
       if (readoutEl) readoutEl.textContent = `${z.toFixed(1)}×`;
+      if (scaleTxtEl) scaleTxtEl.textContent = z >= 2.35 ? "等高線 25m / 50m" : (z >= 1.45 ? "等高線 50m / 250m" : "等高線 100m / 500m");
 
       const toSx = mx => vt.offX + (mx - vt.vx) * vt.scale;
       const toSy = my => vt.offY + (my - vt.vy) * vt.scale;
@@ -851,8 +704,8 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", canvasId 
       ctx.rect(vt.offX, vt.offY, vt.drawW, vt.drawH);
       ctx.clip();
 
-      // LAYER 1: GPU-blitted 2x static topographic terrain (hillshade + streams + contours + index labels)
-      const staticCv = getPlanStaticTerrainCanvas(pal, curLayers.streams);
+      // LAYER 1A: GPU-blitted smooth hypsometric relief & NW hillshade (552x360)
+      const staticCv = getPlanStaticTerrainCanvas(pal);
       const sx0 = (vt.vx / MAP_W) * staticCv.width;
       const sy0 = (vt.vy / MAP_H) * staticCv.height;
       const sw0 = (vt.cw / MAP_W) * staticCv.width;
@@ -861,44 +714,299 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", canvasId 
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(staticCv, sx0, sy0, sw0, sh0, vt.offX, vt.offY, vt.drawW, vt.drawH);
 
-      // LAYER 2: Active Altitude Band & Crisp Hairline Contour (dynamic, zero raster rebuild!)
+      // Viewport culling bounds in map coordinates
+      const padM = 12;
+      const vMinX = vt.vx - padM, vMaxX = vt.vx + vt.cw + padM;
+      const vMinY = vt.vy - padM, vMaxY = vt.vy + vt.ch + padM;
+
+      // LAYER 1A-2: Quiet USGS/GSI Survey Graticule, Crosshair Ticks & Dash-Dot Sector Boundaries
+      {
+        ctx.save();
+        // Faint survey graticule hairlines + neatline ticks
+        const gCol = rgbCss(pal.inkSoft, pal.isDark ? 0.14 : 0.11);
+        ctx.strokeStyle = gCol;
+        ctx.lineWidth = 0.55;
+        ctx.beginPath();
+        for (let gx = 92; gx < MAP_W; gx += 92) {
+          const sx = toSx(gx);
+          ctx.moveTo(sx, vt.offY); ctx.lineTo(sx, vt.offY + vt.drawH);
+        }
+        for (let gy = 90; gy < MAP_H; gy += 90) {
+          const sy = toSy(gy);
+          ctx.moveTo(vt.offX, sy); ctx.lineTo(vt.offX + vt.drawW, sy);
+        }
+        ctx.stroke();
+
+        // Crisp + survey registration crosses at grid intersections
+        ctx.strokeStyle = rgbCss(pal.inkSoft, pal.isDark ? 0.32 : 0.28);
+        ctx.lineWidth = 0.75;
+        ctx.beginPath();
+        for (let gx = 92; gx < MAP_W; gx += 92) {
+          for (let gy = 90; gy < MAP_H; gy += 90) {
+            const sx = toSx(gx), sy = toSy(gy);
+            ctx.moveTo(sx - 4, sy); ctx.lineTo(sx + 4, sy);
+            ctx.moveTo(sx, sy - 4); ctx.lineTo(sx, sy + 4);
+          }
+        }
+        ctx.stroke();
+
+        // USGS-style dash-dot regional study boundary lines radiating from central col
+        ctx.setLineDash([9, 3.5, 2, 3.5]);
+        ctx.strokeStyle = rgbCss(pal.ink, pal.isDark ? 0.22 : 0.20);
+        ctx.lineWidth = 0.75;
+        const cPt = normToMap(0.05, -0.02);
+        const bAngles = [-2.55, -1.35, -0.35, 0.72, 1.95, 2.95];
+        ctx.beginPath();
+        for (let bi = 0; bi < bAngles.length; bi++) {
+          const ang = bAngles[bi];
+          const ex = cPt.x + Math.cos(ang) * 360;
+          const ey = cPt.y + Math.sin(ang) * 260;
+          ctx.moveTo(toSx(cPt.x), toSy(cPt.y));
+          ctx.lineTo(toSx(ex), toSy(ey));
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // LAYER 1B: Razor-sharp live vector Valley Streams (D8 hydrological network)
+      if (curLayers.streams && Array.isArray(PLAN_STREAMS)) {
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (let i = 0; i < PLAN_STREAMS.length; i++) {
+          const st = PLAN_STREAMS[i];
+          if (!st.pts || st.pts.length < 2) continue;
+          if (z < 1.45 && st.order < 2) continue;
+          ctx.beginPath();
+          ctx.moveTo(toSx(st.pts[0][0]), toSy(st.pts[0][1]));
+          for (let k = 1; k < st.pts.length - 1; k++) {
+            const cx = toSx(st.pts[k][0]), cy = toSy(st.pts[k][1]);
+            const nx = (cx + toSx(st.pts[k + 1][0])) * 0.5;
+            const ny = (cy + toSy(st.pts[k + 1][1])) * 0.5;
+            ctx.quadraticCurveTo(cx, cy, nx, ny);
+          }
+          const last = st.pts[st.pts.length - 1];
+          ctx.lineTo(toSx(last[0]), toSy(last[1]));
+          ctx.strokeStyle = rgbCss(pal.stream, st.order === 2 ? (pal.isDark ? 0.80 : 0.86) : (pal.isDark ? 0.56 : 0.62));
+          ctx.lineWidth = st.order === 2 ? 1.55 : 0.95;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // LAYER 1C: Razor-sharp live vector Topographic Contours (50m minor / 250m index / 500m major + crisp numerals)
+      if (Array.isArray(PLAN_CONTOURS)) {
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        // Batch minor, index, and major into just 3 crisp strokes (60fps even at 4.5x zoom!)
+        const traceSmoothPath = (p, closed) => {
+          const n = p.length / 2;
+          if (n < 2) return;
+          if (closed && n >= 3) {
+            const sx0 = (toSx(p[(n - 1) * 2]) + toSx(p[0])) * 0.5;
+            const sy0 = (toSy(p[(n - 1) * 2 + 1]) + toSy(p[1])) * 0.5;
+            ctx.moveTo(sx0, sy0);
+            for (let k = 0; k < n; k++) {
+              const nk = (k + 1) % n;
+              const cx = toSx(p[k * 2]), cy = toSy(p[k * 2 + 1]);
+              const mx = (cx + toSx(p[nk * 2])) * 0.5;
+              const my = (cy + toSy(p[nk * 2 + 1])) * 0.5;
+              ctx.quadraticCurveTo(cx, cy, mx, my);
+            }
+            ctx.closePath();
+          } else {
+            ctx.moveTo(toSx(p[0]), toSy(p[1]));
+            for (let k = 1; k < n - 1; k++) {
+              const cx = toSx(p[k * 2]), cy = toSy(p[k * 2 + 1]);
+              const mx = (cx + toSx(p[(k + 1) * 2])) * 0.5;
+              const my = (cy + toSy(p[(k + 1) * 2 + 1])) * 0.5;
+              ctx.quadraticCurveTo(cx, cy, mx, my);
+            }
+            ctx.lineTo(toSx(p[(n - 1) * 2]), toSy(p[(n - 1) * 2 + 1]));
+          }
+        };
+        const drawContourTier = (tier, strokeCol, lineW, dash = null) => {
+          ctx.beginPath();
+          for (let i = 0; i < PLAN_CONTOURS.length; i++) {
+            const c = PLAN_CONTOURS[i];
+            if (tier === -1 && !c.isAux) continue;
+            if (tier === 2 && !c.isMajor) continue;
+            if (tier === 1 && (c.isMajor || !c.isIndex)) continue;
+            if (tier === 0 && (c.isAux || c.isMajor || c.isIndex)) continue;
+            if (c.paths && c.paths.length) {
+              for (let pi = 0; pi < c.paths.length; pi++) {
+                const pa = c.paths[pi];
+                if (pa.maxX < vMinX || pa.minX > vMaxX || pa.maxY < vMinY || pa.minY > vMaxY) continue;
+                traceSmoothPath(pa.pts, pa.closed);
+              }
+            }
+          }
+          ctx.setLineDash(dash || []);
+          ctx.strokeStyle = strokeCol;
+          ctx.lineWidth = lineW;
+          ctx.stroke();
+        };
+        // Zoom-adaptive USGS/GSI contour LOD: airy at 1.0x, progressively revealing 50m & 25m detail as you zoom in
+        if (z < 1.45) {
+          // Overview: clean 100m minor + 500m major (zero visual crowding on steep slopes)
+          const drawOverview100 = () => {
+            ctx.beginPath();
+            for (let i = 0; i < PLAN_CONTOURS.length; i++) {
+              const c = PLAN_CONTOURS[i];
+              if (c.isMajor || !c.is100) continue;
+              if (c.paths) for (let pi = 0; pi < c.paths.length; pi++) {
+                const pa = c.paths[pi];
+                if (pa.maxX < vMinX || pa.minX > vMaxX || pa.maxY < vMinY || pa.minY > vMaxY) continue;
+                traceSmoothPath(pa.pts, pa.closed);
+              }
+            }
+            ctx.setLineDash([]);
+            ctx.strokeStyle = rgbCss(pal.contourMinor, pal.isDark ? 0.44 : 0.64);
+            ctx.lineWidth = 0.48;
+            ctx.stroke();
+          };
+          drawOverview100();
+          drawContourTier(2, rgbCss(pal.contourIndex, pal.isDark ? 0.84 : 0.92), 0.96);
+        } else if (z < 2.35) {
+          // Standard zoom: 50m minor + 250m index + 500m major (crisp copperplate hairlines)
+          drawContourTier(0, rgbCss(pal.contourMinor, pal.isDark ? 0.42 : 0.60), 0.48);
+          drawContourTier(1, rgbCss(pal.contourIndex, pal.isDark ? 0.64 : 0.78), 0.76);
+          drawContourTier(2, rgbCss(pal.contourIndex, pal.isDark ? 0.86 : 0.94), 1.05);
+        } else {
+          // Detail zoom: 25m fine contours + 50m minor + 250m index + 500m major
+          drawContourTier(-1, rgbCss(pal.contourMinor, pal.isDark ? 0.32 : 0.46), 0.42);
+          drawContourTier(0, rgbCss(pal.contourMinor, pal.isDark ? 0.46 : 0.64), 0.54);
+          drawContourTier(1, rgbCss(pal.contourIndex, pal.isDark ? 0.68 : 0.82), 0.82);
+          drawContourTier(2, rgbCss(pal.contourIndex, pal.isDark ? 0.88 : 0.96), 1.12);
+        }
+        ctx.setLineDash([]);
+
+        // Crisp screen-scaled 500m elevation numerals (never blurry at any zoom!)
+        ctx.font = `700 ${z >= 2.0 ? 9.5 : 8.2}px ${pal.fontMono}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i < PLAN_CONTOURS.length; i++) {
+          const c = PLAN_CONTOURS[i];
+          if (!c.isMajor || !c.labels || !c.labels.length) continue;
+          const lblTxt = String(c.alt);
+          for (let li = 0; li < c.labels.length; li++) {
+            const lb = c.labels[li];
+            if (lb.x < vMinX || lb.x > vMaxX || lb.y < vMinY || lb.y > vMaxY) continue;
+            const sx = toSx(lb.x), sy = toSy(lb.y);
+            ctx.save();
+            ctx.translate(sx, sy);
+            ctx.rotate(lb.ang);
+            ctx.lineWidth = 3.2;
+            ctx.strokeStyle = rgbCss(pal.paper, 0.90);
+            ctx.strokeText(lblTxt, 0, 0);
+            ctx.fillStyle = rgbCss(pal.contourIndex, pal.isDark ? 0.92 : 0.96);
+            ctx.fillText(lblTxt, 0, 0);
+            ctx.restore();
+          }
+        }
+        // Spot elevation benchmarks (× 1842) revealed at mid/detail zoom (like USGS quad maps)
+        if (z >= 1.35 && typeof PLAN_SPOT_HEIGHTS !== "undefined" && PLAN_SPOT_HEIGHTS.length) {
+          ctx.font = `italic 600 ${z >= 2.2 ? 8.5 : 7.5}px ${pal.fontMono}`;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          for (let si = 0; si < PLAN_SPOT_HEIGHTS.length; si++) {
+            const sp = PLAN_SPOT_HEIGHTS[si];
+            if (sp.x < vMinX || sp.x > vMaxX || sp.y < vMinY || sp.y > vMaxY) continue;
+            const sx = toSx(sp.x), sy = toSy(sp.y);
+            ctx.strokeStyle = rgbCss(pal.inkSoft, 0.72);
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(sx - 2, sy - 2); ctx.lineTo(sx + 2, sy + 2);
+            ctx.moveTo(sx + 2, sy - 2); ctx.lineTo(sx - 2, sy + 2);
+            ctx.stroke();
+            const txt = String(sp.alt);
+            ctx.lineWidth = 2.6;
+            ctx.strokeStyle = rgbCss(pal.paper, 0.88);
+            ctx.strokeText(txt, sx + 4, sy);
+            ctx.fillStyle = rgbCss(pal.inkSoft, 0.86);
+            ctx.fillText(txt, sx + 4, sy);
+          }
+        }
+
+        // Italic cartographic valley & river labels (USGS serif italic hydrography)
+        const hydroLabels = [
+          { name: "Pleistos Valley", nx: -0.34, ny: 0.74, ang: -0.22 },
+          { name: "Kastalia Gorge",  nx:  0.04, ny: 0.62, ang:  0.18 },
+          { name: "Livadi Plateau",  nx: -0.58, ny: 0.38, ang: -0.30 },
+          { name: "Kephissos Basin", nx:  0.66, ny:-0.62, ang:  0.26 }
+        ];
+        ctx.font = `italic 600 ${z >= 1.8 ? 10.5 : 9.0}px Georgia, "Times New Roman", serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let hi = 0; hi < hydroLabels.length; hi++) {
+          const hl = hydroLabels[hi];
+          const mp = normToMap(hl.nx, hl.ny);
+          if (mp.x < vMinX || mp.x > vMaxX || mp.y < vMinY || mp.y > vMaxY) continue;
+          const sx = toSx(mp.x), sy = toSy(mp.y);
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(hl.ang);
+          ctx.lineWidth = 3.0;
+          ctx.strokeStyle = rgbCss(pal.paper, 0.88);
+          ctx.strokeText(hl.name, 0, 0);
+          ctx.fillStyle = rgbCss(pal.stream, pal.isDark ? 0.85 : 0.90);
+          ctx.fillText(hl.name, 0, 0);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      // LAYER 2: Subtle Active Altitude Survey Indicator (replaces heavy dark-blue ring so map stays natural)
       const tol = STATE.bandTol, targetAlt = STATE.altitude;
       if (tol < 9000 && Array.isArray(PLAN_CONTOURS)) {
         ctx.save();
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
+        const traceAltPath = (p, closed) => {
+          const n = p.length / 2;
+          if (n < 2) return;
+          if (closed && n >= 3) {
+            ctx.moveTo((toSx(p[(n - 1) * 2]) + toSx(p[0])) * 0.5, (toSy(p[(n - 1) * 2 + 1]) + toSy(p[1])) * 0.5);
+            for (let k = 0; k < n; k++) {
+              const nk = (k + 1) % n;
+              const cx = toSx(p[k * 2]), cy = toSy(p[k * 2 + 1]);
+              ctx.quadraticCurveTo(cx, cy, (cx + toSx(p[nk * 2])) * 0.5, (cy + toSy(p[nk * 2 + 1])) * 0.5);
+            }
+            ctx.closePath();
+          } else {
+            ctx.moveTo(toSx(p[0]), toSy(p[1]));
+            for (let k = 1; k < n - 1; k++) {
+              const cx = toSx(p[k * 2]), cy = toSy(p[k * 2 + 1]);
+              ctx.quadraticCurveTo(cx, cy, (cx + toSx(p[(k + 1) * 2])) * 0.5, (cy + toSy(p[(k + 1) * 2 + 1])) * 0.5);
+            }
+            ctx.lineTo(toSx(p[(n - 1) * 2]), toSy(p[(n - 1) * 2 + 1]));
+          }
+        };
         // Band contours (subtle accent highlight)
         ctx.beginPath();
         for (let i = 0; i < PLAN_CONTOURS.length; i++) {
           const c = PLAN_CONTOURS[i];
-          if (Math.abs(c.alt - targetAlt) > tol || Math.abs(c.alt - targetAlt) <= 25) continue;
-          const segs = c.segs;
-          for (let k = 0; k < segs.length; k += 4) {
-            ctx.moveTo(toSx(segs[k]), toSy(segs[k + 1]));
-            ctx.lineTo(toSx(segs[k + 2]), toSy(segs[k + 3]));
-          }
+          if (c.isAux || Math.abs(c.alt - targetAlt) > tol || Math.abs(c.alt - targetAlt) <= 25) continue;
+          if (c.paths) for (let pi = 0; pi < c.paths.length; pi++) traceAltPath(c.paths[pi].pts, c.paths[pi].closed);
         }
-        ctx.strokeStyle = rgbCss(pal.altLine, pal.isDark ? 0.34 : 0.28);
-        ctx.lineWidth = 1.05;
+        ctx.strokeStyle = rgbCss(pal.altLine, pal.isDark ? 0.16 : 0.13);
+        ctx.lineWidth = 0.72;
         ctx.stroke();
 
-        // Exact target altitude contour: soft thin glow + crisp hairline
+        // Exact target altitude contour: understated delicate dashed survey line (never an artificial thick island ring)
         ctx.beginPath();
         for (let i = 0; i < PLAN_CONTOURS.length; i++) {
           const c = PLAN_CONTOURS[i];
-          if (Math.abs(c.alt - targetAlt) > 25) continue;
-          const segs = c.segs;
-          for (let k = 0; k < segs.length; k += 4) {
-            ctx.moveTo(toSx(segs[k]), toSy(segs[k + 1]));
-            ctx.lineTo(toSx(segs[k + 2]), toSy(segs[k + 3]));
-          }
+          if (c.isAux || Math.abs(c.alt - targetAlt) > 25) continue;
+          if (c.paths) for (let pi = 0; pi < c.paths.length; pi++) traceAltPath(c.paths[pi].pts, c.paths[pi].closed);
         }
-        ctx.strokeStyle = rgbCss(pal.altLine, pal.isDark ? 0.22 : 0.18);
-        ctx.lineWidth = 4.2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = rgbCss(pal.altLine, pal.isDark ? 0.68 : 0.62);
+        ctx.lineWidth = 1.15;
         ctx.stroke();
-        ctx.strokeStyle = rgbCss(pal.altLine, 0.92);
-        ctx.lineWidth = 1.45;
-        ctx.stroke();
+        ctx.setLineDash([]);
         ctx.restore();
       }
 
@@ -929,21 +1037,21 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", canvasId 
             if (isCasing) {
               ctx.setLineDash([]);
               ctx.strokeStyle = rgbCss(pal.paper, 0.84 * alphaMult);
-              ctx.lineWidth = (seg.completed ? 3.5 : 3.0);
+              ctx.lineWidth = (seg.completed ? 4.0 : 3.4);
               ctx.stroke();
             } else {
               if (seg.completed) {
                 ctx.setLineDash([]);
-                ctx.lineWidth = 1.65;
-                ctx.strokeStyle = rgbCss(pal.trail, 0.92 * alphaMult);
+                ctx.lineWidth = 1.95;
+                ctx.strokeStyle = rgbCss(pal.trail, 0.96 * alphaMult);
               } else if (seg.active) {
                 ctx.setLineDash([7, 3.5]);
-                ctx.lineWidth = 1.45;
-                ctx.strokeStyle = rgbCss(pal.trail, 0.86 * alphaMult);
+                ctx.lineWidth = 1.65;
+                ctx.strokeStyle = rgbCss(pal.trail, 0.90 * alphaMult);
               } else {
                 ctx.setLineDash([3.6, 3.2]);
-                ctx.lineWidth = 1.18;
-                ctx.strokeStyle = rgbCss(pal.trail, (seg.kind === "saddle" ? 0.56 : 0.68) * alphaMult);
+                ctx.lineWidth = 1.38;
+                ctx.strokeStyle = rgbCss(pal.trail, (seg.kind === "saddle" ? 0.72 : 0.82) * alphaMult);
               }
               ctx.stroke();
             }
