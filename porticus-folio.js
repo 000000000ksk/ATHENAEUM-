@@ -235,7 +235,27 @@ function renderRevisitBox() {
       </div>`;
   }
 
-  slot.innerHTML = hodieHtml + revisitHtml;
+  const summaryParts = [];
+  if (dailyQ) summaryParts.push(`問い「${dailyQ.title.slice(0, 18)}${dailyQ.title.length > 18 ? "…" : ""}」`);
+  if (dailyW) summaryParts.push(`再訪『${dailyW.title.slice(0, 16)}${dailyW.title.length > 16 ? "…" : ""}』`);
+  const hodieOpen = localStorage.getItem("athenaeum_hodie_open_v1") === "1";
+  if (hodieHtml || revisitHtml) {
+    slot.innerHTML = `
+      <details class="mensura-box hodie-details" id="hodieDetails" ${hodieOpen ? "open" : ""}>
+        <summary>
+          <span>✦ 今日の問い・再訪（HODIE）${summaryParts.length ? `— ${esc(summaryParts.join(" / "))}` : ""}</span>
+          <span>開く / 閉じる ▾</span>
+        </summary>
+        <div class="hodie-details-body">${hodieHtml}${revisitHtml}</div>
+      </details>`;
+    if ($("hodieDetails")) {
+      $("hodieDetails").addEventListener("toggle", e => {
+        localStorage.setItem("athenaeum_hodie_open_v1", e.target.open ? "1" : "0");
+      });
+    }
+  } else {
+    slot.innerHTML = "";
+  }
 
   if ($("btnShuffleHodie")) $("btnShuffleHodie").onclick = () => {
     STATE.hodieOffset = hodieOffset + 1;

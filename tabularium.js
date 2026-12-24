@@ -26,7 +26,7 @@ function renderTabSearch(mode) {
         <button class="btn btn-accent" id="btnTSearchGo" type="button">探索する</button>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--ink-soft)">
-        ${(mode==="all"||mode==="oa") ? `<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="tOaOnly" ${mode==="oa"?"checked":""} style="width:14px;height:14px;accent-color:var(--accent)"> 公開PDF / OAのみ</label>
+        ${(mode==="all"||mode==="oa") ? `<label class="ath-check-label"><input type="checkbox" id="tOaOnly" class="ath-check" ${mode==="oa"?"checked":""}><span>公開PDF / OAのみ</span></label>
         <select id="tSort" style="width:auto;padding:4px 8px;font-size:12px"><option value="relevance">関連度順</option><option value="citations">被引用数順</option><option value="recent">新着順</option></select>
         <select id="tMinYear" style="width:auto;padding:4px 8px;font-size:12px"><option value="0">全年代</option><option value="2020">2020年以降</option><option value="2015">2015年以降</option><option value="2000">2000年以降</option></select>` : ""}
       </div><div id="tSearchMeta" style="font-size:12px;color:var(--accent);margin-top:9px">${esc(STATE.lastSearchMeta)}</div>
@@ -230,7 +230,7 @@ function renderTabManual() {
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
           <input type="text" id="exQuoteInput" value="${esc(defaultQuote)}" placeholder="蔵書票に刻む引用句1節" style="flex:1;min-width:190px">
           <select id="exOrient" style="width:auto"><option value="portrait">縦長（900×1200）</option><option value="landscape">横長（1200×675）</option></select>
-          <button class="btn btn-sm btn-accent" id="btnGenExLibris" type="button">✦ 蔵書票画像を生成・保存</button>
+          <button class="btn btn-sm btn-accent" id="btnGenExLibris" type="button">✦ 蔵書票PNGを保存</button><button class="btn btn-sm btn-ghost" id="btnArchivumSurveyPng" type="button">△ 2D測量図PNG（1200×900）</button>
         </div>
         <div id="exLibrisSlot"></div>
       </div>
@@ -244,7 +244,7 @@ function renderTabManual() {
           <input type="text" id="shareRouteTitle" placeholder="推薦ルート名（例：時間論の初登攀ルート）" style="flex:1;min-width:180px">
           <select id="shareByQ" style="width:auto"><option value="">問いから一括選択…</option>${STATE.questions.map(q => `<option value="${esc(q.id)}">${esc(q.title)}</option>`).join("")}</select>
         </div>
-        <div class="route-pick-list" id="routePickList">${STATE.works.slice().sort((a,b)=>a.altitude-b.altitude).map(w => `<label class="route-pick-item"><input type="checkbox" data-rp="${esc(w.id)}" style="width:15px;height:15px;accent-color:var(--accent)"><span class="numeral" style="color:var(--gold);min-width:52px">${fmtAlt(w.altitude)}</span><span>${esc(w.title)} <span style="color:var(--ink-faint)">(${esc(w.author)})</span></span></label>`).join("")}</div>
+        <div class="route-pick-list" id="routePickList">${STATE.works.slice().sort((a,b)=>a.altitude-b.altitude).map(w => `<label class="route-pick-item"><input type="checkbox" data-rp="${esc(w.id)}" class="ath-check"><span class="numeral" style="color:var(--gold);min-width:52px">${fmtAlt(w.altitude)}</span><span>${esc(w.title)} <span style="color:var(--ink-faint)">(${esc(w.author)})</span></span></label>`).join("")}</div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
           <button class="btn btn-sm btn-accent" id="btnMakeRouteUrl" type="button">✦ 共有URLを生成して複写</button>
           <span id="routePickCount" class="numeral" style="font-size:11.5px;color:var(--ink-faint)">0 件選択中</span>
@@ -381,6 +381,14 @@ function renderTabManual() {
     $("mFetchStatus").textContent = "";
     toast(`『${nw.title}』（${fmtAlt(nw.altitude)}）を収蔵しました`, 6500, { label:"地図でこの標高を見る", onClick:() => jumpToWorkOnMap(nw) });
   };
+
+  // 2D Survey Plate PNG from ARCHIVUM (v62)
+  if ($("btnArchivumSurveyPng")) {
+    $("btnArchivumSurveyPng").onclick = () => {
+      if (typeof exportSurveyMapCardPng === "function") exportSurveyMapCardPng($("exQuoteInput")?.value || "");
+      else toast("測量図PNG書き出し機能が読み込まれていません");
+    };
+  }
 
   // Ex-Libris PNG Generation
   $("btnGenExLibris").onclick = async () => {

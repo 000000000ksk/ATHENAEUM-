@@ -614,3 +614,119 @@ body.view-sp .guide-action-grid,
 body.view-sp .guide-ops-grid { grid-template-columns: 1fr; }
 body.view-sp .guide-recipe-item,
 body.view-sp .guide-room-card { flex-direction: column; align-items: flex-start; gap: 8px; }
+
+/* === v62: SP HUD COLLISION FIX, SHORT-TAB BG FIX, PLAN 2 PART 2 === */
+/* Prevent dark :root background band on short tabs (V. TABULARIUM etc.) */
+html { min-height: 100%; background: var(--desk); }
+body { min-height: 100dvh; background: var(--desk); }
+
+/* Vertical profile compact HUDs (prevent covering mountain peaks on SP) */
+.side-mode-hud,
+.side-pin-hud {
+  height: 24px !important;
+  min-height: 24px !important;
+  background: color-mix(in srgb, var(--folio) 88%, transparent) !important;
+}
+.side-mode-hud .mzh-readout,
+.side-pin-hud .mzh-readout {
+  height: 22px !important;
+  min-height: 22px !important;
+  font-size: 10px !important;
+  padding: 0 7px !important;
+  line-height: 22px !important;
+}
+
+/* SP 2D map: move scale HUD to top-left so it NEVER overlaps bottom-right zoom/pin HUD */
+@media (max-width: 640px) {
+  .map-scale-hud {
+    top: 6px !important;
+    bottom: auto !important;
+    left: 6px !important;
+    height: 22px !important;
+    padding: 0 6px !important;
+    font-size: 9px !important;
+    gap: 4px !important;
+  }
+  .map-ghost-hud { top: 32px !important; }
+  .map-zoom-hud:not(.side-mode-hud):not(.side-pin-hud) {
+    right: 6px !important;
+    bottom: 6px !important;
+    height: 30px !important;
+  }
+  .map-zoom-hud:not(.side-mode-hud):not(.side-pin-hud) .mzh-btn,
+  .map-zoom-hud:not(.side-mode-hud):not(.side-pin-hud) .mzh-readout {
+    height: 28px !important;
+    min-height: 28px !important;
+    font-size: 10.5px !important;
+    padding: 0 7px !important;
+  }
+  .side-mode-hud { top: 4px !important; left: 4px !important; }
+  .side-pin-hud { right: 4px !important; bottom: 4px !important; }
+}
+body.view-sp .map-scale-hud {
+  top: 6px !important;
+  bottom: auto !important;
+  left: 6px !important;
+  height: 22px !important;
+  padding: 0 6px !important;
+  font-size: 9px !important;
+}
+body.view-sp .map-ghost-hud { top: 32px !important; }
+body.view-sp .map-zoom-hud:not(.side-mode-hud):not(.side-pin-hud) {
+  right: 6px !important;
+  bottom: 6px !important;
+  height: 30px !important;
+}
+body.view-sp .map-zoom-hud:not(.side-mode-hud):not(.side-pin-hud) .mzh-btn,
+body.view-sp .map-zoom-hud:not(.side-mode-hud):not(.side-pin-hud) .mzh-readout {
+  height: 28px !important;
+  min-height: 28px !important;
+  font-size: 10.5px !important;
+  padding: 0 7px !important;
+}
+
+/* Plan 2 Part 2 — 案E: Collapsible HODIE & Revisit drawer */
+.hodie-details { margin-top: 12px; }
+.hodie-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+}
+
+/* Plan 2 Part 2 — 案G: Scriptorium collapsible export popover */
+.sc-export-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.ath-export-menu {
+  position: relative;
+  display: inline-block;
+}
+.ath-export-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.ath-export-menu > summary::-webkit-details-marker { display: none; }
+.ath-export-pop {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 25;
+  min-width: 196px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--rule-strong);
+  background: var(--folio);
+  box-shadow: 0 8px 24px rgba(0,0,0,.18);
+}
+.ath-export-pop .btn {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}

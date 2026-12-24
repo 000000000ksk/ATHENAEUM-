@@ -835,6 +835,24 @@ function renderGuideStep() {
   });
 }
 
+
+/* === v62: SYNC HTML ROOT BACKGROUND TO ACTIVE BODY THEME (PREVENT SHORT-TAB DARK BAND) === */
+function syncHtmlThemeBg() {
+  try {
+    const b = document.body, d = document.documentElement;
+    if (!b || !d) return;
+    const th = b.getAttribute("data-theme");
+    if (th) d.setAttribute("data-theme", th);
+    const sp = b.getAttribute("data-solar-palette");
+    if (sp) d.setAttribute("data-solar-palette", sp);
+    else d.removeAttribute("data-solar-palette");
+    if (typeof getComputedStyle === "function") {
+      const desk = getComputedStyle(b).getPropertyValue("--desk").trim();
+      if (desk) d.style.backgroundColor = desk;
+    }
+  } catch {}
+}
+
 async function init() {
   STATE.isStandalone = Boolean(window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true);
   STATE.geminiKey = localStorage.getItem("athenaeum_gkey_v5") || "";
@@ -848,6 +866,8 @@ async function init() {
   STATE.solarSyncStyle = localStorage.getItem("athenaeum_solar_syncstyle_v7") === "1";
   applyStyle(localStorage.getItem("athenaeum_style_v6") || "persian", false);
   applyTheme(localStorage.getItem("athenaeum_theme_v6") || "nox-persica");
+  syncHtmlThemeBg();
+  if (typeof MutationObserver === "function") { new MutationObserver(syncHtmlThemeBg).observe(document.body, { attributes: true, attributeFilter: ["data-theme", "data-solar-palette", "data-style"] }); }
   if (STATE.appearanceMode !== "manual") applyAppearanceBySchedule(false);
   else updateSolarBadge();
   setInterval(() => { if (STATE.appearanceMode !== "manual") applyAppearanceBySchedule(true); }, 60000);

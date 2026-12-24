@@ -107,42 +107,47 @@ function getBirdSurfaceAlt(nx, ny) {
 
 /* === KJERAG PRISMATIC SOLAR HALO (RISES BEHIND SUMMIT LIKE PV KEY VISUAL) === */
 function buildKjeragSkyBackdropCss(hx, hy, hr, mapBg, bgRgb, accentRgb) {
-  const xPx = Math.round(hx), yPx = Math.round(hy), rPx = Math.max(70, Math.round(hr));
-  const skyTop = rgbCss(mixRgb(bgRgb, accentRgb, 0.24), 1);
-  const skyMid = rgbCss(mixRgb(bgRgb, accentRgb, 0.10), 1);
+  const xPx = Math.round(hx), yPx = Math.round(hy * 0.78), rPx = Math.max(64, Math.round(hr * 0.80));
+  const skyTop = rgbCss(mixRgb(bgRgb, accentRgb, 0.18), 1);
+  const skyMid = rgbCss(mixRgb(bgRgb, accentRgb, 0.07), 1);
+  const horizonMask = `linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 48%, ${mapBg} 74%, ${mapBg} 100%)`;
   const haloRing = `radial-gradient(circle ${rPx}px at ${xPx}px ${yPx}px,` +
-    ` rgba(255,252,244,0.34) 0%,` +
-    ` rgba(255,252,244,0.06) 56%,` +
-    ` rgba(232,118,84,0.34) 71%,` +
-    ` rgba(246,216,138,0.52) 76%,` +
-    ` rgba(255,255,255,0.68) 80%,` +
-    ` rgba(114,206,248,0.52) 85%,` +
-    ` rgba(52,96,210,0.28) 90%,` +
+    ` rgba(255,252,244,0.20) 0%,` +
+    ` rgba(255,252,244,0.03) 56%,` +
+    ` rgba(232,118,84,0.18) 71%,` +
+    ` rgba(246,216,138,0.28) 76%,` +
+    ` rgba(255,255,255,0.36) 80%,` +
+    ` rgba(114,206,248,0.26) 85%,` +
+    ` rgba(52,96,210,0.14) 90%,` +
     ` rgba(52,96,210,0) 97%)`;
-  const outerGold = `radial-gradient(circle ${Math.round(rPx * 1.12)}px at ${xPx}px ${yPx}px,` +
+  const outerGold = `radial-gradient(circle ${Math.round(rPx * 1.08)}px at ${xPx}px ${yPx}px,` +
     ` rgba(198,159,89,0) 86%,` +
-    ` rgba(198,159,89,0.28) 89%,` +
+    ` rgba(198,159,89,0.18) 89%,` +
     ` rgba(198,159,89,0) 92%)`;
-  return `${outerGold}, ${haloRing}, linear-gradient(180deg, ${skyTop} 0%, ${skyMid} 46%, ${mapBg} 82%, ${mapBg} 100%)`;
+  return `${horizonMask}, ${outerGold}, ${haloRing}, linear-gradient(180deg, ${skyTop} 0%, ${skyMid} 44%, ${mapBg} 78%, ${mapBg} 100%)`;
 }
 
 function drawKjeragHaloOnCtx(ctx, hx, hy, hr) {
+  const cy = hy * 0.78, rr = hr * 0.80;
   ctx.save();
-  const hg = ctx.createRadialGradient(hx, hy, hr * 0.42, hx, hy, hr);
-  hg.addColorStop(0, "rgba(255,252,244,0.16)");
+  ctx.beginPath();
+  ctx.rect(0, 0, ctx.canvas.width, Math.max(cy + rr * 0.45, ctx.canvas.height * 0.62));
+  ctx.clip();
+  const hg = ctx.createRadialGradient(hx, cy, rr * 0.42, hx, cy, rr);
+  hg.addColorStop(0, "rgba(255,252,244,0.10)");
   hg.addColorStop(0.58, "rgba(255,252,244,0.02)");
-  hg.addColorStop(0.71, "rgba(232,118,84,0.34)");
-  hg.addColorStop(0.76, "rgba(246,216,138,0.50)");
-  hg.addColorStop(0.80, "rgba(255,255,255,0.64)");
-  hg.addColorStop(0.85, "rgba(114,206,248,0.48)");
-  hg.addColorStop(0.90, "rgba(52,96,210,0.24)");
+  hg.addColorStop(0.71, "rgba(232,118,84,0.18)");
+  hg.addColorStop(0.76, "rgba(246,216,138,0.28)");
+  hg.addColorStop(0.80, "rgba(255,255,255,0.36)");
+  hg.addColorStop(0.85, "rgba(114,206,248,0.26)");
+  hg.addColorStop(0.90, "rgba(52,96,210,0.14)");
   hg.addColorStop(1, "rgba(52,96,210,0)");
   ctx.fillStyle = hg;
-  ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(hx, cy, rr, 0, Math.PI * 2); ctx.fill();
 
-  ctx.strokeStyle = "rgba(198,159,89,0.34)";
-  ctx.lineWidth = 1.05;
-  ctx.beginPath(); ctx.arc(hx, hy, hr * 0.99, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(198,159,89,0.20)";
+  ctx.lineWidth = 1.0;
+  ctx.beginPath(); ctx.arc(hx, cy, rr * 0.99, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
 }
 

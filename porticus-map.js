@@ -2077,8 +2077,8 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
 
     // Mount mode toggle HUD + pin HUD + fast drag
     const modeHud = document.createElement("div");
-    modeHud.className = "map-zoom-hud";
-    modeHud.style.cssText = "right:auto;left:8px;bottom:auto;top:6px";
+    modeHud.className = "map-zoom-hud side-mode-hud";
+    modeHud.style.cssText = "right:auto;left:6px;bottom:auto;top:4px";
     modeHud.innerHTML =
       `<button type="button" class="mzh-readout" data-smode="panoramic" style="border-left:0;padding:0 8px;opacity:.72">全域パノラマ</button>` +
       `<button type="button" class="mzh-readout" data-smode="trail" style="padding:0 8px;font-weight:700;color:var(--seal)">沿線プロファイル</button>`;
@@ -2089,7 +2089,7 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
     });
 
     const sideHud = document.createElement("div");
-    sideHud.className = "map-zoom-hud";
+    sideHud.className = "map-zoom-hud side-pin-hud";
     sideHud.innerHTML = `<button type="button" class="mzh-readout mzh-pin-btn" data-mzh="pins" style="border-left:0;border-right:0;padding:0 8px;white-space:nowrap">点:${getMapPinModeLabel()}</button>`;
     wrap.appendChild(sideHud);
     syncAllMapPinHudButtons();
@@ -2382,8 +2382,8 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
   wrap.innerHTML = svg;
 
   const modeHud = document.createElement("div");
-  modeHud.className = "map-zoom-hud";
-  modeHud.style.cssText = "right:auto;left:8px;bottom:auto;top:6px";
+  modeHud.className = "map-zoom-hud side-mode-hud";
+  modeHud.style.cssText = "right:auto;left:6px;bottom:auto;top:4px";
   modeHud.setAttribute("aria-label", "縦マップ表示切替");
   modeHud.innerHTML =
     `<button type="button" class="mzh-readout" data-smode="panoramic" style="border-left:0;padding:0 8px;font-weight:700;color:var(--seal)">全域パノラマ</button>` +
@@ -2395,7 +2395,7 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
   });
 
   const sideHud = document.createElement("div");
-  sideHud.className = "map-zoom-hud";
+  sideHud.className = "map-zoom-hud side-pin-hud";
   sideHud.setAttribute("aria-label", "断面図の点表示操作");
   sideHud.innerHTML = `<button type="button" class="mzh-readout mzh-pin-btn" data-mzh="pins" style="border-left:0;border-right:0;padding:0 8px;white-space:nowrap" title="点の表示数切替（非表示 / 少 / 標準 / 全表示）">点:${getMapPinModeLabel()}</button>`;
   wrap.appendChild(sideHud);
