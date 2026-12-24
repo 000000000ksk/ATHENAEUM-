@@ -337,3 +337,280 @@ body.quiet-study .mlh-toggle,body.quiet-study .mlh-panel,body.quiet-study .map-s
 body.view-sp .atlas-head{flex-direction:column;align-items:stretch;gap:8px}
 body.view-sp #mapModeBtns{flex-wrap:nowrap !important;overflow-x:auto;padding-bottom:2px}
 body.view-sp #mapModeBtns .tab-chip,body.view-sp #mapModeBtns .btn-sm{white-space:nowrap;flex-shrink:0}
+
+/* === v61: ONBOARDING & 4-TAB HANDBOOK === */
+.guide-modal-box { max-width: 680px; width: min(94vw, 680px); }
+.guide-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.guide-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--rule-strong);
+  background: var(--desk);
+  padding: 2px;
+  gap: 2px;
+}
+.guide-mode-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 11px;
+  padding: 4px 8px;
+  min-height: 26px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+  transition: background .15s, color .15s;
+}
+.guide-mode-btn.active {
+  background: var(--folio);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  font-weight: 600;
+}
+.guide-modal-body { display: flex; flex-direction: column; gap: 12px; }
+.guide-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--rule);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+.guide-tabs::-webkit-scrollbar { display: none; }
+.guide-tab-btn {
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12px;
+  padding: 6px 12px;
+  min-height: 32px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.guide-tab-btn:hover { color: var(--ink); background: var(--desk); }
+.guide-tab-btn.active {
+  color: var(--ink);
+  border-bottom-color: var(--gold);
+  font-weight: 600;
+}
+.guide-lead {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--ink-soft);
+  margin: 0;
+}
+.guide-step-kicker {
+  font-size: 10.5px;
+  letter-spacing: .12em;
+  color: var(--gold);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.guide-step-title {
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--ink);
+  margin: 0 0 8px 0;
+  font-weight: 600;
+}
+.guide-diagram-box {
+  border: 1px solid var(--rule);
+  background: var(--map-bg, var(--desk));
+  padding: 12px;
+  margin: 8px 0 12px;
+}
+.guide-diagram-box svg { display: block; width: 100%; height: auto; }
+.guide-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.guide-pill {
+  font-size: 11px;
+  color: var(--ink-soft);
+  border: 1px solid var(--rule);
+  background: var(--desk);
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+.guide-legend-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.guide-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  background: var(--folio);
+}
+.guide-legend-swatch {
+  flex: 0 0 44px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--map-bg, var(--desk));
+  border: 1px solid var(--rule);
+}
+.guide-legend-name { font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.3; }
+.guide-legend-desc { font-size: 11px; color: var(--ink-faint); line-height: 1.4; margin-top: 2px; }
+
+.guide-action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.guide-action-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--rule-strong);
+  background: var(--folio);
+  color: var(--ink);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color .15s, background .15s, transform .12s;
+}
+.guide-action-card:hover {
+  border-color: var(--gold);
+  background: var(--desk);
+  transform: translateY(-1px);
+}
+.guide-action-num { font-size: 10px; letter-spacing: .12em; color: var(--gold); }
+.guide-action-title { font-size: 13px; font-weight: 600; color: var(--ink); line-height: 1.35; }
+.guide-action-sub { font-size: 11px; color: var(--ink-faint); line-height: 1.45; }
+
+.guide-recipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.guide-recipe-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  background: var(--folio);
+}
+.guide-recipe-q { font-size: 12.5px; font-weight: 600; color: var(--ink); line-height: 1.35; }
+.guide-recipe-a { font-size: 11px; color: var(--ink-faint); line-height: 1.45; margin-top: 2px; }
+
+.guide-room-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.guide-room-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  background: var(--folio);
+}
+.guide-room-lat { font-size: 10px; letter-spacing: .12em; color: var(--gold); }
+.guide-room-jp { font-size: 13px; font-weight: 600; color: var(--ink); margin-left: 6px; }
+.guide-room-desc { font-size: 11.5px; color: var(--ink-soft); line-height: 1.45; margin-top: 3px; }
+
+.guide-ops-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.guide-op-item {
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  background: var(--desk);
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+.guide-op-item strong { color: var(--ink); }
+
+.guide-modal-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.guide-foot-btns { display: flex; gap: 8px; align-items: center; }
+
+/* Custom archival non-blue checkbox */
+.ath-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  user-select: none;
+}
+.ath-check {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid var(--rule-strong);
+  background: var(--folio);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color .15s, background .15s;
+}
+.ath-check::after {
+  content: "";
+  width: 8px;
+  height: 5px;
+  border-left: 2px solid var(--folio);
+  border-bottom: 2px solid var(--folio);
+  transform: rotate(-45deg) translate(0.5px, -1px) scale(0);
+  transition: transform .12s ease;
+}
+.ath-check:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.ath-check:checked::after {
+  transform: rotate(-45deg) translate(0.5px, -1px) scale(1);
+}
+.ath-check:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .guide-legend-grid,
+  .guide-action-grid,
+  .guide-ops-grid { grid-template-columns: 1fr; }
+  .guide-head-actions { gap: 4px; }
+  .guide-mode-btn { padding: 4px 6px; font-size: 10.5px; }
+  .guide-tab-btn { min-height: 36px; padding: 6px 10px; }
+  .guide-recipe-item,
+  .guide-room-card { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+body.view-sp .guide-legend-grid,
+body.view-sp .guide-action-grid,
+body.view-sp .guide-ops-grid { grid-template-columns: 1fr; }
+body.view-sp .guide-recipe-item,
+body.view-sp .guide-room-card { flex-direction: column; align-items: flex-start; gap: 8px; }

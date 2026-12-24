@@ -36,11 +36,11 @@
       <span class="brand-sub" id="brandSub">ATHENAEUM — パルナッソス等高線測量書庫</span>
     </div>
     <nav class="nav-pc" id="navPc">
-      <button class="nav-btn active" data-room="porticus" type="button"><span class="n-lat">I. PORTICUS</span><span class="n-jp">抜粋抄・地形図</span></button>
-      <button class="nav-btn" data-room="quaestiones" type="button"><span class="n-lat">II. QUAESTIONES</span><span class="n-jp">問いの柱廊</span></button>
+      <button class="nav-btn active" data-room="porticus" type="button"><span class="n-lat">I. PORTICUS</span><span class="n-jp">地形図・抜粋</span></button>
+      <button class="nav-btn" data-room="quaestiones" type="button"><span class="n-lat">II. QUAESTIONES</span><span class="n-jp">問いと蔵書群</span></button>
       <button class="nav-btn" data-room="scriptorium" type="button"><span class="n-lat">III. SCRIPTORIUM</span><span class="n-jp">写本室</span></button>
-      <button class="nav-btn" data-room="itinerarium" type="button"><span class="n-lat">IV. ITINERARIUM</span><span class="n-jp">導きの回廊</span></button>
-      <button class="nav-btn" data-room="tabularium" type="button"><span class="n-lat">V. TABULARIUM</span><span class="n-jp">書庫・探索</span></button>
+      <button class="nav-btn" data-room="itinerarium" type="button"><span class="n-lat">IV. ITINERARIUM</span><span class="n-jp">登攀ルート編成</span></button>
+      <button class="nav-btn" data-room="tabularium" type="button"><span class="n-lat">V. TABULARIUM</span><span class="n-jp">書庫管理・探索</span></button>
     </nav>
     <div class="top-tools">
       <button class="util-btn" id="btnTopQuiet" type="button" aria-pressed="false" title="素描モード（装飾を抑えた集中表示）へ切替">☾ 素描</button>
@@ -63,18 +63,14 @@
           <button class="tab-chip active" data-mmode="both" type="button">併置</button>
           <button class="tab-chip" data-mmode="folded" type="button">畳む</button>
           <button class="btn btn-sm btn-ghost" style="padding:2px 8px;min-height:26px;font-size:11px" id="btnMapExpand" type="button">⛶ 拡大</button>
+          <button class="btn btn-sm btn-ghost" style="padding:2px 8px;min-height:26px;font-size:11px" id="btnMapSurveyPng" type="button" title="現在の2D測量図を1200×900 PNGで書き出す">△ 測量図PNG</button>
         </div>
       </div>
       <div class="maps-grid" id="mapsGrid">
         <div class="map-pane" id="panePlan">
           <div class="map-pane-head">
             <span>TABULA — 平面等高線地図（ドラッグ移動・ホイール拡大）</span>
-            <div style="display:flex;gap:4px;align-items:center">
-              <button class="btn btn-sm btn-ghost" style="padding:1px 7px;min-height:26px" id="btnMapZoomIn" type="button">＋</button>
-              <button class="btn btn-sm btn-ghost" style="padding:1px 7px;min-height:26px" id="btnMapZoomOut" type="button">−</button>
-              <button class="btn btn-sm btn-ghost" style="padding:1px 7px;min-height:26px" id="btnMapReset" type="button">全景</button>
-              <span class="numeral" id="planCount" style="margin-left:4px">0 件</span>
-            </div>
+            <span class="numeral" id="planCount">0 件</span>
           </div>
           <div class="map-legend"><span>△ 峰・三角点</span><span>○ 未踏</span><span>◎ 登攀中</span><span>● 踏破済 / 殿堂</span><span>- - 登山道</span></div>
           <div id="planSvgWrap"></div>
@@ -173,25 +169,41 @@
 </main>
 
 <nav class="nav-mobile" id="navMobile">
-  <button class="nav-btn active" data-room="porticus" type="button"><span class="n-lat">I. PORTICUS</span><span class="n-jp">抜粋抄</span></button>
+  <button class="nav-btn active" data-room="porticus" type="button"><span class="n-lat">I. PORTICUS</span><span class="n-jp">地形図</span></button>
   <button class="nav-btn" data-room="quaestiones" type="button"><span class="n-lat">II. QUAESTIO</span><span class="n-jp">問い</span></button>
   <button class="nav-btn" data-room="scriptorium" type="button"><span class="n-lat">III. SCRIPTOR</span><span class="n-jp">写本室</span></button>
-  <button class="nav-btn" data-room="itinerarium" type="button"><span class="n-lat">IV. ITINER</span><span class="n-jp">導き</span></button>
-  <button class="nav-btn" data-room="tabularium" type="button"><span class="n-lat">V. TABULAR</span><span class="n-jp">探索</span></button>
+  <button class="nav-btn" data-room="itinerarium" type="button"><span class="n-lat">IV. ITINER</span><span class="n-jp">ルート</span></button>
+  <button class="nav-btn" data-room="tabularium" type="button"><span class="n-lat">V. TABULAR</span><span class="n-jp">書庫</span></button>
 </nav>
 
-<!-- MODAL: FIRST ASCENT GUIDE -->
+<!-- MODAL: FIRST ASCENT GUIDE & 4-TAB HANDBOOK (v61) -->
 <div class="modal" id="firstAscentModal">
-  <div class="modal-box">
-    <div class="modal-head"><span>PRIMUS ASCENSUS — 初登攀の栞</span><button class="btn btn-sm btn-ghost" data-close="firstAscentModal" type="button">スキップ</button></div>
-    <div class="modal-body">
+  <div class="modal-box guide-modal-box">
+    <div class="modal-head">
+      <span id="guideModalTitle">PRIMUS ASCENSUS — 初登攀の栞</span>
+      <div class="guide-head-actions">
+        <div class="guide-mode-switch" role="tablist" aria-label="案内表示切替">
+          <button class="guide-mode-btn" id="btnGuideModeWelcome" data-gmode="welcome" type="button">初回3ステップ</button>
+          <button class="guide-mode-btn" id="btnGuideModeHandbook" data-gmode="handbook" type="button">4タブ手引き</button>
+        </div>
+        <button class="btn btn-sm btn-ghost" data-close="firstAscentModal" type="button">閉じる</button>
+      </div>
+    </div>
+    <div class="modal-body guide-modal-body">
+      <div class="guide-tabs is-hidden" id="guideHandbookTabs" role="tablist" aria-label="手引きタブ">
+        <button class="guide-tab-btn active" data-gtab="welcome" type="button">はじめて</button>
+        <button class="guide-tab-btn" data-gtab="symbols" type="button">測量記号と操作</button>
+        <button class="guide-tab-btn" data-gtab="recipes" type="button">やりたいこと逆引き</button>
+        <button class="guide-tab-btn" data-gtab="rooms" type="button">5部屋の役割</button>
+      </div>
       <div class="guide-step-dots" id="guideDots"></div>
       <div id="guideStepBody"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--rule)">
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft);cursor:pointer">
-          <input type="checkbox" id="chkHideGuide" style="width:15px;height:15px;accent-color:var(--accent)"> 次回から自動で表示しない
+      <div class="guide-modal-foot">
+        <label class="ath-check-label">
+          <input type="checkbox" id="chkHideGuide" class="ath-check">
+          <span>次回から自動で表示しない</span>
         </label>
-        <div style="display:flex;gap:7px">
+        <div class="guide-foot-btns" id="guideStepNav">
           <button class="btn btn-sm btn-ghost" id="btnGuidePrev" type="button">← 戻る</button>
           <button class="btn btn-sm btn-accent" id="btnGuideNext" type="button">次へ →</button>
         </div>

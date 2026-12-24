@@ -21,14 +21,21 @@ function bindGlobalEvents() {
   $("brandHome").onclick = () => switchRoom("porticus");
   document.querySelectorAll("[data-room]").forEach(b => { b.onclick = () => switchRoom(b.dataset.room); });
   $("btnViewPc").onclick = () => applyViewMode("pc"); $("btnViewSp").onclick = () => applyViewMode("sp");
-  $("btnGuide").onclick = openFirstAscentGuide;
+  $("btnGuide").onclick = () => openFirstAscentGuide("handbook", "welcome");
   if ($("btnTopQuiet")) $("btnTopQuiet").onclick = () => {
     toggleQuietStudy();
     syncTopQuietBtnLabel();
   };
-  $("btnGuidePrev").onclick = () => { if (STATE.guideStep > 0) { STATE.guideStep--; renderGuideStep(); } };
-  $("btnGuideNext").onclick = () => { if (STATE.guideStep < GUIDE_STEPS.length - 1) { STATE.guideStep++; renderGuideStep(); } else closeModal("firstAscentModal"); };
-  $("chkHideGuide").onchange = e => localStorage.setItem("athenaeum_hide_guide_v1", e.target.checked ? "1" : "0");
+  if ($("btnGuideModeWelcome")) $("btnGuideModeWelcome").onclick = () => { STATE.guideMode = "welcome"; renderGuideStep(); };
+  if ($("btnGuideModeHandbook")) $("btnGuideModeHandbook").onclick = () => { STATE.guideMode = "handbook"; renderGuideStep(); };
+  if ($("guideHandbookTabs")) {
+    $("guideHandbookTabs").querySelectorAll("[data-gtab]").forEach(b => {
+      b.onclick = () => { STATE.guideTab = b.dataset.gtab; renderGuideStep(); };
+    });
+  }
+  if ($("btnGuidePrev")) $("btnGuidePrev").onclick = () => { if (STATE.guideStep > 0) { STATE.guideStep--; renderGuideStep(); } };
+  if ($("btnGuideNext")) $("btnGuideNext").onclick = () => { if (STATE.guideStep < 2) { STATE.guideStep++; renderGuideStep(); } else closeModal("firstAscentModal"); };
+  if ($("chkHideGuide")) $("chkHideGuide").onchange = e => localStorage.setItem("athenaeum_hide_guide_v1", e.target.checked ? "1" : "0");
 
   $("mapModeBtns").querySelectorAll("[data-mmode]").forEach(b => {
     b.onclick = () => {
@@ -39,18 +46,22 @@ function bindGlobalEvents() {
   });
   $("btnAltDown").onclick = () => setAltitude(STATE.altitude - 50, true); $("btnAltUp").onclick = () => setAltitude(STATE.altitude + 50, true);
   $("altBandTol").onchange = e => { STATE.bandTol = Number(e.target.value); STATE.porticusIndex = 0; renderPorticus(); };
-  $("btnMapZoomIn").onclick = () => {
+  if ($("btnMapZoomIn")) $("btnMapZoomIn").onclick = () => {
     if (typeof smoothPlanZoom === "function" && smoothPlanZoom(1.38, "planSvgWrap")) return;
     STATE.mapZoom = Math.min(4.5, Number((STATE.mapZoom * 1.38).toFixed(2))); renderPorticus();
   };
-  $("btnMapZoomOut").onclick = () => {
+  if ($("btnMapZoomOut")) $("btnMapZoomOut").onclick = () => {
     if (typeof smoothPlanZoom === "function" && smoothPlanZoom(1 / 1.38, "planSvgWrap")) return;
     STATE.mapZoom = Math.max(1, Number((STATE.mapZoom / 1.38).toFixed(2))); if (STATE.mapZoom<=1.01) { STATE.mapZoom=1; STATE.mapPanX=0; STATE.mapPanY=0; } renderPorticus();
   };
-  $("btnMapReset").onclick = () => {
+  if ($("btnMapReset")) $("btnMapReset").onclick = () => {
     STATE.ridgeFocus="";
     if (typeof resetPlanViewSmooth === "function" && resetPlanViewSmooth("planSvgWrap")) { renderPorticus(); return; }
     STATE.mapZoom=1; STATE.mapPanX=0; STATE.mapPanY=0; renderPorticus();
+  };
+  if ($("btnMapSurveyPng")) $("btnMapSurveyPng").onclick = () => {
+    if (typeof exportSurveyMapCardPng === "function") exportSurveyMapCardPng();
+    else toast("測量図PNG書き出し機能が読み込まれていません");
   };
   if ($("btnBirdReset")) $("btnBirdReset").onclick = () => {
     if (typeof resetBirdViewSmooth === "function" && resetBirdViewSmooth("birdSvgWrap")) return;
@@ -553,6 +564,277 @@ function renderQuickSearchResults() {
   });
 }
 
+
+/* === 15.6 FIRST ASCENT 3-STEP ONBOARDING & 4-TAB HANDBOOK (v61) === */
+const GUIDE_LEGEND_ITEMS = [
+  {
+    name: "踏破トレイル（実線）",
+    desc: "読了・踏破した蔵書同士を結ぶ軌跡。再読するほど線が太く濃くなります。",
+    svg: '<svg viewBox="0 0 40 24" width="38" height="22"><path d="M3,17 Q18,5 37,11" fill="none" stroke="var(--map-bg,#f6f4ec)" stroke-width="4.2"/><path d="M3,17 Q18,5 37,11" fill="none" stroke="var(--ink,#2a2621)" stroke-width="2" stroke-linecap="round"/><circle cx="37" cy="11" r="2.6" fill="var(--ink,#2a2621)"/></svg>'
+  },
+  {
+    name: "計画・未踏ルート（破線）",
+    desc: "これから登る予定の文献や、未踏の前提文献へ向かう登山道です。",
+    svg: '<svg viewBox="0 0 40 24" width="38" height="22"><path d="M3,16 Q20,8 37,12" fill="none" stroke="var(--map-bg,#f6f4ec)" stroke-width="3.8"/><path d="M3,16 Q20,8 37,12" fill="none" stroke="var(--accent,#8c3b2b)" stroke-width="1.6" stroke-dasharray="4 3" stroke-linecap="round"/><circle cx="37" cy="12" r="2.4" fill="var(--map-bg,#f6f4ec)" stroke="var(--accent,#8c3b2b)" stroke-width="1.4"/></svg>'
+  },
+  {
+    name: "迂回・巻き道（赭色一点鎖線）",
+    desc: "難所で立ち止まった際、麓の入門書へ一時的に降りて戻る迂回ルートです。",
+    svg: '<svg viewBox="0 0 40 24" width="38" height="22"><path d="M3,14 Q20,22 37,10" fill="none" stroke="var(--map-bg,#f6f4ec)" stroke-width="3.8"/><path d="M3,14 Q20,22 37,10" fill="none" stroke="var(--gold,#9a7b3c)" stroke-width="1.7" stroke-dasharray="6 2.5 1.5 2.5" stroke-linecap="round"/></svg>'
+  },
+  {
+    name: "ベースキャンプ（BC・天幕と旗）",
+    desc: "難解な本で一時撤退した地点（例：p.84）。写本室で設営すると地図に天幕が立ちます。",
+    svg: '<svg viewBox="0 0 40 24" width="38" height="22"><path d="M12,19 L20,7 L28,19 Z" fill="var(--map-bg,#f6f4ec)" stroke="var(--ink,#2a2621)" stroke-width="1.4"/><line x1="20" y1="7" x2="20" y2="2.5" stroke="var(--ink,#2a2621)" stroke-width="1.2"/><polygon points="20,2.5 26,4.5 20,6.5" fill="var(--seal,#a43728)"/></svg>'
+  },
+  {
+    name: "水場・山小屋（二重小円）",
+    desc: "事典・ハンドブックなど、何度も立ち戻って参照する常備リファレンスです。",
+    svg: '<svg viewBox="0 0 40 24" width="38" height="22"><circle cx="20" cy="12" r="7" fill="var(--map-bg,#f6f4ec)" stroke="var(--ink,#2a2621)" stroke-width="1.3"/><circle cx="20" cy="12" r="3.4" fill="none" stroke="var(--gold,#9a7b3c)" stroke-width="1.3"/><circle cx="20" cy="12" r="1.2" fill="var(--ink,#2a2621)"/></svg>'
+  },
+  {
+    name: "急登・鎖場警告（朱紅の三角標）",
+    desc: "標高差 450m 以上の急上昇や、未読の前提文献が残っている区間を警告します。",
+    svg: '<svg viewBox="0 0 40 24" width="38" height="22"><polygon points="20,4 30,20 10,20" fill="var(--map-bg,#f6f4ec)" stroke="var(--seal,#a43728)" stroke-width="1.5"/><line x1="20" y1="9.5" x2="20" y2="14.5" stroke="var(--seal,#a43728)" stroke-width="1.5"/><circle cx="20" cy="17.2" r="1" fill="var(--seal,#a43728)"/></svg>'
+  },
+  {
+    name: "ゴーストトレイル（透過菱形層）",
+    desc: "共有された他者の推薦ルートを、自分の蔵書地図の上に透過レイヤーで重ねます。",
+    svg: '<svg viewBox="0 0 40 24" width="38" height="22"><path d="M4,16 Q20,6 36,12" fill="none" stroke="var(--ink-faint,#7a7267)" stroke-width="1.6" stroke-dasharray="2 3" opacity="0.8"/><polygon points="20,6.5 24,10.5 20,14.5 16,10.5" fill="var(--map-bg,#f6f4ec)" stroke="var(--ink-soft,#5a534a)" stroke-width="1.3"/></svg>'
+  }
+];
+
+function _guideAltitudeSvg() {
+  return `<div class="guide-diagram-box">
+    <svg viewBox="0 0 560 128" role="img" aria-label="パルナッソス山の標高帯と6峰の概念図">
+      <line x1="16" y1="104" x2="544" y2="104" stroke="var(--rule-strong,#b5aa95)" stroke-width="1"/>
+      <line x1="16" y1="68" x2="544" y2="68" stroke="var(--rule,#d7ceb9)" stroke-width="0.9" stroke-dasharray="3 3"/>
+      <line x1="16" y1="34" x2="544" y2="34" stroke="var(--rule,#d7ceb9)" stroke-width="0.9" stroke-dasharray="3 3"/>
+      <path d="M16,104 L92,76 L154,84 L236,42 L292,56 L364,22 L438,64 L496,48 L544,104 Z" fill="var(--folio,#fcfaf3)" stroke="var(--ink,#2a2621)" stroke-width="1.3"/>
+      <path d="M64,104 Q158,74 236,42 T364,22" fill="none" stroke="var(--accent,#8c3b2b)" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <circle cx="92" cy="76" r="3.2" fill="var(--map-bg,#f6f4ec)" stroke="var(--ink,#2a2621)" stroke-width="1.3"/>
+      <circle cx="236" cy="42" r="3.5" fill="var(--ink,#2a2621)"/>
+      <polygon points="364,16 369,24 359,24" fill="var(--gold,#9a7b3c)"/>
+      <text x="20" y="99" font-size="10" fill="var(--ink-faint,#7a7267)">0–700m 麓（入門・概説・水場）</text>
+      <text x="20" y="63" font-size="10" fill="var(--ink-soft,#5a534a)">700–1,600m 中腹（専門書・論文）</text>
+      <text x="20" y="28" font-size="10" fill="var(--ink,#2a2621)" font-weight="600">1,600–2,457m 山頂（古典原典・未踏の問い）</text>
+      <text x="376" y="24" font-size="10.5" fill="var(--gold,#9a7b3c)" font-weight="600">△ リアクラ主峰 2,457m</text>
+    </svg>
+    <div class="guide-pill-row">
+      <span class="guide-pill">哲学・思想</span>
+      <span class="guide-pill">自然科学・数理</span>
+      <span class="guide-pill">芸術・文学</span>
+      <span class="guide-pill">社会・歴史</span>
+      <span class="guide-pill">技術・設計</span>
+      <span class="guide-pill">領域横断（峠・コル）</span>
+    </div>
+  </div>`;
+}
+
+function _guideLegendGridHtml() {
+  return `<div class="guide-legend-grid">${GUIDE_LEGEND_ITEMS.map(it => `
+    <div class="guide-legend-item">
+      <div class="guide-legend-swatch">${it.svg}</div>
+      <div>
+        <div class="guide-legend-name">${esc(it.name)}</div>
+        <div class="guide-legend-desc">${esc(it.desc)}</div>
+      </div>
+    </div>`).join("")}</div>`;
+}
+
+function _guideQuickActionsHtml() {
+  return `<div class="guide-action-grid">
+    <button class="guide-action-card" data-gact="map" type="button">
+      <span class="guide-action-num">STEP A</span>
+      <span class="guide-action-title">地形図を歩いてみる</span>
+      <span class="guide-action-sub">2D等高線図・断面図・3D鳥瞰で蔵書の山脈を眺めます。</span>
+    </button>
+    <button class="guide-action-card" data-gact="newq" type="button">
+      <span class="guide-action-num">STEP B</span>
+      <span class="guide-action-title">新しい「問い」を立てる</span>
+      <span class="guide-action-sub">探求テーマを刻み、AIの4層自律探索で文献を集めます。</span>
+    </button>
+    <button class="guide-action-card" data-gact="manual" type="button">
+      <span class="guide-action-num">STEP C</span>
+      <span class="guide-action-title">最初の1冊を収蔵する</span>
+      <span class="guide-action-sub">書名・DOI・URLから手元の本や論文を書庫へ登録します。</span>
+    </button>
+  </div>`;
+}
+
+function _runGuideAction(act) {
+  closeModal("firstAscentModal");
+  if (act === "map") {
+    switchRoom("porticus");
+    toast("I. PORTICUS（地形図・抜粋）を開きました");
+  } else if (act === "newq") {
+    if ($("btnNewQuestion")) $("btnNewQuestion").click();
+    else openModal("newQModal");
+  } else if (act === "manual") {
+    STATE.tabulariumView = "manual";
+    switchRoom("tabularium");
+    toast("V. 書庫管理の手動収蔵フォームを開きました");
+  } else if (act === "scriptorium") {
+    switchRoom("scriptorium");
+    toast("III. 写本室を開きました（下部の CAMPUS & ROUTE でBC・水場を設定できます）");
+  } else if (act === "itinerarium") {
+    switchRoom("itinerarium");
+    toast("IV. 登攀ルート編成を開きました");
+  } else if (act === "quaestiones") {
+    switchRoom("quaestiones");
+  } else if (act === "tabularium") {
+    switchRoom("tabularium");
+  } else if (act === "surveyPng") {
+    if (typeof exportSurveyMapCardPng === "function") exportSurveyMapCardPng();
+    else toast("測量図PNG書き出し機能が読み込まれていません");
+  } else if (act === "qsearch") {
+    if (typeof openQuickSearch === "function") openQuickSearch();
+  }
+}
+
+function openFirstAscentGuide(mode = "welcome", tab = "welcome") {
+  STATE.guideMode = mode === "handbook" ? "handbook" : "welcome";
+  STATE.guideTab = ["welcome", "symbols", "recipes", "rooms"].includes(tab) ? tab : "welcome";
+  STATE.guideStep = 0;
+  if ($("chkHideGuide")) $("chkHideGuide").checked = localStorage.getItem("athenaeum_hide_guide_v1") === "1";
+  renderGuideStep();
+  openModal("firstAscentModal");
+}
+
+function renderGuideStep() {
+  const mode = STATE.guideMode || "welcome";
+  const tab = STATE.guideTab || "welcome";
+  const body = $("guideStepBody");
+  const dots = $("guideDots");
+  const tabBar = $("guideHandbookTabs");
+  const stepNav = $("guideStepNav");
+  const titleEl = $("guideModalTitle");
+  if (!body) return;
+
+  if ($("btnGuideModeWelcome")) $("btnGuideModeWelcome").classList.toggle("active", mode === "welcome");
+  if ($("btnGuideModeHandbook")) $("btnGuideModeHandbook").classList.toggle("active", mode === "handbook");
+
+  if (mode === "welcome") {
+    if (titleEl) titleEl.textContent = "PRIMUS ASCENSUS — 初登攀の栞";
+    if (tabBar) tabBar.classList.add("is-hidden");
+    if (dots) {
+      dots.classList.remove("is-hidden");
+      dots.innerHTML = [0, 1, 2].map(i => `<span class="guide-dot ${i <= STATE.guideStep ? "active" : ""}"></span>`).join("");
+    }
+    if (stepNav) stepNav.classList.remove("is-hidden");
+    if ($("btnGuidePrev")) $("btnGuidePrev").disabled = STATE.guideStep === 0;
+    if ($("btnGuideNext")) $("btnGuideNext").textContent = STATE.guideStep === 2 ? "書庫へ入る" : "次へ →";
+
+    if (STATE.guideStep === 0) {
+      body.innerHTML = `
+        <div class="guide-step-kicker">STEP 1 / 3 — 地形図のしくみ</div>
+        <h3 class="guide-step-title">読書と研究を、パルナッソス山の「標高」で測量する</h3>
+        <p class="guide-lead">ATHENAEUM は、あなたが集めた本・論文・Web資料を「6つの学問の山塊」と「標高（入門 0m 〜 専門・原典 2,457m）」の上に配置する静かな測量書庫です。麓の入門書から山頂の原典へ、等高線とトレイルを辿って登攀します。</p>
+        ${_guideAltitudeSvg()}`;
+    } else if (STATE.guideStep === 1) {
+      body.innerHTML = `
+        <div class="guide-step-kicker">STEP 2 / 3 — 測量記号の読み方</div>
+        <h3 class="guide-step-title">実地形図の記号で、進捗・難所・迂回を一目で把握</h3>
+        <p class="guide-lead">地図上の線種や記号は、あなたの読書記録と連動して自動で描き分けられます。右上の「▤ 層」ボタンで各レイヤーの ON/OFF も切り替えられます。</p>
+        ${_guideLegendGridHtml()}`;
+    } else {
+      body.innerHTML = `
+        <div class="guide-step-kicker">STEP 3 / 3 — 最初の一歩を選ぶ</div>
+        <h3 class="guide-step-title">どこから始めても構いません</h3>
+        <p class="guide-lead">まずは下の3つから気になる入口を選んでみてください。この案内は画面右上の <strong>「? 栞」</strong> からいつでも4タブ手引きとして呼び出せます。</p>
+        ${_guideQuickActionsHtml()}`;
+    }
+  } else {
+    if (titleEl) titleEl.textContent = "ENCHIRIDION — 書庫の手引き";
+    if (tabBar) {
+      tabBar.classList.remove("is-hidden");
+      tabBar.querySelectorAll("[data-gtab]").forEach(b => b.classList.toggle("active", b.dataset.gtab === tab));
+    }
+    if (dots) dots.classList.add("is-hidden");
+    if (stepNav) stepNav.classList.add("is-hidden");
+
+    if (tab === "welcome") {
+      body.innerHTML = `
+        <div class="guide-step-kicker">OVERVIEW — はじめての方へ</div>
+        <h3 class="guide-step-title">3つの流れで使う ATHENAEUM</h3>
+        <p class="guide-lead">① <strong>V. 書庫管理</strong> や <strong>II. 問いと蔵書群</strong> で本・論文を集める → ② <strong>I. 地形図・抜粋</strong> で標高とトレイルを俯瞰する → ③ <strong>III. 写本室</strong> で傍注・ベースキャンプ（一時撤退）・迂回を記録する、という循環で知の地図が育ちます。</p>
+        ${_guideAltitudeSvg()}
+        ${_guideQuickActionsHtml()}`;
+    } else if (tab === "symbols") {
+      body.innerHTML = `
+        <div class="guide-step-kicker">CARTOGRAPHY — 測量記号と地図操作</div>
+        <h3 class="guide-step-title">地図記号の凡例とショートカット</h3>
+        ${_guideLegendGridHtml()}
+        <div class="guide-ops-grid">
+          <div class="guide-op-item"><strong>2D平面図：</strong>ドラッグ移動・ホイール拡大。倍率に応じて等高線が 100m → 50m → 25m へ精細化します。</div>
+          <div class="guide-op-item"><strong>断面図：</strong>上下ドラッグで標高帯を移動。ルート選択時は「全域パノラマ / 沿線プロファイル」を切替可能。</div>
+          <div class="guide-op-item"><strong>3D鳥瞰360°：</strong>ドラッグ回転・ホイール拡大。「▤ 層」の切替は 2D 平面図とリアルタイム同期します。</div>
+          <div class="guide-op-item"><strong>全体操作：</strong><kbd>Ctrl+K</kbd> または <kbd>/</kbd> で書庫横断クイック検索。右上の「☾ 素描」で装飾を抑えた集中表示。</div>
+        </div>`;
+    } else if (tab === "recipes") {
+      body.innerHTML = `
+        <div class="guide-step-kicker">RECIPES — やりたいこと逆引き</div>
+        <h3 class="guide-step-title">目的から1クリックで該当機能へ移動</h3>
+        <div class="guide-recipe-list">
+          <div class="guide-recipe-item">
+            <div><div class="guide-recipe-q">手元の本・論文・URLを1冊登録したい</div><div class="guide-recipe-a">DOIやURLを貼るだけで書誌情報を自動照会できます。</div></div>
+            <button class="btn btn-sm btn-ghost" data-gact="manual" type="button">手動収蔵へ</button>
+          </div>
+          <div class="guide-recipe-item">
+            <div><div class="guide-recipe-q">難所で一時撤退（BC設営）や迂回ルートを記録したい</div><div class="guide-recipe-a">写本室下部の「CAMPUS & ROUTE」で撤退ページ・水場・迂回先を設定します。</div></div>
+            <button class="btn btn-sm btn-ghost" data-gact="scriptorium" type="button">写本室へ</button>
+          </div>
+          <div class="guide-recipe-item">
+            <div><div class="guide-recipe-q">他者のルートを透過レイヤー（ゴーストトレイル）で重ねたい</div><div class="guide-recipe-a">導きの回廊で推薦ルートを編成・共有、または受領ルートを地図へ重ねます。</div></div>
+            <button class="btn btn-sm btn-ghost" data-gact="itinerarium" type="button">ルート編成へ</button>
+          </div>
+          <div class="guide-recipe-item">
+            <div><div class="guide-recipe-q">現在の2D測量図を1200×900 PNG画像で保存したい</div><div class="guide-recipe-a">USGS調の白枠・方位記号・標高凡例つき測量図プレートを書き出します。</div></div>
+            <button class="btn btn-sm btn-accent" data-gact="surveyPng" type="button">PNG書き出し</button>
+          </div>
+          <div class="guide-recipe-item">
+            <div><div class="guide-recipe-q">新しいテーマ（問い）からAIに文献を4層探索させたい</div><div class="guide-recipe-a">入門・専門・原典・関連の4段階で候補文献を自動収集します。</div></div>
+            <button class="btn btn-sm btn-ghost" data-gact="newq" type="button">問いを刻む</button>
+          </div>
+          <div class="guide-recipe-item">
+            <div><div class="guide-recipe-q">書名・著者・傍注・残された問いを一括検索したい</div><div class="guide-recipe-a">キーボードの Ctrl+K（または /）でも同じ索引パレットが開きます。</div></div>
+            <button class="btn btn-sm btn-ghost" data-gact="qsearch" type="button">横断検索を開く</button>
+          </div>
+        </div>`;
+    } else {
+      body.innerHTML = `
+        <div class="guide-step-kicker">ARCHITECTURE — 5部屋の役割</div>
+        <h3 class="guide-step-title">上段ナビの5つの部屋は、役割ごとに分かれています</h3>
+        <div class="guide-room-grid">
+          <div class="guide-room-card">
+            <div><span class="guide-room-lat">I. PORTICUS</span><span class="guide-room-jp">地形図・抜粋</span><div class="guide-room-desc">2D平面図・東西断面図・3D鳥瞰図で蔵書全体を眺め、標高スライダーで抜粋カードをめくる拠点。</div></div>
+            <button class="btn btn-sm btn-ghost" data-gact="map" type="button">開く</button>
+          </div>
+          <div class="guide-room-card">
+            <div><span class="guide-room-lat">II. QUAESTIONES</span><span class="guide-room-jp">問いと蔵書群</span><div class="guide-room-desc">自分が立てた「問い」ごとに文献を標高順・年代順で整理し、AIによる4層探索を走らせる部屋。</div></div>
+            <button class="btn btn-sm btn-ghost" data-gact="quaestiones" type="button">開く</button>
+          </div>
+          <div class="guide-room-card">
+            <div><span class="guide-room-lat">III. SCRIPTORIUM</span><span class="guide-room-jp">写本室</span><div class="guide-room-desc">1冊を深く読む作業机。傍注・引用・BC設営・水場指定・迂回ルート・弁証問答・note用出力を担当。</div></div>
+            <button class="btn btn-sm btn-ghost" data-gact="scriptorium" type="button">開く</button>
+          </div>
+          <div class="guide-room-card">
+            <div><span class="guide-room-lat">IV. ITINERARIUM</span><span class="guide-room-jp">登攀ルート編成</span><div class="guide-room-desc">麓から山頂までの4段階学習ルートを組み、URL共有やゴーストトレイル比較を行う部屋。</div></div>
+            <button class="btn btn-sm btn-ghost" data-gact="itinerarium" type="button">開く</button>
+          </div>
+          <div class="guide-room-card">
+            <div><span class="guide-room-lat">V. TABULARIUM</span><span class="guide-room-jp">書庫管理・探索</span><div class="guide-room-desc">蔵書一覧・手動収蔵（DOI/URL自動照会）・JSONバックアップ・GitHub Gist同期などの管理室。</div></div>
+            <button class="btn btn-sm btn-ghost" data-gact="tabularium" type="button">開く</button>
+          </div>
+        </div>`;
+    }
+  }
+
+  body.querySelectorAll("[data-gact]").forEach(btn => {
+    btn.onclick = () => _runGuideAction(btn.dataset.gact);
+  });
+}
+
 async function init() {
   STATE.isStandalone = Boolean(window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true);
   STATE.geminiKey = localStorage.getItem("athenaeum_gkey_v5") || "";
@@ -599,7 +881,7 @@ async function init() {
   const handledShare = await handleIncomingShareTarget();
   if (!handledShare) {
     if (location.hash.startsWith("#route=")) await checkIncomingRouteHash();
-    else if (localStorage.getItem("athenaeum_hide_guide_v1") !== "1") openFirstAscentGuide();
+    else if (localStorage.getItem("athenaeum_hide_guide_v1") !== "1") openFirstAscentGuide("welcome");
   }
 }
 init();
