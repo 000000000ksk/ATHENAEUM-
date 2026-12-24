@@ -1030,7 +1030,7 @@ function buildRationalTrails(works, questions, opts = {}) {
   const qList = Array.isArray(questions) ? questions : [];
   const focusRidge = opts.ridgeFocus || "";
   const fp = `${PLAN_VERSION}|${focusRidge}|` +
-    list.map(w => `${w.id}:${Math.round(w.x || 0)},${Math.round(w.y || 0)}:${w.status || ""}:${w.domain || ""}:${(w.questionIds || []).join(".")}`).join(";");
+    list.map(w => `${w.id}:${Math.round(w.x || 0)},${Math.round(w.y || 0)}:${w.status || ""}:${w.domain || ""}:${(w.questionIds || []).join(".")}:${w.camp?.active ? 1 : 0}:${w.camp?.spot || ""}:${w.nodeRole || ""}:${w.detourOf || ""}:${Number(w.revisitCount) || 0}`).join(";");
   if (_TRAIL_CACHE.key === fp && _TRAIL_CACHE.data) return _TRAIL_CACHE.data;
 
   // Navigation grid (72 x 48) with precomputed elevations
@@ -1263,6 +1263,21 @@ function buildRationalTrails(works, questions, opts = {}) {
     }
   });
 
+  // 3) Explicit BC Detour routes (w.detourOf -> parent BC work; upgrades existing edge if already linked)
+  const workById = new Map(list.map(w => [w.id, w]));
+  list.forEach(w => {
+    if (!w.detourOf) return;
+    const parent = workById.get(w.detourOf);
+    if (!parent || parent.id === w.id) return;
+    const existing = edges.find(ed => (ed.from.id === w.id && ed.to.id === parent.id) || (ed.from.id === parent.id && ed.to.id === w.id));
+    if (existing) {
+      existing.kind = "detour";
+      existing.isDetour = true;
+    } else {
+      addEdge(w, parent, { kind: "detour", domain: w.domain, domainB: parent.domain, isDetour: true });
+    }
+  });
+
   // Route every edge through terrain-cost A* (ridge edges first so saddles merge cleanly onto trunks)
   const segments = [];
   const nodeDegree = new Map();
@@ -1293,6 +1308,8 @@ function buildRationalTrails(works, questions, opts = {}) {
     const activeSeg = doneFrom || doneTo || stFrom === "登攀中" || stTo === "登攀中";
     const dAlt = Math.round((Number(e.to.altitude) || 0) - (Number(e.from.altitude) || 0));
     const isSteep = dAlt >= 520 || maxSlope >= 0.62;
+    const isDetour = Boolean(e.isDetour || e.kind === "detour");
+    const revisitCount = Math.max(Number(e.from.revisitCount) || 0, Number(e.to.revisitCount) || 0);
 
     segments.push({
       id: `tr_${i}`,
@@ -1310,7 +1327,9 @@ function buildRationalTrails(works, questions, opts = {}) {
       maxSlope,
       completed: doneFrom && doneTo,
       active: activeSeg,
-      isSteep
+      isSteep,
+      isDetour,
+      revisitCount
     });
   }
 
@@ -1324,18 +1343,49 @@ function buildRationalTrails(works, questions, opts = {}) {
     }
   }
 
-  // Cartographic waypoints (BC trailheads at lowest foothill per peak, Refuges/Water near saddles/mid-slope)
+  // Cartographic waypoints (User-set BC & Water-Source take precedence; auto trailheads fill remaining peaks)
   const symbols = [];
+  const userBcIds = new Set();
+  const userRefIds = new Set();
+  list.forEach(w => {
+    if (w.camp && w.camp.active) {
+      userBcIds.add(w.id);
+      const sp = String(w.camp.spot || "").trim();
+      symbols.push({
+        kind: "bc",
+        userSet: true,
+        x: w.x,
+        y: w.y,
+        domain: w.domain,
+        workId: w.id,
+        spot: sp,
+        note: String(w.camp.note || "").trim(),
+        label: sp ? `BC ${sp}` : "BC設営中"
+      });
+    }
+    if (w.nodeRole === "ref") {
+      userRefIds.add(w.id);
+      symbols.push({
+        kind: "refuge",
+        userSet: true,
+        x: w.x,
+        y: w.y,
+        domain: w.domain,
+        workId: w.id,
+        label: "水場・常備書"
+      });
+    }
+  });
   PARNASSUS_PEAKS.forEach(pk => {
     const domWorks = list.filter(w => w.domain === pk.id).sort((a, b) => (Number(a.altitude) || 0) - (Number(b.altitude) || 0));
     if (!domWorks.length) return;
     const lowest = domWorks[0];
-    if ((Number(lowest.altitude) || 0) <= 500) {
-      symbols.push({ kind: "bc", x: lowest.x, y: lowest.y, domain: pk.id, workId: lowest.id, label: `${pk.short}登山口` });
+    if ((Number(lowest.altitude) || 0) <= 500 && !userBcIds.has(lowest.id)) {
+      symbols.push({ kind: "bc", userSet: false, x: lowest.x, y: lowest.y, domain: pk.id, workId: lowest.id, label: `${pk.short}登山口` });
     }
     const mid = domWorks.find(w => { const a = Number(w.altitude) || 0; return a >= 650 && a <= 1350; });
-    if (mid && mid.id !== lowest.id) {
-      symbols.push({ kind: "refuge", x: mid.x, y: mid.y, domain: pk.id, workId: mid.id, label: "水場・中継" });
+    if (mid && mid.id !== lowest.id && !userRefIds.has(mid.id)) {
+      symbols.push({ kind: "refuge", userSet: false, x: mid.x, y: mid.y, domain: pk.id, workId: mid.id, label: "水場・中継" });
     }
   });
   // Steep-ascent hazard triangles at steepest segment midpoints (capped cleanly at 4)

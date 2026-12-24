@@ -80,6 +80,14 @@ function renderScriptorium() {
 
 function renderStudySignum(w) {
   const pr = w.progress, margs = w.marginalia || [];
+  const camp = w.camp && typeof w.camp === "object" ? w.camp : { active: false, spot: "", note: "" };
+  const isBc = Boolean(camp.active);
+  const isRef = w.nodeRole === "ref";
+  const revCnt = Math.max(0, Number(w.revisitCount) || 0);
+  const detourCandidates = (STATE.works || [])
+    .filter(x => x && x.id !== w.id)
+    .slice()
+    .sort((a, b) => ((b.camp?.active ? 1 : 0) - (a.camp?.active ? 1 : 0)) || ((Number(b.altitude) || 0) - (Number(a.altitude) || 0)));
   $("scPanelBody").innerHTML = `
     <div class="running-head"><span>SIGNUM — 栞・読書進捗と書き出し</span><span class="numeral">進捗 ${pr.pct||0}%</span></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px">
@@ -89,7 +97,31 @@ function renderStudySignum(w) {
       <div><div style="font-size:11px;color:var(--ink-faint)">単位</div><select id="sgUnit">${["頁","章","分","巻"].map(u => `<option value="${u}" ${(pr.unit||"頁")===u?"selected":""}>${u}</option>`).join("")}</select></div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><input type="text" id="sgPause" value="${esc(pr.pauseNote||"")}" placeholder="中断箇所の覚え書き" style="flex:1;min-width:180px"><button class="btn btn-accent" id="btnSaveSignum" type="button">栞を挟む</button></div>
-    <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px"><button class="btn btn-sm btn-ghost" id="btnCopyMd" type="button">Markdown 複写</button><button class="btn btn-sm btn-accent" id="btnCopyNoteMd" type="button">✎ note用 Markdown 複写</button><button class="btn btn-sm btn-ghost" id="btnCopyBib" type="button">BibTeX 複写</button><button class="btn btn-sm btn-ghost" id="btnSignumQuoteCard" type="button">✦ この一節を装丁カードにする</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn btn-sm btn-ghost" id="btnCopyMd" type="button">Markdown 複写</button><button class="btn btn-sm btn-accent" id="btnCopyNoteMd" type="button">✎ note用 Markdown 複写</button><button class="btn btn-sm btn-ghost" id="btnCopyBib" type="button">BibTeX 複写</button><button class="btn btn-sm btn-ghost" id="btnSignumQuoteCard" type="button">✦ この一節を装丁カードにする</button><button class="btn btn-sm btn-ghost" id="btnSignumSurveyCard" type="button">△ 2D測量図カードPNG</button></div>
+    <div class="arch-divider">${dividerGlyph()}</div>
+    <div class="running-head" style="margin-bottom:10px"><span>CAMPUS &amp; ROUTE — 山行設営（BC・水場・迂回・再読）</span><span class="numeral">${isBc ? "BC設営中" : "通常"} · 再読 ${revCnt} 回</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <button class="btn btn-sm ${isBc ? "btn-accent" : "btn-ghost"}" id="btnToggleBc" type="button" role="switch" aria-checked="${isBc ? "true" : "false"}">△ ベースキャンプ（BC）：${isBc ? "ON" : "OFF"}</button>
+      <button class="btn btn-sm ${isRef ? "btn-accent" : "btn-ghost"}" id="btnToggleRef" type="button" role="switch" aria-checked="${isRef ? "true" : "false"}">◎ 水場・常備リファレンス：${isRef ? "ON" : "OFF"}</button>
+      <div style="display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule);padding:2px 8px;background:var(--folio-alt,var(--folio))">
+        <span style="font-size:11.5px;color:var(--ink-soft)">再読回数</span>
+        <button class="btn btn-sm btn-ghost" id="btnRevisitDec" type="button" style="min-height:24px;padding:0 7px">−</button>
+        <strong class="numeral" id="revisitVal" style="min-width:20px;text-align:center;color:var(--gold)">${revCnt}</strong>
+        <button class="btn btn-sm btn-ghost" id="btnRevisitInc" type="button" style="min-height:24px;padding:0 7px">＋</button>
+      </div>
+    </div>
+    <div id="campFieldsWrap" class="${isBc ? "" : "is-hidden"}" style="display:${isBc ? "grid" : "none"};grid-template-columns:minmax(120px,180px) 1fr auto;gap:8px;margin-bottom:10px;align-items:center">
+      <input type="text" id="campSpot" value="${esc(camp.spot || "")}" placeholder="撤退地点（例：p.84）">
+      <input type="text" id="campNote" value="${esc(camp.note || "")}" placeholder="撤退メモ・補強したい概念（例：固有値の定義で停止）">
+      <button class="btn btn-sm btn-accent" id="btnSaveCamp" type="button">BC記録を保存</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+      <span style="font-size:11.5px;color:var(--ink-soft)">迂回ルート接続（この文献をどのBCからの迂回先にするか）：</span>
+      <select id="scDetourOf" style="flex:1;min-width:200px;max-width:380px;padding:5px 9px;font-size:12px">
+        <option value="">迂回元なし（通常の主幹トレイル）</option>
+        ${detourCandidates.map(x => `<option value="${esc(x.id)}" ${w.detourOf === x.id ? "selected" : ""}>${x.camp?.active ? "[BC] " : ""}『${esc(x.title)}』（${fmtAlt(x.altitude)}）</option>`).join("")}
+      </select>
+    </div>
     <div class="arch-divider">${dividerGlyph()}</div>
     <div class="running-head" style="margin-bottom:10px"><span>MARGINALIA — 傍注・断片メモ</span><span class="numeral">${margs.length} 件</span></div>
     <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px"><input type="text" id="margLoc" value="${esc(formatProgressStr(pr))}" placeholder="位置（例：第3章 p.92）" style="width:165px"><input type="text" id="margText" placeholder="引用・気づき・疑問を傍注として書き留める..." style="flex:1;min-width:180px"><button class="btn btn-sm" id="btnAddMarg" type="button">傍注を刻む</button></div>
@@ -191,7 +223,67 @@ function renderStudySignum(w) {
   })();
   $("btnCopyBib").onclick = () => copyTextSafe(`@misc{${(w.author||"anon").replace(/\s+/g,"").slice(0,8)}${w.year||"nd"},\n  title = {${w.title}},\n  author = {${w.author}},\n  year = {${w.year||""}}\n}`);
   $("btnAddMarg").onclick = async () => { const text = $("margText").value.trim(); if (!text) return; w.marginalia = [...(w.marginalia||[]), { id:"m-"+Date.now(), loc:$("margLoc").value.trim()||"余白", date:new Date().toISOString().slice(0,10), text }]; await saveWork(w); toast("傍注を刻みました"); renderStudySignum(w); };
+  const refreshPlanMapsAfterEdit = () => {
+    if (typeof PLAN_CONTROLLERS !== "undefined" && PLAN_CONTROLLERS?.forEach) {
+      PLAN_CONTROLLERS.forEach(c => c.scheduleDraw && c.scheduleDraw(true));
+    }
+  };
+  if ($("btnToggleBc")) $("btnToggleBc").onclick = async () => {
+    const nextActive = !(w.camp && w.camp.active);
+    w.camp = {
+      active: nextActive,
+      spot: (w.camp?.spot || formatProgressStr(w.progress) || "").trim(),
+      note: (w.camp?.note || w.progress?.pauseNote || "").trim(),
+      updatedAt: Date.now()
+    };
+    await saveWork(w);
+    refreshPlanMapsAfterEdit();
+    toast(nextActive ? "ベースキャンプ（BC）を設営しました" : "ベースキャンプ（BC）を撤収しました");
+    renderStudySignum(w);
+  };
+  if ($("btnSaveCamp")) $("btnSaveCamp").onclick = async () => {
+    w.camp = {
+      active: true,
+      spot: ($("campSpot")?.value || "").trim(),
+      note: ($("campNote")?.value || "").trim(),
+      updatedAt: Date.now()
+    };
+    await saveWork(w);
+    refreshPlanMapsAfterEdit();
+    toast("BCの撤退地点・メモを保存しました");
+    renderStudySignum(w);
+  };
+  if ($("btnToggleRef")) $("btnToggleRef").onclick = async () => {
+    w.nodeRole = w.nodeRole === "ref" ? "normal" : "ref";
+    await saveWork(w);
+    refreshPlanMapsAfterEdit();
+    toast(w.nodeRole === "ref" ? "水場・常備リファレンスに設定しました" : "水場設定を解除しました");
+    renderStudySignum(w);
+  };
+  if ($("btnRevisitDec")) $("btnRevisitDec").onclick = async () => {
+    w.revisitCount = Math.max(0, (Number(w.revisitCount) || 0) - 1);
+    await saveWork(w);
+    refreshPlanMapsAfterEdit();
+    renderStudySignum(w);
+  };
+  if ($("btnRevisitInc")) $("btnRevisitInc").onclick = async () => {
+    w.revisitCount = Math.min(99, (Number(w.revisitCount) || 0) + 1);
+    await saveWork(w);
+    refreshPlanMapsAfterEdit();
+    toast(`再読回数を ${w.revisitCount} 回へ記録しました（踏破トレイルが濃くなります）`);
+    renderStudySignum(w);
+  };
+  if ($("scDetourOf")) $("scDetourOf").onchange = async e => {
+    w.detourOf = e.target.value || "";
+    await saveWork(w);
+    refreshPlanMapsAfterEdit();
+    toast(w.detourOf ? "迂回ルートを地図へ接続しました" : "迂回ルート接続を解除しました");
+  };
   if ($("btnSignumQuoteCard")) $("btnSignumQuoteCard").onclick = () => exportQuoteCardPng(w, w.quote || (margs.at(-1)?.text) || stripCharCounts(w.hook3 || "").split(/\n/)[0] || w.title);
+  if ($("btnSignumSurveyCard")) $("btnSignumSurveyCard").onclick = () => {
+    if (typeof exportSurveyMapCardPng === "function") exportSurveyMapCardPng(w.quote || `『${w.title}』 — ${w.author || ""}`);
+    else toast("2D測量図カード機能が読み込まれていません");
+  };
   $("margList").querySelectorAll("[data-card-m]").forEach(b => { b.onclick = () => { const m = w.marginalia[Number(b.dataset.cardM)]; if (m) exportQuoteCardPng(w, m.text, m.loc); }; });
   $("margList").querySelectorAll("[data-del-m]").forEach(b => { b.onclick = async () => { w.marginalia.splice(Number(b.dataset.delM),1); await saveWork(w); renderStudySignum(w); }; });
 }

@@ -8,7 +8,7 @@
 "use strict";
 
 /* === 13. FEATURE 4: EX-LIBRIS CANVAS & MINI-ROUTE URL SHARING === */
-async function drawExLibrisCanvas(orientation, customQuote) {
+async function drawExLibrisCanvas(orientation, customQuote, opts = {}) {
   if (document.fonts?.ready) { try { await document.fonts.ready; } catch {} }
   const cs = getComputedStyle(document.body);
   const C = k => cs.getPropertyValue(k).trim();
@@ -353,18 +353,21 @@ async function drawExLibrisCanvas(orientation, customQuote) {
 
   // Render 3D shaded mountain with full summit headroom (no top clipping) at 2x supersampling
   const snapAlt = maxAlt >= 150 ? Math.max(150, Math.min(2400, Math.round(maxAlt / 50) * 50)) : -1;
-  const snap = typeof renderParnassusSnapshotCanvas === "function"
-    ? renderParnassusSnapshotCanvas(Math.round(mapW), Math.round(mapH), {
-        yaw: -22,
-        pitch: 25,
-        zoom: isLand ? 0.76 : 0.72,
-        cyRatio: isLand ? 0.80 : 0.81,
-        dpr: 2,
-        snapAlt,
-        showContours: true,
-        palOverride: { bgRgb: folioRgb }
-      })
-    : null;
+  const use2dMap = opts && opts.mapMode === "2d" && typeof renderPlanMapSnapshotCanvas === "function";
+  const snap = use2dMap
+    ? { canvas: renderPlanMapSnapshotCanvas(Math.round(mapW), Math.round(mapH), { dpr: 2 }), project: null }
+    : (typeof renderParnassusSnapshotCanvas === "function"
+      ? renderParnassusSnapshotCanvas(Math.round(mapW), Math.round(mapH), {
+          yaw: -22,
+          pitch: 25,
+          zoom: isLand ? 0.76 : 0.72,
+          cyRatio: isLand ? 0.80 : 0.81,
+          dpr: 2,
+          snapAlt,
+          showContours: true,
+          palOverride: { bgRgb: folioRgb }
+        })
+      : null);
 
   if (snap?.canvas) {
     ctx.imageSmoothingEnabled = true;
@@ -946,13 +949,19 @@ async function checkIncomingRouteHash() {
     $("routeImportBody").innerHTML = `
       <div style="font-size:13.5px">推薦ルート <strong>「${esc(data.t)}」</strong>（${data.w.length} 文献）を受領しました。既存の蔵書台帳と問いの柱廊へ統合しますか？</div>
       <div class="route-pick-list">${data.w.map(x => `<div class="route-pick-item"><span class="numeral" style="color:var(--gold);min-width:54px">${fmtAlt(x.h)}</span><span><strong>${esc(x.t)}</strong> <span style="color:var(--ink-soft)">（${esc(x.a)}）</span></span></div>`).join("")}</div>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
         <button class="btn btn-sm btn-ghost" id="btnDeclineRoute" type="button">キャンセル</button>
+        <button class="btn btn-sm btn-ghost" id="btnGhostRoute" type="button">◇ ゴーストトレイルとして地図に重ねる</button>
         <button class="btn btn-sm btn-accent" id="btnAcceptRoute" type="button">✦ 既存の蔵書へ統合する</button>
       </div>`;
     openModal("routeImportModal");
     const clearHash = () => history.replaceState(null, "", location.pathname + location.search);
     $("btnDeclineRoute").onclick = () => { clearHash(); closeModal("routeImportModal"); };
+    if ($("btnGhostRoute")) $("btnGhostRoute").onclick = () => {
+      applyGhostRoute(data);
+      clearHash();
+      closeModal("routeImportModal");
+    };
     $("btnAcceptRoute").onclick = async () => {
       const q = { id:"q-"+Date.now(), title:data.t, desc:`共有URLより受領した推薦ルート（${data.w.length} 文献）` };
       await saveQuestion(q);
@@ -970,4 +979,212 @@ async function checkIncomingRouteHash() {
       toast(`推薦ルートを統合しました（新規 +${added} / 既存連携 ${linked}）`, 4200);
     };
   } catch { toast("共有ルートURLの解析に失敗しました"); }
+}
+
+
+/* === v58: GHOST TRAIL OVERLAY & USGS 2D SURVEY PLATE PNG === */
+function applyGhostRoute(data) {
+  if (!data || !Array.isArray(data.w) || !data.w.length) return;
+  const placed = data.w.map((c, idx) => {
+    const dom = c.d || "phil";
+    const alt = Number(c.h) || 550;
+    let pos = { x: 450, y: 310, nx: 0, ny: 0 };
+    if (typeof computeBookCoord === "function") {
+      pos = computeBookCoord({ id: `ghost-${idx}`, title: c.t || "", domain: dom, altitude: alt });
+    } else if (typeof PARNASSUS_PEAKS !== "undefined" && typeof normToMap === "function") {
+      const pk = PARNASSUS_PEAKS.find(p => p.id === dom) || PARNASSUS_PEAKS[0];
+      const ang = (idx * 1.15) % (Math.PI * 2);
+      const rad = Math.max(0.03, (1 - Math.min(2400, alt) / 2500) * 0.24);
+      const nx = Math.max(-0.92, Math.min(0.92, pk.nx + Math.cos(ang) * rad));
+      const ny = Math.max(-0.88, Math.min(0.88, pk.ny + Math.sin(ang) * rad));
+      const mp = normToMap(nx, ny);
+      pos = { x: mp.x, y: mp.y, nx, ny };
+    }
+    return {
+      title: c.t || "共有文献",
+      author: c.a || "",
+      altitude: alt,
+      domain: dom,
+      x: pos.x,
+      y: pos.y,
+      nx: pos.nx,
+      ny: pos.ny
+    };
+  });
+  STATE.ghostRoute = {
+    title: data.t || "共有登攀ルート",
+    works: placed
+  };
+  if (typeof switchRoom === "function") switchRoom("porticus");
+  if (typeof PLAN_CONTROLLERS !== "undefined" && PLAN_CONTROLLERS?.forEach) {
+    PLAN_CONTROLLERS.forEach(c => c.scheduleDraw && c.scheduleDraw(true));
+  }
+  if (typeof toast === "function") {
+    toast(`ゴーストトレイル「${STATE.ghostRoute.title}」を地図へ重ねました（${placed.length} 文献）`, 3600);
+  }
+}
+
+function clearGhostRoute() {
+  STATE.ghostRoute = null;
+  if (typeof PLAN_CONTROLLERS !== "undefined" && PLAN_CONTROLLERS?.forEach) {
+    PLAN_CONTROLLERS.forEach(c => c.scheduleDraw && c.scheduleDraw(true));
+  }
+  if (typeof toast === "function") toast("ゴーストトレイルを解除しました");
+}
+
+async function drawSurveyMapCardCanvas(customQuote = "") {
+  if (document.fonts?.ready) { try { await document.fonts.ready; } catch {} }
+  const cs = getComputedStyle(document.body);
+  const C = k => cs.getPropertyValue(k).trim();
+  const folio = C("--folio") || "#f5f1e6";
+  const desk = C("--desk") || "#eae3d3";
+  const ink = C("--ink") || "#241d15";
+  const inkSoft = C("--ink-soft") || "#5c5243";
+  const gold = C("--gold") || "#8f6f32";
+  const accent = C("--accent") || "#2f6b6e";
+  const seal = C("--seal") || "#a63a2a";
+  const rule = C("--rule-strong") || "#a7997f";
+
+  const W = 1200, H = 900, pad = 34;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+
+  // Archival paper sheet background
+  ctx.fillStyle = desk;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = folio;
+  ctx.fillRect(pad, pad, W - pad * 2, H - pad * 2);
+
+  // USGS / Swiss Double Neatline
+  ctx.strokeStyle = ink; ctx.lineWidth = 1.8;
+  ctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
+  ctx.strokeStyle = rule; ctx.lineWidth = 0.9;
+  ctx.strokeRect(pad + 6, pad + 6, W - (pad + 6) * 2, H - (pad + 6) * 2);
+
+  // Header metadata bar
+  const works = STATE.works || [];
+  const doneCount = works.filter(w => w.status === "踏破済" || w.status === "殿堂").length;
+  const bcCount = works.filter(w => w.camp && w.camp.active).length;
+  const refCount = works.filter(w => w.nodeRole === "ref").length;
+  const maxAlt = Math.max(0, ...works.filter(w => w.status !== "未踏").map(w => Number(w.altitude) || 0));
+
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillStyle = ink;
+  ctx.font = '600 18px "Cormorant Garamond", "Shippori Mincho", serif';
+  ctx.fillText("ATHENAEUM  ·  MOUNT PARNASSUS TOPOGRAPHIC SURVEY", pad + 20, pad + 30);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = inkSoft;
+  ctx.font = '600 11.5px "IBM Plex Mono", monospace';
+  ctx.fillText(`SCALE 1:25,000  ·  WORKS ${works.length} (DONE ${doneCount})  ·  BC ${bcCount}  ·  REF ${refCount}  ·  MAX ${maxAlt}m`, W - pad - 20, pad + 30);
+
+  // Map viewport frame
+  const mapX = pad + 20, mapY = pad + 52;
+  const mapW = W - (pad + 20) * 2, mapH = 626;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(mapX, mapY, mapW, mapH);
+  ctx.clip();
+  if (typeof renderPlanMapSnapshotCanvas === "function") {
+    const snapCv = renderPlanMapSnapshotCanvas(mapW, mapH, { dpr: 2 });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(snapCv, mapX, mapY, mapW, mapH);
+  }
+  ctx.restore();
+  ctx.strokeStyle = ink; ctx.lineWidth = 1.2;
+  ctx.strokeRect(mapX, mapY, mapW, mapH);
+
+  // Subtle coordinate ticks around map border
+  ctx.fillStyle = inkSoft;
+  ctx.font = '500 9.5px "IBM Plex Mono", monospace';
+  ctx.textAlign = "left";
+  ctx.fillText("38°32'N", mapX + 4, mapY - 6);
+  ctx.textAlign = "right";
+  ctx.fillText("22°37'E  ·  WGS84 / SRTM", mapX + mapW - 4, mapY - 6);
+
+  // Footer Cartographic Legend (zero emoji — geometric symbols)
+  const legY = mapY + mapH + 28;
+  ctx.textAlign = "left";
+  ctx.font = '600 11px "IBM Plex Mono", monospace';
+  let lx = mapX + 4;
+  const drawLegendItem = (drawIcon, label) => {
+    drawIcon(lx, legY);
+    ctx.fillStyle = inkSoft;
+    ctx.fillText(label, lx + 26, legY);
+    lx += 34 + ctx.measureText(label).width + 18;
+  };
+  drawLegendItem((x, y) => {
+    ctx.strokeStyle = seal; ctx.lineWidth = 2.0; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 20, y); ctx.stroke();
+  }, "踏破トレイル");
+  drawLegendItem((x, y) => {
+    ctx.strokeStyle = seal; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 20, y); ctx.stroke(); ctx.setLineDash([]);
+  }, "未踏ルート");
+  drawLegendItem((x, y) => {
+    ctx.strokeStyle = gold; ctx.lineWidth = 1.6; ctx.setLineDash([5, 2.5, 1.5, 2.5]);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 20, y); ctx.stroke(); ctx.setLineDash([]);
+  }, "迂回ルート");
+  drawLegendItem((x, y) => {
+    ctx.strokeStyle = ink; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x + 10, y - 5); ctx.lineTo(x + 5, y + 4); ctx.lineTo(x + 15, y + 4); ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = seal; ctx.fillRect(x + 10, y - 8, 4, 2.6);
+  }, "BC設営");
+  drawLegendItem((x, y) => {
+    ctx.strokeStyle = accent; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.arc(x + 10, y, 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(x + 10, y, 2, 0, Math.PI * 2); ctx.fill();
+  }, "水場・常備書");
+  if (STATE.ghostRoute) {
+    drawLegendItem((x, y) => {
+      ctx.strokeStyle = accent; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 20, y); ctx.stroke(); ctx.setLineDash([]);
+    }, `GHOST: ${String(STATE.ghostRoute.title || "").slice(0, 14)}`);
+  }
+
+  // Bottom Quote / Motto & Metric Scale Bar
+  const footY = H - pad - 42;
+  ctx.strokeStyle = rule; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(mapX, footY - 24); ctx.lineTo(mapX + mapW, footY - 24); ctx.stroke();
+
+  const qStr = String(customQuote || "").trim() || "PARNASSUS ARCHIVUM · 知の等高線測量図";
+  ctx.textAlign = "left";
+  ctx.fillStyle = ink;
+  ctx.font = '500 15px "Shippori Mincho", "Zen Old Mincho", serif';
+  ctx.fillText(qStr.length > 52 ? qStr.slice(0, 51) + "…" : qStr, mapX + 4, footY);
+
+  // Metric Scale Bar (0 - 500 - 1000m) + Date Stamp
+  const sbX = mapX + mapW - 190, sbY = footY - 4;
+  ctx.strokeStyle = ink; ctx.lineWidth = 1.2;
+  ctx.strokeRect(sbX, sbY, 100, 5);
+  ctx.fillStyle = ink;
+  ctx.fillRect(sbX, sbY, 50, 5);
+  ctx.font = '500 9.5px "IBM Plex Mono", monospace';
+  ctx.textAlign = "center";
+  ctx.fillText("0", sbX, sbY + 14);
+  ctx.fillText("500m", sbX + 50, sbY + 14);
+  ctx.fillText("1km", sbX + 100, sbY + 14);
+  ctx.textAlign = "right";
+  ctx.fillStyle = inkSoft;
+  ctx.fillText(new Date().toISOString().slice(0, 10), mapX + mapW - 4, footY + 3);
+
+  return cv;
+}
+
+async function exportSurveyMapCardPng(customQuote = "") {
+  try {
+    if (typeof toast === "function") toast("2D測量図カード（PNG）を生成しています……", 1600);
+    const cv = await drawSurveyMapCardCanvas(customQuote);
+    const url = cv.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `athenaeum-survey-2d-${STATE.style || "usgs"}-${new Date().toISOString().slice(0, 10)}.png`;
+    a.click();
+    if (typeof toast === "function") toast("2D測量図カード（PNG）を保存しました");
+  } catch {
+    if (typeof toast === "function") toast("2D測量図カードの生成に失敗しました");
+  }
 }

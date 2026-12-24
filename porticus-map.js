@@ -576,6 +576,18 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", canvasId 
   scaleHud.innerHTML = `<span class="msh-north">N▲</span><span class="msh-sep"></span><span class="msh-txt">等高線 50m / 250m</span>`;
   wrap.appendChild(scaleHud);
 
+  // Top-left quiet dismissible Ghost Trail badge (visible only when STATE.ghostRoute is active)
+  const ghostHud = document.createElement("div");
+  ghostHud.className = "map-ghost-hud";
+  ghostHud.style.cssText = "position:absolute;top:8px;left:8px;z-index:12;display:none;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--rule-strong);background:color-mix(in srgb,var(--folio) 92%,transparent);color:var(--ink);font:600 10.5px var(--font-mono,monospace);letter-spacing:0.03em;backdrop-filter:blur(4px);max-width:calc(100% - 96px)";
+  ghostHud.innerHTML = `<span style="color:var(--accent)">◇</span><span class="mgh-title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><button type="button" class="mgh-close" aria-label="ゴーストトレイルを解除" title="ゴーストトレイルを解除" style="border:0;background:transparent;color:var(--ink-soft);cursor:pointer;padding:0 2px;font:600 12px var(--font-mono,monospace);line-height:1">×</button>`;
+  wrap.appendChild(ghostHud);
+  ghostHud.querySelector(".mgh-close").onclick = (ev) => {
+    ev.stopPropagation();
+    if (typeof clearGhostRoute === "function") clearGhostRoute();
+    else { STATE.ghostRoute = null; PLAN_CONTROLLERS.forEach(c => c.scheduleDraw(true)); }
+  };
+
   syncAllMapPinHudButtons();
   syncAllMapLayerHuds();
 
@@ -1034,16 +1046,21 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", canvasId 
               ctx.lineTo(toSx(seg.pts[k].x), toSy(seg.pts[k].y));
             }
 
+            const rv = Math.max(0, Math.min(5, Number(seg.revisitCount) || 0));
             if (isCasing) {
               ctx.setLineDash([]);
               ctx.strokeStyle = rgbCss(pal.paper, 0.84 * alphaMult);
-              ctx.lineWidth = (seg.completed ? 4.0 : 3.4);
+              ctx.lineWidth = seg.isDetour ? 3.5 : (seg.completed ? (3.7 + rv * 0.28) : 3.3);
               ctx.stroke();
             } else {
-              if (seg.completed) {
+              if (seg.isDetour) {
+                ctx.setLineDash([5.5, 2.5, 1.4, 2.5]);
+                ctx.lineWidth = 1.55;
+                ctx.strokeStyle = rgbCss(pal.gold, 0.94 * alphaMult);
+              } else if (seg.completed) {
                 ctx.setLineDash([]);
-                ctx.lineWidth = 1.95;
-                ctx.strokeStyle = rgbCss(pal.trail, 0.96 * alphaMult);
+                ctx.lineWidth = 1.45 + rv * 0.22;
+                ctx.strokeStyle = rgbCss(pal.trail, Math.min(1.0, (0.88 + rv * 0.025)) * alphaMult);
               } else if (seg.active) {
                 ctx.setLineDash([7, 3.5]);
                 ctx.lineWidth = 1.65;
@@ -1105,6 +1122,77 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", canvasId 
         ctx.restore();
       }
 
+      // LAYER 3.5: Ghost Trail Overlay (Shared Mini-Route translucent comparison layer)
+      if (ghostHud) {
+        if (STATE.ghostRoute && STATE.ghostRoute.works && STATE.ghostRoute.works.length) {
+          ghostHud.style.display = "inline-flex";
+          const gtEl = ghostHud.querySelector(".mgh-title");
+          if (gtEl) gtEl.textContent = `GHOST: ${STATE.ghostRoute.title || "共有ルート"} (${STATE.ghostRoute.works.length})`;
+        } else {
+          ghostHud.style.display = "none";
+        }
+      }
+      if (STATE.ghostRoute && Array.isArray(STATE.ghostRoute.works) && STATE.ghostRoute.works.length) {
+        const gWorks = STATE.ghostRoute.works
+          .filter(gw => Number.isFinite(gw.x) && Number.isFinite(gw.y))
+          .slice()
+          .sort((a, b) => (Number(a.altitude) || 0) - (Number(b.altitude) || 0));
+        if (gWorks.length >= 1) {
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          const ghostCol = pal.stream;
+          if (gWorks.length >= 2) {
+            // Soft paper casing
+            ctx.beginPath();
+            ctx.moveTo(toSx(gWorks[0].x), toSy(gWorks[0].y));
+            for (let k = 1; k < gWorks.length; k++) {
+              const p0 = gWorks[k - 1], p1 = gWorks[k];
+              const mx = (toSx(p0.x) + toSx(p1.x)) * 0.5 + (k % 2 ? 7 : -7);
+              const my = (toSy(p0.y) + toSy(p1.y)) * 0.5 - 5;
+              ctx.quadraticCurveTo(mx, my, toSx(p1.x), toSy(p1.y));
+            }
+            ctx.setLineDash([]);
+            ctx.lineWidth = 4.2;
+            ctx.strokeStyle = rgbCss(pal.paper, 0.72);
+            ctx.stroke();
+            ctx.setLineDash([6.5, 4.2]);
+            ctx.lineWidth = 1.9;
+            ctx.strokeStyle = rgbCss(ghostCol, 0.84);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          // Hollow diamond waypoints
+          for (let k = 0; k < gWorks.length; k++) {
+            const gw = gWorks[k];
+            const sx = toSx(gw.x), sy = toSy(gw.y);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - 5.2);
+            ctx.lineTo(sx + 5.2, sy);
+            ctx.lineTo(sx, sy + 5.2);
+            ctx.lineTo(sx - 5.2, sy);
+            ctx.closePath();
+            ctx.fillStyle = rgbCss(pal.paper, 0.94);
+            ctx.fill();
+            ctx.lineWidth = 1.45;
+            ctx.strokeStyle = rgbCss(ghostCol, 0.92);
+            ctx.stroke();
+            if (lod >= 1 && gw.title) {
+              const glbl = String(gw.title).slice(0, 11) + (String(gw.title).length > 11 ? "…" : "");
+              ctx.font = `600 8.5px ${pal.fontBody}`;
+              ctx.textAlign = "left";
+              ctx.textBaseline = "middle";
+              ctx.lineWidth = 2.8;
+              ctx.strokeStyle = rgbCss(pal.paper, 0.92);
+              ctx.strokeText(glbl, sx + 7, sy - 4);
+              ctx.fillStyle = rgbCss(ghostCol, 0.96);
+              ctx.fillText(glbl, sx + 7, sy - 4);
+            }
+          }
+          ctx.restore();
+        }
+      }
+
       // LAYER 4: Cartographic Symbols (BC Tent, Spring/Refuge, Steep Hazard — zero emoji!)
       if ((curLayers.symbols || curLayers.hazard) && trailData.symbols.length) {
         ctx.save();
@@ -1114,43 +1202,75 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", canvasId 
           if (sym.kind !== "hazard" && !curLayers.symbols) continue;
           const dim = focusRidge && sym.domain !== focusRidge;
           const sx = toSx(sym.x), sy = toSy(sym.y);
-          ctx.globalAlpha = dim ? 0.22 : 0.95;
+          ctx.globalAlpha = dim ? 0.22 : 0.96;
 
           if (sym.kind === "bc") {
             // Geometric Base Camp / Trailhead tent icon offset slightly below pin
             const ox = sx + 8, oy = sy + 7;
             ctx.beginPath();
-            ctx.arc(ox, oy, 6.2, 0, Math.PI * 2);
-            ctx.fillStyle = rgbCss(pal.paper, 0.92);
+            ctx.arc(ox, oy, sym.userSet ? 6.8 : 6.0, 0, Math.PI * 2);
+            ctx.fillStyle = rgbCss(pal.paper, 0.95);
             ctx.fill();
-            ctx.lineWidth = 0.9;
-            ctx.strokeStyle = rgbCss(pal.gold, 0.88);
+            ctx.lineWidth = sym.userSet ? 1.35 : 0.9;
+            ctx.strokeStyle = rgbCss(sym.userSet ? pal.seal : pal.gold, 0.92);
             ctx.stroke();
             ctx.beginPath();
-            ctx.moveTo(ox, oy - 3.4);
-            ctx.lineTo(ox - 3.6, oy + 2.8);
-            ctx.lineTo(ox + 3.6, oy + 2.8);
+            ctx.moveTo(ox, oy - 3.6);
+            ctx.lineTo(ox - 3.7, oy + 2.8);
+            ctx.lineTo(ox + 3.7, oy + 2.8);
             ctx.closePath();
-            ctx.strokeStyle = rgbCss(pal.ink, 0.9);
+            ctx.strokeStyle = rgbCss(pal.ink, 0.92);
             ctx.lineWidth = 1.05;
             ctx.stroke();
             ctx.beginPath();
             ctx.moveTo(ox, oy - 0.5);
             ctx.lineTo(ox, oy + 2.8);
             ctx.stroke();
+            if (sym.userSet) {
+              // Tiny cartographic BC pennant at apex
+              ctx.beginPath();
+              ctx.moveTo(ox, oy - 3.6);
+              ctx.lineTo(ox, oy - 6.6);
+              ctx.lineTo(ox + 3.6, oy - 5.4);
+              ctx.lineTo(ox, oy - 4.3);
+              ctx.fillStyle = rgbCss(pal.seal, 0.94);
+              ctx.fill();
+              ctx.lineWidth = 0.85;
+              ctx.strokeStyle = rgbCss(pal.seal, 0.94);
+              ctx.stroke();
+              // LOD 2 BC retreat micro-tag (e.g. "BC p.84")
+              if (lod >= 2 && (sym.spot || sym.note)) {
+                const tag = sym.spot ? `BC ${sym.spot.slice(0, 10)}` : `BC ${sym.note.slice(0, 8)}`;
+                ctx.font = `600 8.2px ${pal.fontMono}`;
+                ctx.textAlign = "left";
+                ctx.textBaseline = "middle";
+                ctx.lineWidth = 3.0;
+                ctx.strokeStyle = rgbCss(pal.paper, 0.95);
+                ctx.strokeText(tag, ox + 8, oy + 1);
+                ctx.fillStyle = rgbCss(pal.seal, 0.96);
+                ctx.fillText(tag, ox + 8, oy + 1);
+              }
+            }
           } else if (sym.kind === "refuge") {
             // Double-circle spring/water refuge emblem
             const ox = sx - 8, oy = sy - 7;
             ctx.beginPath();
-            ctx.arc(ox, oy, 5.2, 0, Math.PI * 2);
-            ctx.fillStyle = rgbCss(pal.paper, 0.92);
+            ctx.arc(ox, oy, sym.userSet ? 5.8 : 5.1, 0, Math.PI * 2);
+            ctx.fillStyle = rgbCss(pal.paper, 0.95);
             ctx.fill();
-            ctx.lineWidth = 1.1;
-            ctx.strokeStyle = rgbCss(pal.stream, 0.92);
+            ctx.lineWidth = sym.userSet ? 1.35 : 1.05;
+            ctx.strokeStyle = rgbCss(pal.stream, 0.94);
             ctx.stroke();
+            if (sym.userSet) {
+              ctx.beginPath();
+              ctx.arc(ox, oy, 3.6, 0, Math.PI * 2);
+              ctx.lineWidth = 0.7;
+              ctx.strokeStyle = rgbCss(pal.stream, 0.72);
+              ctx.stroke();
+            }
             ctx.beginPath();
-            ctx.arc(ox, oy, 2.0, 0, Math.PI * 2);
-            ctx.fillStyle = rgbCss(pal.stream, 0.92);
+            ctx.arc(ox, oy, 1.9, 0, Math.PI * 2);
+            ctx.fillStyle = rgbCss(pal.stream, 0.96);
             ctx.fill();
           } else if (sym.kind === "hazard") {
             // Precision warning triangle (steep ascent)
@@ -2120,4 +2240,148 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
   sideEl.addEventListener("pointermove", e => { if (drag) pickY(e.clientY); }, { passive: true });
   sideEl.addEventListener("pointerup", () => { drag = false; sideRect = null; }, { passive: true });
   sideEl.addEventListener("pointercancel", () => { drag = false; sideRect = null; }, { passive: true });
+}
+
+
+/**
+ * Offscreen 2D USGS Survey Map Snapshot for Ex-Libris & 2D Survey Plate PNG Cards (v58)
+ */
+function renderPlanMapSnapshotCanvas(W = 1100, H = 620, opts = {}) {
+  const dpr = Math.max(1, Math.min(2, Number(opts.dpr) || 2));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  const ctx = cv.getContext("2d");
+  if (!ctx) return cv;
+
+  // Prefer copying the live rendered 2D plan canvas if mounted & already drawn (fastest, 100% WYSIWYG)
+  const liveCtrl = PLAN_CONTROLLERS.get("planSvgWrap") || PLAN_CONTROLLERS.values().next().value;
+  if (liveCtrl && liveCtrl.canvas && liveCtrl.canvas.width > 10 && liveCtrl.canvas.height > 10 && !opts.forceFresh) {
+    try {
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const pal = getPlanThemePalette();
+      ctx.fillStyle = rgbCss(pal.paper, 1);
+      ctx.fillRect(0, 0, W, H);
+      const src = liveCtrl.canvas;
+      const srcAspect = src.width / src.height;
+      const dstAspect = W / H;
+      let sx = 0, sy = 0, sw = src.width, sh = src.height;
+      if (srcAspect > dstAspect) {
+        sw = src.height * dstAspect;
+        sx = (src.width - sw) * 0.5;
+      } else {
+        sh = src.width / dstAspect;
+        sy = (src.height - sh) * 0.5;
+      }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(src, sx, sy, sw, sh, 0, 0, W, H);
+      ctx.restore();
+      return cv;
+    } catch {}
+  }
+
+  // Fallback: render a fresh full-bleed USGS 2D survey directly offscreen
+  const pal = getPlanThemePalette();
+  const baseCanvas = buildPlanBaseLayer(pal);
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = rgbCss(pal.paper, 1);
+  ctx.fillRect(0, 0, W, H);
+  if (baseCanvas) {
+    ctx.drawImage(baseCanvas, 0, 0, baseCanvas.width, baseCanvas.height, 0, 0, W, H);
+  }
+  const toSx = mx => (mx / MAP_W) * W;
+  const toSy = my => (my / MAP_H) * H;
+
+  // Trails
+  const trailData = typeof buildRationalTrails === "function"
+    ? buildRationalTrails(STATE.works || [], STATE.questions || [], { ridgeFocus: STATE.ridgeFocus || "" })
+    : { segments: [], junctions: [], symbols: [] };
+
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const isCasing of [true, false]) {
+    for (const seg of (trailData.segments || [])) {
+      if (!seg.pts || seg.pts.length < 2) continue;
+      ctx.beginPath();
+      ctx.moveTo(toSx(seg.pts[0].x), toSy(seg.pts[0].y));
+      for (let k = 1; k < seg.pts.length; k++) ctx.lineTo(toSx(seg.pts[k].x), toSy(seg.pts[k].y));
+      if (isCasing) {
+        ctx.setLineDash([]);
+        ctx.lineWidth = seg.completed ? 3.8 : 3.1;
+        ctx.strokeStyle = rgbCss(pal.paper, 0.85);
+      } else if (seg.isDetour) {
+        ctx.setLineDash([5.5, 2.5, 1.4, 2.5]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = rgbCss(pal.gold, 0.94);
+      } else if (seg.completed) {
+        ctx.setLineDash([]);
+        ctx.lineWidth = 1.6 + Math.min(4, Number(seg.revisitCount) || 0) * 0.2;
+        ctx.strokeStyle = rgbCss(pal.trail, 0.94);
+      } else {
+        ctx.setLineDash([4.2, 3.2]);
+        ctx.lineWidth = 1.35;
+        ctx.strokeStyle = rgbCss(pal.trail, 0.82);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]);
+
+  // Ghost Trail if active
+  if (STATE.ghostRoute && Array.isArray(STATE.ghostRoute.works) && STATE.ghostRoute.works.length) {
+    const gw = STATE.ghostRoute.works.filter(x => Number.isFinite(x.x) && Number.isFinite(x.y)).sort((a, b) => (a.altitude || 0) - (b.altitude || 0));
+    if (gw.length >= 2) {
+      ctx.beginPath();
+      ctx.moveTo(toSx(gw[0].x), toSy(gw[0].y));
+      for (let k = 1; k < gw.length; k++) ctx.lineTo(toSx(gw[k].x), toSy(gw[k].y));
+      ctx.setLineDash([6.5, 4]);
+      ctx.lineWidth = 1.9;
+      ctx.strokeStyle = rgbCss(pal.stream, 0.88);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    gw.forEach(p => {
+      const sx = toSx(p.x), sy = toSy(p.y);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 5); ctx.lineTo(sx + 5, sy); ctx.lineTo(sx, sy + 5); ctx.lineTo(sx - 5, sy); ctx.closePath();
+      ctx.fillStyle = rgbCss(pal.paper, 0.95); ctx.fill();
+      ctx.lineWidth = 1.4; ctx.strokeStyle = rgbCss(pal.stream, 0.94); ctx.stroke();
+    });
+  }
+
+  // Book pins
+  for (const w of (STATE.works || [])) {
+    if (!Number.isFinite(w.x) || !Number.isFinite(w.y)) continue;
+    const sx = toSx(w.x), sy = toSy(w.y);
+    const isDone = w.status === "踏破済" || w.status === "殿堂";
+    ctx.beginPath();
+    ctx.arc(sx, sy, isDone ? 4.2 : 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = rgbCss(isDone ? pal.gold : pal.paper, 0.96);
+    ctx.fill();
+    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = rgbCss(isDone ? pal.ink : pal.trail, 0.9);
+    ctx.stroke();
+  }
+
+  // Peak labels
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const p of PARNASSUS_PEAKS) {
+    const mp = normToMap(p.nx, p.ny);
+    const sx = toSx(mp.x), sy = toSy(mp.y);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 5.5); ctx.lineTo(sx - 5, sy + 4); ctx.lineTo(sx + 5, sy + 4); ctx.closePath();
+    ctx.fillStyle = rgbCss(pal.paper, 0.95); ctx.fill();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = rgbCss(pal.ink, 0.9); ctx.stroke();
+    ctx.font = `600 11px ${pal.fontBody}`;
+    ctx.lineWidth = 3.2; ctx.strokeStyle = rgbCss(pal.paper, 0.94);
+    ctx.strokeText(p.name, sx, sy - 13);
+    ctx.fillStyle = rgbCss(pal.ink, 0.95);
+    ctx.fillText(p.name, sx, sy - 13);
+  }
+  ctx.restore();
+  return cv;
 }
