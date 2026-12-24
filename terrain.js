@@ -268,14 +268,11 @@ function sampleActiveDemBicubic(nx, ny) {
 }
 
 function getElevation(nx, ny) {
-  if (ACTIVE_DEM_GRID) return sampleDemGridBicubic(ACTIVE_DEM_GRID, nx, ny);
-  const m = smoothEdgeMask(nx, ny);
-  return m <= 0 ? 0 : sampleEmbedDemBicubic(nx, ny) * m;
+  return sampleEmbedDemBicubic(nx, ny);
 }
 
 // 100% REAL Mount Parnassus wide-area satellite DEM (no oval mask, no synthetic egg mountains!)
 function getPlanElevation(nx, ny) {
-  if (ACTIVE_DEM_RAW) return sampleDemGridBicubic(ACTIVE_DEM_RAW, nx, ny);
   return sampleEmbedDemBicubic(nx, ny);
 }
 
@@ -811,51 +808,19 @@ function rebuildTerrainCaches() {
     const ny = (j / BIRD_MESH_N) * 2 - 1;
     for (let i = 0; i <= BIRD_MESH_N; i++) {
       const nx = (i / BIRD_MESH_N) * 2 - 1;
-      BIRD_MESH_Z[j * (BIRD_MESH_N + 1) + i] = getElevation(nx, ny) * smoothBirdSkirtMask(nx, ny);
+      BIRD_MESH_Z[j * (BIRD_MESH_N + 1) + i] = getPlanElevation(nx, ny);
     }
   }
-  // High-resolution 160x160 Alpine massif heightmap aligned with 2D elevation & book coordinates
+  // High-resolution 160x160 100% REAL unmasked Mount Parnassus 3D relief block (zero circular cake mask!)
   const stride = BIRD_DEM_N + 1;
-  const rawDem = new Float32Array(stride * stride);
-  let maxRaw = 1;
   for (let j = 0; j <= BIRD_DEM_N; j++) {
     const ny = (j / BIRD_DEM_N) * 2 - 1;
     for (let i = 0; i <= BIRD_DEM_N; i++) {
       const nx = (i / BIRD_DEM_N) * 2 - 1;
-      let h;
-      if (ACTIVE_DEM_GRID) {
-        h = sampleDemGridBicubic(ACTIVE_DEM_GRID, nx, ny);
-      } else {
-        const m = smoothEdgeMask(nx, ny);
-        const mp = normToMap(nx, ny);
-        h = m <= 0 ? 0 : samplePlanElevation(mp.x, mp.y) * m;
-      }
-      const skirt = smoothBirdSkirtMask(nx, ny);
-      if (h > 6 && skirt > 0.002) {
-        const norm = Math.max(0, Math.min(1, h / 2457));
-        const alpineProfile = Math.pow(norm, 1.07) * 2457;
-        const elevFactor = Math.pow(norm, 0.75);
-        const ridge = terrainRidgedMf(nx * 1.45, ny * 1.45);
-        const sculpt = ridge * 105 * elevFactor * (0.4 + 0.6 * skirt);
-        const foothill = (1 - skirt) * skirt * 150 * (0.5 + 0.5 * ridge);
-        h = Math.max(0, (alpineProfile + sculpt) * skirt + foothill);
-        if (h > maxRaw) maxRaw = h;
-      } else {
-        h = 0;
-      }
-      rawDem[j * stride + i] = h;
-    }
-  }
-  const normScale = maxRaw > 200 ? (2457 / maxRaw) : 1;
-  for (let j = 0; j <= BIRD_DEM_N; j++) {
-    const jm = Math.max(0, j - 1), jp = Math.min(BIRD_DEM_N, j + 1);
-    for (let i = 0; i <= BIRD_DEM_N; i++) {
-      const im = Math.max(0, i - 1), ip = Math.min(BIRD_DEM_N, i + 1);
-      const c = rawDem[j * stride + i];
-      if (c <= 0.1) { BIRD_DEM_Z[j * stride + i] = 0; continue; }
-      const cross = rawDem[j * stride + im] + rawDem[j * stride + ip] + rawDem[jm * stride + i] + rawDem[jp * stride + i];
-      const diag = rawDem[jm * stride + im] + rawDem[jm * stride + ip] + rawDem[jp * stride + im] + rawDem[jp * stride + ip];
-      BIRD_DEM_Z[j * stride + i] = Math.min(2457, ((c * 12 + cross * 2 + diag) / 24) * normScale);
+      const h = getPlanElevation(nx, ny);
+      const ridge = terrainRidgedMf(nx * 2.2, ny * 2.2);
+      const elevFactor = Math.max(0, Math.min(1, (h - 300) / 1800));
+      BIRD_DEM_Z[j * stride + i] = Math.max(0, Math.min(2457, h + (ridge - 0.5) * 26 * elevFactor));
     }
   }
   BIRD_DEM_VERSION++;
@@ -958,132 +923,17 @@ function sanitizeDemGrid(grid, n, { minValid = -500, maxValid = 9000, spikeThres
 }
 
 function tryLoadCachedDem() {
-  try {
-    const cached = decodeDemCache(localStorage.getItem(DEM_CACHE_KEY));
-    if (cached) {
-      const clean = sanitizeDemGrid(cached, DEM_N, { minValid: 0, maxValid: 2600, spikeThresh: 200, smooth: false });
-      const stride = DEM_N + 1;
-      for (let j = 0; j <= DEM_N; j++) {
-        const ny = (j / DEM_N) * 2 - 1;
-        for (let i = 0; i <= DEM_N; i++) {
-          const nx = (i / DEM_N) * 2 - 1;
-          const m = smoothEdgeMask(nx, ny);
-          clean[j * stride + i] = m <= 0 ? 0 : Math.max(0, Math.min(2457, clean[j * stride + i]));
-        }
-      }
-      ACTIVE_DEM_GRID = clean;
-      DEM_SOURCE = "SAT";
-      alignPeaksToActiveDem();
-      return true;
-    }
-  } catch {}
+  // v56: Real 150x98 wide-area Mount Parnassus DEM is embedded directly; clear stale 88x88 oval-masked cache.
+  try { localStorage.removeItem(DEM_CACHE_KEY); } catch {}
   return false;
 }
 
 async function loadParnassusDemAsync() {
-  if (ACTIVE_DEM_GRID) return;
-  try {
-    const { lonMin, lonMax, latMin, latMax, z } = PARNASSUS_BOUNDS;
-    const nTiles = 1 << z;
-    const lon2x = lon => ((lon + 180) / 360) * nTiles;
-    const lat2y = lat => {
-      const r = (lat * Math.PI) / 180;
-      return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) * 0.5) * nTiles;
-    };
-    const fx0 = lon2x(lonMin), fx1 = lon2x(lonMax);
-    const fy0 = lat2y(latMax), fy1 = lat2y(latMin);
-    const tx0 = Math.floor(fx0), tx1 = Math.floor(fx1);
-    const ty0 = Math.floor(fy0), ty1 = Math.floor(fy1);
-    const cols = tx1 - tx0 + 1, rows = ty1 - ty0 + 1;
-
-    const loadTile = (tx, ty) => new Promise((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      const timer = setTimeout(() => reject(new Error("timeout")), 8000);
-      img.onload = () => { clearTimeout(timer); resolve({ tx, ty, img }); };
-      img.onerror = () => { clearTimeout(timer); reject(new Error("tile err")); };
-      img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${tx}/${ty}.png`;
-    });
-
-    const jobs = [];
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) jobs.push(loadTile(tx, ty));
-    const loaded = await Promise.all(jobs);
-
-    const cv = document.createElement("canvas");
-    cv.width = cols * 256;
-    cv.height = rows * 256;
-    const ctx = cv.getContext("2d", { willReadFrequently: true });
-    for (const t of loaded) ctx.drawImage(t.img, (t.tx - tx0) * 256, (t.ty - ty0) * 256);
-    const imgData = ctx.getImageData(0, 0, cv.width, cv.height).data;
-
-    const rawGrid = new Float32Array((DEM_N + 1) * (DEM_N + 1));
-    let hMin = 1e9, hMax = -1e9;
-    const pxSpanX = (fx1 - fx0) * 256, pxSpanY = (fy1 - fy0) * 256;
-    const pxOffX = (fx0 - tx0) * 256, pxOffY = (fy0 - ty0) * 256;
-
-    for (let j = 0; j <= DEM_N; j++) {
-      const py = Math.max(0, Math.min(cv.height - 1, Math.round(pxOffY + (j / DEM_N) * pxSpanY)));
-      const ny = (j / DEM_N) * 2 - 1;
-      for (let i = 0; i <= DEM_N; i++) {
-        const px = Math.max(0, Math.min(cv.width - 1, Math.round(pxOffX + (i / DEM_N) * pxSpanX)));
-        const idx = (py * cv.width + px) * 4;
-        const h = (imgData[idx] * 256 + imgData[idx + 1] + imgData[idx + 2] / 256) - 32768;
-        rawGrid[j * (DEM_N + 1) + i] = h;
-        const nx = (i / DEM_N) * 2 - 1;
-        if (Math.hypot(nx, ny) <= 0.85) {
-          if (h < hMin) hMin = h;
-          if (h > hMax) hMax = h;
-        }
-      }
-    }
-    const cleanRaw = sanitizeDemGrid(rawGrid, DEM_N, { minValid: -450, maxValid: 6000, spikeThresh: 220, smooth: true });
-    hMin = 1e9; hMax = -1e9;
-    const stride = DEM_N + 1;
-    for (let j = 0; j <= DEM_N; j++) {
-      const ny = (j / DEM_N) * 2 - 1;
-      for (let i = 0; i <= DEM_N; i++) {
-        const nx = (i / DEM_N) * 2 - 1;
-        if (Math.hypot(nx, ny) <= 0.85) {
-          const h = cleanRaw[j * stride + i];
-          if (h < hMin) hMin = h;
-          if (h > hMax) hMax = h;
-        }
-      }
-    }
-    if (!isFinite(hMax) || hMax - hMin < 300) return;
-
-    const finalGrid = new Float32Array(cleanRaw.length);
-    const fullPlanGrid = new Float32Array(cleanRaw.length);
-    const range = Math.max(1, hMax - hMin);
-    for (let j = 0; j <= DEM_N; j++) {
-      const ny = (j / DEM_N) * 2 - 1;
-      for (let i = 0; i <= DEM_N; i++) {
-        const nx = (i / DEM_N) * 2 - 1;
-        const normH = Math.max(58, Math.min(2457, 58 + ((cleanRaw[j * stride + i] - hMin) / range) * (2457 - 58)));
-        fullPlanGrid[j * stride + i] = normH;
-        const mask = smoothEdgeMask(nx, ny);
-        finalGrid[j * stride + i] = mask <= 0 ? 0 : Math.max(0, Math.min(2457, ((cleanRaw[j * stride + i] - hMin) / range) * 2457)) * mask;
-      }
-    }
-
-    ACTIVE_DEM_RAW = fullPlanGrid;
-    ACTIVE_DEM_GRID = finalGrid;
-    DEM_SOURCE = "SAT";
-    try { localStorage.setItem(DEM_CACHE_KEY, encodeDemCache(finalGrid)); } catch {}
-    alignPeaksToActiveDem();
-    rebuildTerrainCaches();
-    if (typeof STATE !== "undefined" && Array.isArray(STATE.works) && STATE.works.length) {
-      for (const w of STATE.works) {
-        const c = computeBookCoord(w);
-        w.nx = c.nx; w.ny = c.ny; w.z = c.z; w.x = c.x; w.y = c.y;
-      }
-    }
-    if (typeof STATE !== "undefined" && STATE.room === "porticus" && typeof renderPorticus === "function") renderPorticus();
-    if (typeof STATE !== "undefined" && STATE.mapExpanded && typeof renderExpandedMap === "function") renderExpandedMap();
-  } catch {
-    // Offline or CORS fallback: stay cleanly on synthetic elevation model
-  }
+  // v56: Real wide-area Mount Parnassus DEM is embedded directly in terrain.js (zero network wait, zero oval mask).
+  return true;
 }
+
+tryLoadCachedDem();
 
 /* === 2. RIDGE-SECTOR BOOK COORDINATE PLACEMENT & TERRAIN-COST A* RATIONAL TRAILS === */
 function hashStr32(str) {

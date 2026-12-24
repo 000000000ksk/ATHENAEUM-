@@ -195,8 +195,8 @@ function getBirdMeshGeometry() {
       // Smooth central-difference normal
       const hL = grid[j * stride + im], hR = grid[j * stride + ip];
       const hD = grid[jm * stride + i], hU = grid[jp * stride + i];
-      const dzx = ((hR - hL) / (2457 * 2 * stepWorld)) * 1.04;
-      const dzy = ((hU - hD) / (2457 * 2 * stepWorld)) * 1.04;
+      const dzx = ((hR - hL) / (2457 * 2 * stepWorld)) * 0.56;
+      const dzy = ((hU - hD) / (2457 * 2 * stepWorld)) * 0.56;
       const invLen = 1 / Math.hypot(-dzx, -dzy, 1);
       const normX = -dzx * invLen, normY = -dzy * invLen, normZ = invLen;
 
@@ -274,8 +274,8 @@ void main() {
   vShade = aShade;
   float rx = aPos.x * uCosY - aPos.y * uSinY;
   float ry = aPos.x * uSinY + aPos.y * uCosY;
-  float sy = ry * uSinP - aPos.z * 1.06 * uCosP;
-  float dist = -ry * uCosP - aPos.z * 1.06 * uSinP;
+  float sy = ry * uSinP - aPos.z * 0.48 * uCosP;
+  float dist = -ry * uCosP - aPos.z * 0.48 * uSinP;
   vDist = dist;
   float persp = 1.0 / (1.0 + dist * 0.24);
   float sx = uCx + rx * uBaseScale * persp;
@@ -303,8 +303,8 @@ void main() {
   vShade = aShade;
   float rx = aPos.x * uCosY - aPos.y * uSinY;
   float ry = aPos.x * uSinY + aPos.y * uCosY;
-  float sy = ry * uSinP - aPos.z * 1.06 * uCosP;
-  float dist = -ry * uCosP - aPos.z * 1.06 * uSinP;
+  float sy = ry * uSinP - aPos.z * 0.48 * uCosP;
+  float dist = -ry * uCosP - aPos.z * 0.48 * uSinP;
   vDist = dist;
   float persp = 1.0 / (1.0 + dist * 0.24);
   float sx = uCx + rx * uBaseScale * persp;
@@ -355,7 +355,6 @@ vec3 ridgedMicroGrad(vec2 p) {
 
 void main() {
   float h = vElev;
-  if (h <= 3.0) discard;
 
   vec3 baseN = normalize(vNorm);
   float slopeRaw = clamp(1.0 - baseN.z, 0.0, 1.0);
@@ -373,7 +372,8 @@ void main() {
   // White valley floors & flat plains -> flat sage-green forested mountain slopes -> subtle limestone scree on steep high ridges
   float elevT = clamp(h / 2457.0, 0.0, 1.0);
   float slope = clamp(1.0 - N.z, 0.0, 1.0);
-  float woodMask = smoothstep(0.06, 0.22, elevT + slope * 0.24) * (1.0 - smoothstep(0.76, 0.94, elevT));
+  // White valley floors & gorges (<520m flat/basin) vs. flat USGS sage-green mountain slopes
+  float woodMask = smoothstep(0.18, 0.34, elevT + slope * 0.32) * (1.0 - smoothstep(0.80, 0.96, elevT));
   vec3 matCol = mix(uLoCol, uMeadowCol, woodMask * 0.92);
   matCol = mix(matCol, uHiCol, smoothstep(0.46, 0.86, elevT) * 0.62);
 
@@ -418,14 +418,16 @@ void main() {
   }
 
   // Atmospheric perspective haze
-  float fog = smoothstep(0.14, 1.38, vDist) * (uIsLight > 0.5 ? 0.36 : 0.32);
+  float fog = smoothstep(0.32, 1.65, vDist) * (uIsLight > 0.5 ? 0.18 : 0.22);
   col = mix(col, uBgCol, clamp(fog, 0.0, 0.46));
 
-  // Crisp foothill skirt fade aligned with pin minimum height (95m) so pins never appear outside visible terrain
-  float skirt = smoothstep(3.0, 95.0, h);
-  skirt = skirt * skirt * (3.0 - 2.0 * skirt);
-  col = mix(uBgCol, col, skirt);
-  ${outExpr} = vec4(col, skirt);
+  // Clean rectangular USGS printed relief-block border fade (keeps white valleys 100% visible, zero circular cake!)
+  float edgeD = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+  float rectAlpha = smoothstep(0.0, 0.028, edgeD);
+  float borderInk = smoothstep(0.008, 0.015, edgeD) * (1.0 - smoothstep(0.015, 0.023, edgeD));
+  col = mix(col, uMajorCol, borderInk * 0.38);
+  col = mix(uBgCol, col, rectAlpha);
+  ${outExpr} = vec4(col, rectAlpha);
 }`;
 
   return { vs, fs };
@@ -623,8 +625,8 @@ function renderParnassusSnapshotCanvas(W, H, opts = {}) {
     const nz = Math.max(0, alt) / 2457;
     const rx = nx * cosY - ny * sinY;
     const ry = nx * sinY + ny * cosY;
-    const sy = ry * sinP - nz * 1.06 * cosP;
-    const dist = -ry * cosP - nz * 1.06 * sinP;
+    const sy = ry * sinP - nz * 0.48 * cosP;
+    const dist = -ry * cosP - nz * 0.48 * sinP;
     const p = 1 / (1 + dist * 0.24);
     return { x: cx + rx * baseScale * p, y: cy + sy * baseScale * p, z: dist, p };
   };
@@ -1178,13 +1180,13 @@ function drawBird3dCanvas(ctrl) {
   STATE.birdPanY = Math.max(-maxPan, Math.min(maxPan, Number(STATE.birdPanY) || 0));
 
   const cx = W * 0.5 + STATE.birdPanX * panUnit;
-  const cy = H * (isTall ? 0.60 : (isCompact ? 0.63 : 0.65)) + STATE.birdPanY * panUnit;
+  const cy = H * (isTall ? 0.54 : (isCompact ? 0.56 : 0.57)) + STATE.birdPanY * panUnit;
   const yaw = (STATE.birdYaw * Math.PI) / 180;
   const pitch = (STATE.birdPitch * Math.PI) / 180;
   const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
   const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
   const tanP = sinP / Math.max(0.15, cosP);
-  const baseScale = (isTall ? Math.min(W * 0.50, H * 0.44) : (isCompact ? Math.min(W * 0.46, H * 0.56) : Math.min(W * 0.42, H * 0.58))) * curZoom;
+  const baseScale = (isTall ? Math.min(W * 0.44, H * 0.39) : (isCompact ? Math.min(W * 0.40, H * 0.48) : Math.min(W * 0.38, H * 0.49))) * curZoom;
   const snapAlt = STATE.bandTol < 9000 ? Math.max(150, Math.min(2400, Math.round(STATE.altitude / 50) * 50)) : -1;
 
   // Mathematically identical to WebGL vertex shader
@@ -1192,8 +1194,8 @@ function drawBird3dCanvas(ctrl) {
     const nz = Math.max(0, alt) / 2457;
     const rx = nx * cosY - ny * sinY;
     const ry = nx * sinY + ny * cosY;
-    const sy = ry * sinP - nz * 1.06 * cosP;
-    const dist = -ry * cosP - nz * 1.06 * sinP;
+    const sy = ry * sinP - nz * 0.48 * cosP;
+    const dist = -ry * cosP - nz * 0.48 * sinP;
     const p = 1 / (1 + dist * 0.24);
     return { x: cx + rx * baseScale * p, y: cy + sy * baseScale * p, z: dist, p };
   };
@@ -1336,7 +1338,7 @@ function drawBird3dCanvas(ctrl) {
         const { nx: snx, ny: sny } = mapToNorm(pt.x != null ? pt.x : pt[0], pt.y != null ? pt.y : pt[1]);
         if (Math.abs(snx) > 0.96 || Math.abs(sny) > 0.96) { penDown = false; continue; }
         const salt = getBirdSurfaceAlt(snx, sny);
-        if (salt < 105) { penDown = false; continue; }
+        if (salt < 5) { penDown = false; continue; }
         if (isBirdPinOccluded(snx, sny, salt + 20, sinY, cosY, tanP)) { penDown = false; continue; }
         const p3 = proj(snx, sny, salt + 10);
         if (!penDown) { ctx.moveTo(p3.x, p3.y); penDown = true; }
@@ -1376,7 +1378,7 @@ function drawBird3dCanvas(ctrl) {
           continue;
         }
         const talt = getBirdSurfaceAlt(tnx, tny);
-        if (talt < 105 || isBirdPinOccluded(tnx, tny, talt + 24, sinY, cosY, tanP)) {
+        if (talt < 5 || isBirdPinOccluded(tnx, tny, talt + 24, sinY, cosY, tanP)) {
           if (curRun.length >= 2) runPts.push(curRun);
           curRun = [];
           continue;
@@ -1427,7 +1429,7 @@ function drawBird3dCanvas(ctrl) {
       let nx = w.nx || 0, ny = w.ny || 0;
       let surfAlt = getBirdSurfaceAlt(nx, ny);
       // Keep every pin strictly inside the opaque visible mountain skirt (surfAlt >= 105m)
-      if (surfAlt < 105) {
+      if (false && surfAlt < 105) {
         for (let step = 1; step <= 14 && surfAlt < 105; step++) {
           const shrink = 1 - step * 0.032;
           const tx = nx * shrink, ty = ny * shrink;

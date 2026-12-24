@@ -1774,11 +1774,10 @@ function renderPlanMap(pool, activeWork, targetWrapId = "planSvgWrap", canvasId 
 function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId = "sideProfileSvg") {
   const wrap = $(targetWrapId); if (!wrap) return;
   wrap.style.position = "relative";
-  const W = 500, H = 360, L = 58, R = W - 38, T = 26, B = H - 30, maxAlt = 2720;
+  const W = 520, H = 360, L = 54, R = W - 46, T = 24, B = H - 34, maxAlt = 2780;
   const altToY = a => B - (Math.max(0, Math.min(maxAlt, a)) / maxAlt) * (B - T);
   const nxToX = nx => L + ((nx + 1) * 0.5) * (R - L);
 
-  // Read live theme luminance so USGS 1:25,000 palette adapts cleanly to light (marmor/pergamena) & dark (nox-persica)
   const cs = getComputedStyle(document.body);
   const C = k => cs.getPropertyValue(k).trim();
   const mapBg = C("--map-bg") || "#FAF7F1";
@@ -1793,45 +1792,56 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
   })();
   const isLone = STATE.style === "lone-trail";
 
-  // USGS / GSI 1:25,000 cross-section palette (white valley floor + flat sage-green massif + engraved sepia contours)
-  const farFill = isLight ? "#E2EDD2" : "#172522";
-  const midFill = isLight ? "#D2E4BC" : "#1E312B";
+  // USGS / Swiss Alpine panoramic elevation plate palette
+  const farFill = isLight ? "#E6EFE0" : "#152120";
+  const midFill = isLight ? "#D2E4BC" : "#1D302A";
+  const subAlpineFill = isLight ? "#DDE5C7" : "#243731";
+  const crestFill = isLight ? "#EFECE2" : "#2D3B38";
+  const spurFill = isLight ? "#C5DBAA" : "#192A25";
   const valleyFill = mapBg;
-  const farStroke = isLone ? "#111312" : (isLight ? "#8A7152" : "#6F8378");
-  const midStroke = isLone ? "#111312" : (isLight ? "#6F5336" : "#9DB09E");
-  const foreStroke = isLone ? "#222422" : (isLight ? "#9A8264" : "#5D746D");
-  const contourMinor = isLight ? "rgba(136,104,68,0.28)" : "rgba(198,176,130,0.16)";
-  const contourMajor = isLight ? "rgba(112,82,48,0.52)" : "rgba(213,180,112,0.34)";
-  const gridCol = isLight ? "rgba(92,76,56,0.15)" : "rgba(180,196,210,0.13)";
-  const crossCol = isLight ? "rgba(92,76,56,0.34)" : "rgba(180,196,210,0.28)";
+
+  const farStroke = isLone ? "#111312" : (isLight ? "#9A8466" : "#60756D");
+  const midStroke = isLone ? "#111312" : (isLight ? "#6E5235" : "#A6B8A4");
+  const spurStroke = isLone ? "#111312" : (isLight ? "#7E6446" : "#7D9488");
+  const foreStroke = isLone ? "#222422" : (isLight ? "#988266" : "#5D746D");
+  const hachureCol = isLight ? "rgba(104,84,56,0.22)" : "rgba(184,198,176,0.16)";
+  const contourMinor = isLight ? "rgba(136,104,68,0.24)" : "rgba(198,176,130,0.14)";
+  const contourMajor = isLight ? "rgba(112,82,48,0.48)" : "rgba(213,180,112,0.32)";
+  const gridCol = isLight ? "rgba(92,76,56,0.13)" : "rgba(180,196,210,0.11)";
+  const crossCol = isLight ? "rgba(92,76,56,0.32)" : "rgba(180,196,210,0.26)";
   const trailCol = isLone ? "#111312" : (isLight ? "#C44B37" : "#DE6F58");
   const hydroCol = isLight ? "#4B8DB8" : "#5DAAD4";
   const actLineCol = isLone ? "#f29100" : (isLight ? "#7A5234" : "#C9A86A");
-  const actBandCol = isLight ? "rgba(156,122,60,0.10)" : "rgba(201,168,106,0.11)";
-  const haloStyle = 'paint-order:stroke;stroke:var(--map-bg);stroke-width:3.4px;stroke-linejoin:round';
+  const actBandCol = isLight ? "rgba(156,122,60,0.09)" : "rgba(201,168,106,0.11)";
+  const haloStyle = 'paint-order:stroke;stroke:var(--map-bg);stroke-width:3.2px;stroke-linejoin:round';
 
-  // Sample 3 true depth slices directly from the real Mount Parnassus wide-area DEM
-  const S = 140;
+  // Sample 4 real North-to-South Mount Parnassus depth horizons from the embedded wide-area DEM
+  const S = 156;
   const profFar = new Float32Array(S + 1);
-  const profMid = new Float32Array(S + 1);
+  const profMain = new Float32Array(S + 1);
+  const profSpur = new Float32Array(S + 1);
   const profFore = new Float32Array(S + 1);
   const sampleFn = typeof getPlanElevation === "function" ? getPlanElevation : getElevation;
   for (let i = 0; i <= S; i++) {
-    const nx = -1 + (i / S) * 2;
-    let fMax = 0, mMax = 0, vMin = 2600, vFront = 0;
-    for (let s = 0; s <= 10; s++) {
-      const hF = sampleFn(nx, -0.90 + (s / 10) * 0.66);
+    const nx = -0.96 + (i / S) * 1.92;
+    let fMax = 0, mMax = 0, sMax = 0, vMin = 2600, vAvg = 0;
+    for (let s = 0; s <= 8; s++) {
+      const t = s / 8;
+      const hF = sampleFn(nx, -0.92 + t * 0.44);
       if (hF > fMax) fMax = hF;
-      const hM = sampleFn(nx, -0.24 + (s / 10) * 0.56);
+      const hM = sampleFn(nx, -0.44 + t * 0.64);
       if (hM > mMax) mMax = hM;
-      const hV = sampleFn(nx, 0.34 + (s / 10) * 0.56);
+      const hS = sampleFn(nx, 0.16 + t * 0.36);
+      if (hS > sMax) sMax = hS;
+      const hV = sampleFn(nx, 0.50 + t * 0.42);
       if (hV < vMin) vMin = hV;
-      if (hV > vFront) vFront = hV;
+      vAvg += hV;
     }
-    profFar[i] = Math.max(fMax, mMax * 0.92);
-    profMid[i] = mMax;
-    // Foreground valley floor cut (shows real Pleistos / Delphi gorge relief)
-    profFore[i] = Math.min(mMax * 0.86, vMin * 0.62 + vFront * 0.38);
+    vAvg /= 9;
+    profFar[i] = Math.max(fMax, mMax * 0.90);
+    profMain[i] = mMax;
+    profSpur[i] = Math.min(mMax * 0.92, sMax);
+    profFore[i] = Math.min(profSpur[i] * 0.78, vMin * 0.65 + vAvg * 0.35);
   }
 
   const buildPath = (arr) => {
@@ -1850,22 +1860,41 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
     }
     return d;
   };
+  const buildSlopeHachures = (arr, maxDropPx) => {
+    let d = "";
+    for (let i = 2; i < S - 2; i += 2) {
+      const slope = arr[i - 1] - arr[i + 1];
+      if (slope < 22) continue;
+      const x0 = L + (i / S) * (R - L);
+      const y0 = altToY(arr[i]);
+      const len = Math.min(maxDropPx, 5 + slope * 0.14);
+      const dx = len * 0.34, dy = len * 0.94;
+      if (y0 + dy < B - 4) {
+        d += `M${x0.toFixed(1)},${(y0 + 1.2).toFixed(1)}L${(x0 + dx).toFixed(1)},${(y0 + dy).toFixed(1)}`;
+      }
+    }
+    return d;
+  };
 
   const dFar = buildPath(profFar);
-  const dMid = buildPath(profMid);
+  const dMain = buildPath(profMain);
+  const dSpur = buildPath(profSpur);
   const dFore = buildPath(profFore);
-  const cFar = buildCrest(profFar);
-  const cMid = buildCrest(profMid);
-  const cFore = buildCrest(profFore);
 
   let svg = `<svg class="map-svg side-svg" id="${svgId}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
     <defs>
-      <clipPath id="${svgId}_clipMid"><path d="${dMid}"/></clipPath>
-      <clipPath id="${svgId}_clipFar"><path d="${dFar}"/></clipPath>
+      <clipPath id="${svgId}_clipMain"><path d="${dMain}"/></clipPath>
+      <clipPath id="${svgId}_clipSpur"><path d="${dSpur}"/></clipPath>
+      <linearGradient id="${svgId}_mainZones" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="${midFill}"/>
+        <stop offset="62%" stop-color="${midFill}"/>
+        <stop offset="76%" stop-color="${subAlpineFill}"/>
+        <stop offset="92%" stop-color="${crestFill}"/>
+        <stop offset="100%" stop-color="${crestFill}"/>
+      </linearGradient>
     </defs>
     <rect x="${L}" y="${T}" width="${R - L}" height="${B - T}" fill="${mapBg}"/>`;
 
-  // Quiet USGS survey graticule (vertical sector lines + horizontal 250m/500m elevation lines + '+' crosses)
   for (let gx = 1; gx <= 5; gx++) {
     const x = L + (gx / 6) * (R - L);
     svg += `<line x1="${x.toFixed(1)}" y1="${T}" x2="${x.toFixed(1)}" y2="${B}" stroke="${gridCol}" stroke-width="0.5"/>`;
@@ -1875,15 +1904,23 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
     const isMaj = alt % 500 === 0;
     svg += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${R}" y2="${y.toFixed(1)}" stroke="${gridCol}" stroke-width="${isMaj ? 0.65 : 0.4}" ${isMaj ? "" : 'stroke-dasharray="2.5,3.5"'}/>`;
     if (isMaj) {
-      svg += `<text x="${L - 7}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="var(--ink-soft)" font-size="9" font-family="var(--font-mono)">${alt}m</text>`;
+      svg += `<text x="${L - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="var(--ink-soft)" font-size="8.6" font-family="var(--font-mono)">${alt}m</text>`;
       for (let gx = 1; gx <= 5; gx++) {
         const x = L + (gx / 6) * (R - L);
-        svg += `<path d="M${(x - 3).toFixed(1)},${y.toFixed(1)}h6M${x.toFixed(1)},${(y - 3).toFixed(1)}v6" stroke="${crossCol}" stroke-width="0.55" fill="none"/>`;
+        svg += `<path d="M${(x - 2.6).toFixed(1)},${y.toFixed(1)}h5.2M${x.toFixed(1)},${(y - 2.6).toFixed(1)}v5.2" stroke="${crossCol}" stroke-width="0.5" fill="none"/>`;
       }
     }
   }
+  const zoneLbls = [
+    { alt: 2250, txt: "稜線" },
+    { alt: 1650, txt: "亜高山" },
+    { alt: 1000, txt: "山腹" },
+    { alt: 350, txt: "麓・谷" }
+  ];
+  for (const zl of zoneLbls) {
+    svg += `<text x="${R + 5}" y="${(altToY(zl.alt) + 3).toFixed(1)}" text-anchor="start" fill="var(--ink-soft)" font-size="7.4" opacity="0.68" pointer-events="none">${zl.txt}</text>`;
+  }
 
-  // Kjerag solar halo preserved when kjerag style is active
   if (STATE.style === "kjerag") {
     const liak = PARNASSUS_PEAKS[0];
     const hx = nxToX(liak.nx), hy = altToY(Math.max(sampleFn(liak.nx, liak.ny), 2200)) + 16;
@@ -1897,51 +1934,41 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
           <stop offset="92%" stop-color="#4e7fe0" stop-opacity=".14"/>
           <stop offset="100%" stop-color="#1c3f95" stop-opacity="0"/>
         </radialGradient>
-        <radialGradient id="${svgId}_sun" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity=".52"/>
-          <stop offset="45%" stop-color="#e9f2ff" stop-opacity=".18"/>
-          <stop offset="100%" stop-color="#c69f59" stop-opacity="0"/>
-        </radialGradient>
       </defs>
-      <circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="126" fill="url(#${svgId}_halo)"/>
-      <circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="58" fill="url(#${svgId}_sun)"/>
-      <circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="96" fill="none" stroke="#c69f59" stroke-width="0.9" opacity=".34"/>
-      <circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="102" fill="none" stroke="#7fd6f5" stroke-width="1.4" opacity=".28"/>
-      <circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="142" fill="none" stroke="#c69f59" stroke-width="0.55" stroke-dasharray="3,4" opacity=".22"/>
+      <circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="120" fill="url(#${svgId}_halo)"/>
     </g>`;
   }
 
-  // Layer 1: Far Parnassus horizon ridge (flat USGS light sage-green)
   svg += `<path d="${dFar}" fill="${farFill}"/>`;
-  // Engraved horizontal elevation strata clipped inside far massif
-  svg += `<g clip-path="url(#${svgId}_clipFar)" pointer-events="none">`;
-  for (let alt = 200; alt <= 2400; alt += 200) {
-    const y = altToY(alt);
-    svg += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${R}" y2="${y.toFixed(1)}" stroke="${contourMinor}" stroke-width="0.45"/>`;
-  }
-  svg += `</g>`;
-  svg += `<path d="${cFar}" fill="none" stroke="${farStroke}" stroke-width="0.8" opacity="0.85"/>`;
+  svg += `<path d="${buildCrest(profFar)}" fill="none" stroke="${farStroke}" stroke-width="0.7" opacity="0.72"/>`;
 
-  // Layer 2: Mid main massif (Liakoura / Gerontovrachos / Kalogiros — USGS sage woodland + 100m/500m contour hairlines)
-  svg += `<path d="${dMid}" fill="${midFill}"/>`;
-  svg += `<g clip-path="url(#${svgId}_clipMid)" pointer-events="none">`;
+  svg += `<path d="${dMain}" fill="url(#${svgId}_mainZones)"/>`;
+  svg += `<g clip-path="url(#${svgId}_clipMain)" pointer-events="none">`;
   for (let alt = 100; alt <= 2400; alt += 100) {
     const y = altToY(alt);
     const is500 = alt % 500 === 0;
-    svg += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${R}" y2="${y.toFixed(1)}" stroke="${is500 ? contourMajor : contourMinor}" stroke-width="${is500 ? 0.85 : 0.45}"/>`;
+    svg += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${R}" y2="${y.toFixed(1)}" stroke="${is500 ? contourMajor : contourMinor}" stroke-width="${is500 ? 0.8 : 0.42}"/>`;
   }
+  const hachMain = buildSlopeHachures(profMain, 26);
+  if (hachMain) svg += `<path d="${hachMain}" fill="none" stroke="${hachureCol}" stroke-width="0.65" stroke-linecap="round"/>`;
   svg += `</g>`;
-  svg += `<path d="${cMid}" fill="none" stroke="${midStroke}" stroke-width="${isLone ? 1.5 : 1.05}"/>`;
+  svg += `<path d="${buildCrest(profMain)}" fill="none" stroke="${midStroke}" stroke-width="${isLone ? 1.5 : 1.05}"/>`;
 
-  // Layer 3: Foreground Pleistos / Delphi white valley cut (matches v54 white-valley + sage-mountain inversion)
-  svg += `<path d="${dFore}" fill="${valleyFill}" opacity="0.92"/>`;
-  svg += `<path d="${cFore}" fill="none" stroke="${foreStroke}" stroke-width="0.75" opacity="0.78"/>`;
+  svg += `<path d="${dSpur}" fill="${spurFill}" opacity="0.88"/>`;
+  svg += `<g clip-path="url(#${svgId}_clipSpur)" pointer-events="none">`;
+  for (let alt = 250; alt <= 2000; alt += 250) {
+    const y = altToY(alt);
+    const is500 = alt % 500 === 0;
+    svg += `<line x1="${L}" y1="${y.toFixed(1)}" x2="${R}" y2="${y.toFixed(1)}" stroke="${is500 ? contourMajor : contourMinor}" stroke-width="${is500 ? 0.7 : 0.38}" opacity="0.75"/>`;
+  }
+  const hachSpur = buildSlopeHachures(profSpur, 18);
+  if (hachSpur) svg += `<path d="${hachSpur}" fill="none" stroke="${hachureCol}" stroke-width="0.6" stroke-linecap="round"/>`;
+  svg += `</g>`;
+  svg += `<path d="${buildCrest(profSpur)}" fill="none" stroke="${spurStroke}" stroke-width="0.85" opacity="0.88"/>`;
 
-  // Subtle italic hydrography / valley labels inside the white foreground valley
-  svg += `<text x="${nxToX(-0.48).toFixed(1)}" y="${(B - 7).toFixed(1)}" text-anchor="middle" fill="${hydroCol}" font-size="8" font-style="italic" font-family="Georgia,serif" opacity="0.82" style="${haloStyle}" pointer-events="none">Pleistos Valley</text>`;
-  svg += `<text x="${nxToX(0.32).toFixed(1)}" y="${(B - 7).toFixed(1)}" text-anchor="middle" fill="${hydroCol}" font-size="8" font-style="italic" font-family="Georgia,serif" opacity="0.82" style="${haloStyle}" pointer-events="none">Kastalia Gorge</text>`;
+  svg += `<path d="${dFore}" fill="${valleyFill}" opacity="0.94"/>`;
+  svg += `<path d="${buildCrest(profFore)}" fill="none" stroke="${foreStroke}" stroke-width="0.75" opacity="0.78"/>`;
 
-  // Layer 4: Draped A* mountain trail profile (YAMAP-style vermilion dashed line with paper casing)
   const showTrails = !STATE.mapLayers || STATE.mapLayers.trails !== false;
   if (showTrails && typeof buildRationalTrails === "function" && STATE.works.length > 1) {
     const trailData = buildRationalTrails(STATE.works || [], STATE.questions || [], { ridgeFocus: STATE.ridgeFocus || "" });
@@ -1963,12 +1990,11 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
       const lpx = last.x != null ? last.x : last[0], lpy = last.y != null ? last.y : last[1];
       const { nx: lnx, ny: lny } = mapToNorm(lpx, lpy);
       td += `L${nxToX(lnx).toFixed(1)},${altToY(sampleFn(lnx, lny)).toFixed(1)}`;
-      svg += `<path d="${td}" fill="none" stroke="${mapBg}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.72" pointer-events="none"/>`;
-      svg += `<path d="${td}" fill="none" stroke="${trailCol}" stroke-width="0.9" stroke-dasharray="3.2,2.4" stroke-linecap="round" opacity="0.78" pointer-events="none"/>`;
+      svg += `<path d="${td}" fill="none" stroke="${mapBg}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.74" pointer-events="none"/>`;
+      svg += `<path d="${td}" fill="none" stroke="${trailCol}" stroke-width="0.92" stroke-dasharray="3.2,2.4" stroke-linecap="round" opacity="0.80" pointer-events="none"/>`;
     }
   }
 
-  // Active altitude band + delicate dashed survey hairline (matching v54 plan map)
   if (STATE.bandTol < 9000) {
     const yH = altToY(Math.min(maxAlt, STATE.altitude + STATE.bandTol));
     const yL = altToY(Math.max(0, STATE.altitude - STATE.bandTol));
@@ -1976,51 +2002,90 @@ function renderSideProfile(pool, activeWork, targetWrapId = "sideSvgWrap", svgId
   }
   const yD = altToY(STATE.altitude);
   svg += `<line x1="${L}" y1="${yD.toFixed(1)}" x2="${R}" y2="${yD.toFixed(1)}" stroke="${actLineCol}" stroke-width="1.15" stroke-dasharray="6,4" opacity="0.92" pointer-events="none"/>`;
-  svg += `<text x="${R + 5}" y="${(yD + 3).toFixed(1)}" text-anchor="start" fill="${actLineCol}" font-size="8.8" font-family="var(--font-mono)" font-weight="600" style="${haloStyle}" pointer-events="none">${STATE.altitude}m</text>`;
+  svg += `<rect x="${(R + 3).toFixed(1)}" y="${(yD - 7).toFixed(1)}" width="38" height="14" rx="2" fill="${mapBg}" stroke="${actLineCol}" stroke-width="0.7" opacity="0.92" pointer-events="none"/>`;
+  svg += `<text x="${(R + 22).toFixed(1)}" y="${(yD + 3).toFixed(1)}" text-anchor="middle" fill="${actLineCol}" font-size="8.2" font-family="var(--font-mono)" font-weight="600" pointer-events="none">${STATE.altitude}m</text>`;
 
-  // Peak triangulation benchmarks (△ + elevation + dotted survey drop-lines)
+  // Peak triangulation benchmarks with TRUE 2D AABB collision avoidance
   const peakItems = PARNASSUS_PEAKS.map(p => {
     const sx = nxToX(p.nx);
-    const si = Math.max(0, Math.min(S, Math.round(((p.nx + 1) * 0.5) * S)));
-    const pAlt = Math.max(sampleFn(p.nx, p.ny), profMid[si] * 0.94);
+    const si = Math.max(0, Math.min(S, Math.round(((p.nx + 0.96) / 1.92) * S)));
+    const pAlt = Math.max(sampleFn(p.nx, p.ny), profMain[si] * 0.95);
     return { p, sx, sy: altToY(pAlt), pAlt: Math.round(p.maxAlt || pAlt) };
-  }).sort((a, b) => a.sx - b.sx);
+  }).sort((a, b) => b.pAlt - a.pAlt);
 
-  let lastLblX = -999, lastLblY = -999;
+  const placedBoxes = [];
+  const overlaps = (b) => placedBoxes.some(o => !(b.x2 < o.x1 || b.x1 > o.x2 || b.y2 < o.y1 || b.y1 > o.y2));
+
   for (const pi of peakItems) {
-    let ly = Math.max(T + 11, pi.sy - 9);
-    if (Math.abs(pi.sx - lastLblX) < 64 && Math.abs(ly - lastLblY) < 16) ly = Math.max(T + 11, ly - 14);
-    lastLblX = pi.sx; lastLblY = ly;
-    svg += `<line x1="${pi.sx.toFixed(1)}" y1="${(pi.sy + 3).toFixed(1)}" x2="${pi.sx.toFixed(1)}" y2="${B}" stroke="${midStroke}" stroke-width="0.55" stroke-dasharray="2,3" opacity="0.38" pointer-events="none"/>`;
-    // Classic USGS triangulation triangle
+    const labelTxt = `${pi.p.short || pi.p.name} ${pi.pAlt}`;
+    const estW = labelTxt.length * 6.4 + 12;
+    const estH = 12.5;
+    const candidates = [
+      [0, -10], [0, -23], [-36, -15], [36, -15], [-48, -28], [48, -28], [0, -36], [-62, -10], [62, -10]
+    ];
+    let lx = pi.sx, ly = Math.max(T + 11, pi.sy - 10);
+    for (const [ox, oy] of candidates) {
+      const cx = Math.max(L + estW * 0.5 + 2, Math.min(R - estW * 0.5 - 2, pi.sx + ox));
+      const cy = Math.max(T + 10, Math.min(B - 18, pi.sy + oy));
+      const box = { x1: cx - estW * 0.5, y1: cy - estH + 2, x2: cx + estW * 0.5, y2: cy + 3 };
+      if (!overlaps(box)) {
+        lx = cx; ly = cy;
+        placedBoxes.push(box);
+        break;
+      }
+    }
     const tx = pi.sx, ty = pi.sy;
+    svg += `<line x1="${tx.toFixed(1)}" y1="${(ty + 3).toFixed(1)}" x2="${tx.toFixed(1)}" y2="${B}" stroke="${midStroke}" stroke-width="0.5" stroke-dasharray="2,3" opacity="0.32" pointer-events="none"/>`;
+    if (Math.hypot(lx - tx, ly - (ty - 6)) > 14) {
+      svg += `<line x1="${tx.toFixed(1)}" y1="${(ty - 4).toFixed(1)}" x2="${lx.toFixed(1)}" y2="${(ly + 2).toFixed(1)}" stroke="${midStroke}" stroke-width="0.6" opacity="0.58" pointer-events="none"/>`;
+    }
     svg += `<polygon points="${tx.toFixed(1)},${(ty - 3.6).toFixed(1)} ${(tx - 3.2).toFixed(1)},${(ty + 2.4).toFixed(1)} ${(tx + 3.2).toFixed(1)},${(ty + 2.4).toFixed(1)}" fill="${mapBg}" stroke="${midStroke}" stroke-width="0.95" pointer-events="none"/>`;
     svg += `<circle cx="${tx.toFixed(1)}" cy="${(ty + 0.5).toFixed(1)}" r="0.85" fill="${midStroke}" pointer-events="none"/>`;
-    svg += `<text x="${tx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" fill="var(--ink)" font-size="8.2" font-weight="600" style="${haloStyle}" pointer-events="none">${esc(pi.p.short || pi.p.name)} <tspan fill="var(--ink-soft)" font-family="var(--font-mono)" font-size="7.4" font-weight="400">${pi.pAlt}</tspan></text>`;
+    svg += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" fill="var(--ink)" font-size="8.0" font-weight="600" style="${haloStyle}" pointer-events="none">${esc(pi.p.short || pi.p.name)} <tspan fill="var(--ink-soft)" font-family="var(--font-mono)" font-size="7.2" font-weight="400">${pi.pAlt}</tspan></text>`;
   }
 
-  // Max reached elevation line
   const maxReached = Math.max(0, ...STATE.works.filter(w => w.status === "踏破済" || w.status === "殿堂").map(w => Number(w.altitude) || 0));
   if (maxReached > 0) {
     const yM = altToY(maxReached);
-    svg += `<line x1="${L}" y1="${yM.toFixed(1)}" x2="${R}" y2="${yM.toFixed(1)}" stroke="var(--gold)" stroke-width="1" stroke-dasharray="4,3" opacity=".82" pointer-events="none"/>
-      <text x="${L + 6}" y="${(yM - 4.5).toFixed(1)}" text-anchor="start" fill="var(--gold)" font-size="8.4" font-family="var(--font-mono)" font-weight="600" style="${haloStyle}" pointer-events="none">▲ 最高到達 ${fmtAlt(maxReached)}</text>`;
+    svg += `<line x1="${L}" y1="${yM.toFixed(1)}" x2="${R}" y2="${yM.toFixed(1)}" stroke="var(--gold)" stroke-width="0.95" stroke-dasharray="4,3" opacity=".82" pointer-events="none"/>
+      <text x="${L + 6}" y="${(yM - 4.5).toFixed(1)}" text-anchor="start" fill="var(--gold)" font-size="8.2" font-family="var(--font-mono)" font-weight="600" style="${haloStyle}" pointer-events="none">▲ 最高到達 ${fmtAlt(maxReached)}</text>`;
   }
 
-  // Work pins clamped smoothly to the real massif profile
   const filteredSideWorks = filterWorksForPinMode(STATE.works, pool, activeWork);
   const sideCoords = filteredSideWorks.map(w => {
-    const nx = Number(w.nx) || 0;
-    const si = Math.max(0, Math.min(S, Math.round(((nx + 1) * 0.5) * S)));
-    const capAlt = Math.max(profFar[si], profMid[si]);
+    const nx = Math.max(-0.94, Math.min(0.94, Number(w.nx) || 0));
+    const si = Math.max(0, Math.min(S, Math.round(((nx + 0.96) / 1.92) * S)));
+    const capAlt = Math.max(profFar[si], profMain[si]);
     const safeZ = Math.min(Number(w.z || w.altitude || 500), capAlt);
     return { w, sx: nxToX(nx), sy: altToY(safeZ) };
   });
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < sideCoords.length; i++) {
+      for (let j = i + 1; j < sideCoords.length; j++) {
+        const a = sideCoords[i], b = sideCoords[j];
+        const dx = b.sx - a.sx, dy = b.sy - a.sy;
+        const d = Math.hypot(dx, dy);
+        if (d < 10.5) {
+          const push = (10.5 - d) * 0.42;
+          const ux = d > 0.1 ? dx / d : ((i % 2 === 0 ? 1 : -1));
+          const uy = d > 0.1 ? dy / d : -0.35;
+          a.sx = Math.max(L + 8, Math.min(R - 8, a.sx - ux * push));
+          b.sx = Math.max(L + 8, Math.min(R - 8, b.sx + ux * push));
+          a.sy = Math.max(T + 10, Math.min(B - 8, a.sy - uy * push * 0.4));
+          b.sy = Math.max(T + 10, Math.min(B - 8, b.sy + uy * push * 0.4));
+        }
+      }
+    }
+  }
   sideCoords.forEach(({ w, sx, sy }) => { svg += renderPlotDot(sx.toFixed(1), sy.toFixed(1), w, activeWork?.id === w.id || STATE.loupeWorkId === w.id, pool.some(x => x.id === w.id), "data-side-work"); });
 
-  // Clean surveying frame border (left axis + bottom baseline + subtle outer hairline)
-  svg += `<rect x="${L}" y="${T}" width="${R - L}" height="${B - T}" fill="none" stroke="${foreStroke}" stroke-width="0.7" opacity="0.55" pointer-events="none"/>`;
-  svg += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="var(--ink-soft)" stroke-width="1" pointer-events="none"/></svg>`;
+  svg += `<rect x="${L}" y="${T}" width="${R - L}" height="${B - T}" fill="none" stroke="${foreStroke}" stroke-width="0.7" opacity="0.58" pointer-events="none"/>`;
+  svg += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="var(--ink-soft)" stroke-width="1" pointer-events="none"/>`;
+  svg += `<text x="${L + 4}" y="${(B + 14).toFixed(1)}" text-anchor="start" fill="var(--ink-soft)" font-size="7.6" font-family="var(--font-mono)" opacity="0.72" pointer-events="none">W（西稜・コリュキオン）</text>`;
+  svg += `<text x="${nxToX(-0.22).toFixed(1)}" y="${(B + 14).toFixed(1)}" text-anchor="middle" fill="${hydroCol}" font-size="7.8" font-style="italic" font-family="Georgia,serif" opacity="0.86" pointer-events="none">Pleistos Valley</text>`;
+  svg += `<text x="${nxToX(0.32).toFixed(1)}" y="${(B + 14).toFixed(1)}" text-anchor="middle" fill="${hydroCol}" font-size="7.8" font-style="italic" font-family="Georgia,serif" opacity="0.86" pointer-events="none">Kastalia Gorge</text>`;
+  svg += `<text x="${R - 4}" y="${(B + 14).toFixed(1)}" text-anchor="end" fill="var(--ink-soft)" font-size="7.6" font-family="var(--font-mono)" opacity="0.72" pointer-events="none">E（東稜・デルフォイ）</text>`;
+  svg += `</svg>`;
   wrap.innerHTML = svg;
 
   const sideHud = document.createElement("div");
