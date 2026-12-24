@@ -1,30 +1,38 @@
 /**
  * @file js/core/terrain.js
- * @role パルナッソス統一標高モデル H(x,y)・衛星DEM取得/キャッシュ・等高線抽出・3D高解像度DEM生成・書籍座標配置
+ * @role パルナッソス統一標高モデル H(x,y)・全面連続2D地形(広麓)・D8水系抽出・尾根セクター配置・A*合理的トレイル網・衛星DEMキャッシュ・3D高解像度DEM生成
  * @depends なし（最先に読込）。非同期更新時のみ STATE / renderPorticus / renderExpandedMap を参照
- * @provides GRID_W, GRID_H, MAP_W, MAP_H, PARNASSUS_PEAKS, normToMap, getElevation, sampleBirdElevation, HEIGHT_GRID, PROFILE_MAX, PROFILE_FRONT, BIRD_MESH_N, BIRD_MESH_Z, BIRD_DEM_N, BIRD_DEM_Z, BIRD_DEM_VERSION, CONTOUR_LEVELS, HYPSO_BANDS, computeBookCoord, findContourCoord, loadParnassusDemAsync
+ * @provides GRID_W, GRID_H, MAP_W, MAP_H, MAP_PAD_X, MAP_PAD_Y, PARNASSUS_PEAKS, normToMap, mapToNorm, getElevation, getPlanElevation, samplePlanElevation, sampleBirdElevation, HEIGHT_GRID, PLAN_GRID_W, PLAN_GRID_H, PLAN_HEIGHT_GRID, PLAN_CONTOURS, PLAN_STREAMS, PLAN_VERSION, PROFILE_MAX, PROFILE_FRONT, BIRD_MESH_N, BIRD_MESH_Z, BIRD_DEM_N, BIRD_DEM_Z, BIRD_DEM_VERSION, CONTOUR_LEVELS, HYPSO_BANDS, CONTOUR_3D_MAP, computeBookCoord, findContourCoord, buildRationalTrails, loadParnassusDemAsync
  * @do-not-break DEM_CACHE_KEY(athenaeum_parnassus_dem_v1)
  */
 "use strict";
 
-/* === 1. PARNASSUS UNIFIED ELEVATION MODEL H(x,y), REAL SATELLITE DEM & 3D CACHE === */
+/* === 1. PARNASSUS UNIFIED ELEVATION MODEL H(x,y), FULL-BLEED 2D TOPOGRAPHY & 3D CACHE === */
 const GRID_W = 88, GRID_H = 60, MAP_W = 552, MAP_H = 360, MAP_PAD_X = 36, MAP_PAD_Y = 26;
+const PLAN_GRID_W = 128, PLAN_GRID_H = 84;
 const DEM_CACHE_KEY = "athenaeum_parnassus_dem_v1";
 const DEM_N = 88;
 const PARNASSUS_BOUNDS = { lonMin: 22.495, lonMax: 22.715, latMin: 38.455, latMax: 38.605, z: 10 };
 
+// Each peak has a canonical outward ridge-sector azimuth (ridgeAng) and angular spread (ridgeSpan)
+// so works form coherent mountain ridge routes rather than 360-degree random scatter.
 const PARNASSUS_PEAKS = [
-  { id:"math", name:"リアクラ主峰",     short:"リアクラ",         disc:"数理・物理", maxAlt:2457, nx: 0.02, ny:-0.16, sx:0.32, sy:0.23, rot:-0.32, sec:[-0.22, 0.28, -0.32, 0.16] },
-  { id:"phil", name:"ゲロントヴラホス", short:"ゲロントヴラホス", disc:"哲学・倫理", maxAlt:2350, nx: 0.44, ny:-0.10, sx:0.28, sy:0.21, rot: 0.48, sec:[ 0.20, 0.68, -0.35, 0.22] },
-  { id:"life", name:"カロギロス峰",     short:"カロギロス",       disc:"生命・認知", maxAlt:2200, nx: 0.22, ny:-0.48, sx:0.26, sy:0.19, rot:-0.58, sec:[-0.18, 0.45, -0.72,-0.28] },
-  { id:"lang", name:"ツァルコス峰",     short:"ツァルコス",       disc:"言語・情報", maxAlt:2000, nx:-0.42, ny:-0.20, sx:0.27, sy:0.20, rot: 0.36, sec:[-0.68,-0.18, -0.55, 0.02] },
-  { id:"hist", name:"デルフォイ南稜",   short:"デルフォイ",       disc:"歴史・文明", maxAlt:1850, nx:-0.08, ny: 0.34, sx:0.33, sy:0.22, rot:-0.22, sec:[-0.32, 0.35,  0.16, 0.66] },
-  { id:"art",  name:"コリュキオン西稜", short:"コリュキオン",     disc:"建築・芸術", maxAlt:1650, nx:-0.50, ny: 0.22, sx:0.27, sy:0.20, rot: 0.62, sec:[-0.74,-0.24,  0.04, 0.56] }
+  { id:"math", name:"リアクラ主峰",     short:"リアクラ",         disc:"数理・物理", maxAlt:2457, nx: 0.02, ny:-0.14, sx:0.24, sy:0.18, rot:-0.32, ridgeAng:-1.72, ridgeSpan:0.52, sec:[-0.22, 0.28, -0.32, 0.16] },
+  { id:"phil", name:"ゲロントヴラホス", short:"ゲロントヴラホス", disc:"哲学・倫理", maxAlt:2350, nx: 0.42, ny:-0.08, sx:0.22, sy:0.17, rot: 0.48, ridgeAng: 0.08, ridgeSpan:0.56, sec:[ 0.20, 0.68, -0.35, 0.22] },
+  { id:"life", name:"カロギロス峰",     short:"カロギロス",       disc:"生命・認知", maxAlt:2200, nx: 0.22, ny:-0.44, sx:0.20, sy:0.16, rot:-0.58, ridgeAng:-0.92, ridgeSpan:0.54, sec:[-0.18, 0.45, -0.72,-0.28] },
+  { id:"lang", name:"ツァルコス峰",     short:"ツァルコス",       disc:"言語・情報", maxAlt:2000, nx:-0.40, ny:-0.20, sx:0.21, sy:0.16, rot: 0.36, ridgeAng:-2.56, ridgeSpan:0.56, sec:[-0.68,-0.18, -0.55, 0.02] },
+  { id:"hist", name:"デルフォイ南稜",   short:"デルフォイ",       disc:"歴史・文明", maxAlt:1850, nx:-0.06, ny: 0.30, sx:0.24, sy:0.17, rot:-0.22, ridgeAng: 1.48, ridgeSpan:0.58, sec:[-0.32, 0.35,  0.16, 0.66] },
+  { id:"art",  name:"コリュキオン西稜", short:"コリュキオン",     disc:"建築・芸術", maxAlt:1650, nx:-0.46, ny: 0.20, sx:0.21, sy:0.16, rot: 0.62, ridgeAng: 2.52, ridgeSpan:0.56, sec:[-0.74,-0.24,  0.04, 0.56] }
 ];
 
 const normToMap = (nx, ny) => ({
   x: MAP_PAD_X + ((nx + 1) * 0.5) * (MAP_W - MAP_PAD_X * 2),
   y: MAP_PAD_Y + ((ny + 1) * 0.5) * (MAP_H - MAP_PAD_Y * 2)
+});
+
+const mapToNorm = (x, y) => ({
+  nx: ((x - MAP_PAD_X) / (MAP_W - MAP_PAD_X * 2)) * 2 - 1,
+  ny: ((y - MAP_PAD_Y) / (MAP_H - MAP_PAD_Y * 2)) * 2 - 1
 });
 
 let ACTIVE_DEM_GRID = null;
@@ -38,7 +46,7 @@ function smoothEdgeMask(nx, ny) {
   return 1 - t * t * (3 - 2 * t);
 }
 
-// Organic flaring foothill apron aligned with 2D smoothEdgeMask so book pins stay strictly on terrain
+// Organic flaring foothill apron for 3D floating massif
 function smoothBirdSkirtMask(nx, ny) {
   const ang = Math.atan2(ny, nx);
   const spur = 0.036 * Math.cos(ang * 3 + 0.5) + 0.024 * Math.sin(ang * 5 - 0.9);
@@ -71,34 +79,58 @@ function terrainRidgedMf(x, y) {
   return (s1 * 0.54 + s2 * 0.32 + s3 * 0.14) * 2 - 1;
 }
 
+// Continuous full-bleed elevation model (no oval cutout) with wide, readable foothills (150m-500m)
+// and distinct upper ridge cores for the 6 Parnassus peaks.
+const _PEAK_VALS = new Float32Array(8);
+const _PEAK_COS = PARNASSUS_PEAKS.map(p => Math.cos(p.rot));
+const _PEAK_SIN = PARNASSUS_PEAKS.map(p => Math.sin(p.rot));
+
+function evalContinuousPlanElevation(nx, ny) {
+  const wx = nx + 0.040 * Math.sin(ny * 4.6 + 0.4) + 0.016 * Math.cos(nx * 7.2 - ny * 5.1);
+  const wy = ny + 0.040 * Math.cos(nx * 4.2 - 0.7) + 0.016 * Math.sin(ny * 6.8 + nx * 4.5);
+
+  // Broad, gently sloping foothill piedmont descending smoothly from ~540m down to ~95m at sheet edges
+  const r2 = wx * wx * 0.68 + wy * wy * 0.84;
+  const piedmont = 540 * Math.exp(-Math.pow(r2, 0.82) * 1.18) + 42;
+
+  // 6 distinct peak massifs with clear radiating ridge spurs
+  const k = 225;
+  const nPeaks = PARNASSUS_PEAKS.length;
+  let sumExp = 0, maxVal = 0;
+  for (let i = 0; i < nPeaks; i++) {
+    const p = PARNASSUS_PEAKS[i];
+    const dx = wx - p.nx, dy = wy - p.ny;
+    const c = _PEAK_COS[i], s = _PEAK_SIN[i];
+    const rx = dx * c - dy * s, ry = dx * s + dy * c;
+    const sx = p.sx * 1.12, sy = p.sy * 1.12;
+    const d2 = (rx * rx) / (2 * sx * sx) + (ry * ry) / (2 * sy * sy);
+    const ang = Math.atan2(dy, dx);
+    const dAng = Math.atan2(Math.sin(ang - p.ridgeAng), Math.cos(ang - p.ridgeAng));
+    const spurBoost = 1 + 0.24 * Math.exp(-(dAng * dAng) / 0.36) * Math.exp(-d2 * 0.48);
+    const v = Math.max(0, (p.maxAlt - piedmont * 0.72)) * Math.exp(-Math.pow(d2, 0.86) * 1.08) * spurBoost;
+    _PEAK_VALS[i] = v;
+    if (v > maxVal) maxVal = v;
+  }
+  for (let i = 0; i < nPeaks; i++) sumExp += Math.exp((_PEAK_VALS[i] - maxVal) / k);
+  const smoothPeak = maxVal + k * Math.log(sumExp / nPeaks + 0.78);
+
+  // Subtle surrounding foothill valleys near sheet borders
+  const outerUndulation = (terrainFbm(nx * 0.88, ny * 0.88) * 38) * Math.min(1, r2 * 0.85);
+  const rawH = Math.max(55, piedmont * 0.72 + smoothPeak + outerUndulation);
+
+  // Organic topographic micro-relief (stronger on mid/upper slopes, gentle in valleys)
+  const slopeMask = Math.min(1, Math.max(0.16, rawH / 420)) * (1 - 0.30 * Math.pow(Math.min(1, rawH / 2457), 3));
+  const fbm = terrainFbm(nx * 1.05, ny * 1.05);
+  const ridged = terrainRidgedMf(nx * 0.92, ny * 0.92);
+  const noise = (fbm * 0.048 + ridged * 0.076) * rawH * slopeMask;
+
+  return Math.max(55, Math.min(2457, rawH + noise));
+}
+
 function evalSyntheticElevation(nx, ny) {
   const mask = smoothEdgeMask(nx, ny);
   if (mask <= 0) return 0;
-  const wx = nx + 0.036 * Math.sin(ny * 5.2 + 0.4);
-  const wy = ny + 0.036 * Math.cos(nx * 4.8 - 0.7);
-  const bx = wx * 0.92 + wy * 0.22, by = wy * 1.08 - wx * 0.16;
-  const base = 320 * Math.exp(-(bx * bx * 1.28 + by * by * 1.48));
-  const k = 270;
-  let sumExp = 0, maxVal = 0;
-  const vals = new Float32Array(PARNASSUS_PEAKS.length);
-  for (let i = 0; i < PARNASSUS_PEAKS.length; i++) {
-    const p = PARNASSUS_PEAKS[i];
-    const dx = wx - p.nx, dy = wy - p.ny;
-    const c = Math.cos(p.rot), s = Math.sin(p.rot);
-    const rx = dx * c - dy * s, ry = dx * s + dy * c;
-    const d2 = (rx * rx) / (2 * p.sx * p.sx) + (ry * ry) / (2 * p.sy * p.sy);
-    const v = (p.maxAlt - base * 0.68) * Math.exp(-Math.pow(d2, 0.84));
-    vals[i] = v;
-    if (v > maxVal) maxVal = v;
-  }
-  for (let i = 0; i < vals.length; i++) sumExp += Math.exp((vals[i] - maxVal) / k);
-  const smoothPeak = maxVal + k * Math.log(sumExp / PARNASSUS_PEAKS.length + 0.80);
-  const rawH = Math.max(0, base * 0.68 + smoothPeak);
-  const slopeMask = Math.min(1, rawH / 380) * (1 - 0.36 * Math.pow(Math.min(1, rawH / 2457), 3));
-  const fbm = terrainFbm(nx, ny);
-  const ridged = terrainRidgedMf(nx, ny);
-  const noise = (fbm * 0.055 + ridged * 0.095) * rawH * slopeMask;
-  return Math.max(0, Math.min(2457, (rawH + noise) * mask));
+  return Math.max(0, Math.min(2457, evalContinuousPlanElevation(nx, ny) * mask));
 }
 
 function cubicCatmullRom(p0, p1, p2, p3, t) {
@@ -111,33 +143,51 @@ function cubicCatmullRom(p0, p1, p2, p3, t) {
   );
 }
 
+function sampleActiveDemBicubic(nx, ny) {
+  const u = Math.max(0, Math.min(DEM_N, ((nx + 1) * 0.5) * DEM_N));
+  const v = Math.max(0, Math.min(DEM_N, ((ny + 1) * 0.5) * DEM_N));
+  const x1 = Math.floor(u), y1 = Math.floor(v);
+  const tx = u - x1, ty = v - y1, stride = DEM_N + 1;
+  const clampIdx = k => (k < 0 ? 0 : (k > DEM_N ? DEM_N : k));
+  const ix0 = clampIdx(x1 - 1), ix1 = clampIdx(x1), ix2 = clampIdx(x1 + 1), ix3 = clampIdx(x1 + 2);
+  const iy0 = clampIdx(y1 - 1), iy1 = clampIdx(y1), iy2 = clampIdx(y1 + 1), iy3 = clampIdx(y1 + 2);
+  const row = iy => {
+    const off = iy * stride;
+    return cubicCatmullRom(
+      ACTIVE_DEM_GRID[off + ix0],
+      ACTIVE_DEM_GRID[off + ix1],
+      ACTIVE_DEM_GRID[off + ix2],
+      ACTIVE_DEM_GRID[off + ix3],
+      tx
+    );
+  };
+  const val = cubicCatmullRom(row(iy0), row(iy1), row(iy2), row(iy3), ty);
+  return Math.max(0, Math.min(2457, val));
+}
+
 function getElevation(nx, ny) {
-  if (ACTIVE_DEM_GRID) {
-    // Bicubic Catmull-Rom interpolation eliminates 88x88 bilinear facet creases
-    const u = Math.max(0, Math.min(DEM_N, ((nx + 1) * 0.5) * DEM_N));
-    const v = Math.max(0, Math.min(DEM_N, ((ny + 1) * 0.5) * DEM_N));
-    const x1 = Math.floor(u), y1 = Math.floor(v);
-    const tx = u - x1, ty = v - y1, stride = DEM_N + 1;
-    const clampIdx = k => (k < 0 ? 0 : (k > DEM_N ? DEM_N : k));
-    const ix0 = clampIdx(x1 - 1), ix1 = clampIdx(x1), ix2 = clampIdx(x1 + 1), ix3 = clampIdx(x1 + 2);
-    const iy0 = clampIdx(y1 - 1), iy1 = clampIdx(y1), iy2 = clampIdx(y1 + 1), iy3 = clampIdx(y1 + 2);
-    const row = iy => {
-      const off = iy * stride;
-      return cubicCatmullRom(
-        ACTIVE_DEM_GRID[off + ix0],
-        ACTIVE_DEM_GRID[off + ix1],
-        ACTIVE_DEM_GRID[off + ix2],
-        ACTIVE_DEM_GRID[off + ix3],
-        tx
-      );
-    };
-    const val = cubicCatmullRom(row(iy0), row(iy1), row(iy2), row(iy3), ty);
-    return Math.max(0, Math.min(2457, val));
-  }
+  if (ACTIVE_DEM_GRID) return sampleActiveDemBicubic(nx, ny);
   return evalSyntheticElevation(nx, ny);
 }
 
+// Full-bleed 2D topographic elevation: blends satellite DEM core seamlessly into continuous
+// wide foothills so there is never an artificial oval cutout or compressed foothill cliff.
+function getPlanElevation(nx, ny) {
+  const synth = evalContinuousPlanElevation(nx, ny);
+  if (!ACTIVE_DEM_GRID) return synth;
+  const r = Math.hypot(nx * 0.98, ny * 0.98);
+  if (r >= 0.72) return synth;
+  const sat = sampleActiveDemBicubic(nx, ny);
+  // Apply gentle foothill expansion curve to satellite DEM so 150-500m stays spacious
+  const satExpanded = sat > 0 ? Math.pow(sat / 2457, 1.18) * 2457 : 0;
+  if (r <= 0.48) return Math.max(60, satExpanded * 0.72 + synth * 0.28);
+  const t = (r - 0.48) / 0.24;
+  const w = 1 - t * t * (3 - 2 * t);
+  return Math.max(40, (satExpanded * 0.72 + synth * 0.28) * w + synth * (1 - w));
+}
+
 const HEIGHT_GRID = new Float32Array((GRID_W + 1) * (GRID_H + 1));
+const PLAN_HEIGHT_GRID = new Float32Array((PLAN_GRID_W + 1) * (PLAN_GRID_H + 1));
 const PROFILE_MAX = new Float32Array(GRID_W + 1);
 const PROFILE_FRONT = new Float32Array(GRID_W + 1);
 const BIRD_MESH_N = 48;
@@ -146,10 +196,25 @@ const BIRD_MESH_Z = new Float32Array((BIRD_MESH_N + 1) * (BIRD_MESH_N + 1));
 const BIRD_DEM_N = 160;
 const BIRD_DEM_Z = new Float32Array((BIRD_DEM_N + 1) * (BIRD_DEM_N + 1));
 let BIRD_DEM_VERSION = 0;
+let PLAN_VERSION = 0;
 let CONTOUR_LEVELS = [];
 let HYPSO_BANDS = [];
+let PLAN_CONTOURS = [];
+let PLAN_STREAMS = [];
 const CONTOUR_3D_MAP = new Map();
 const getGridH = (gx, gy) => HEIGHT_GRID[gy * (GRID_W + 1) + gx];
+const getPlanGridH = (gx, gy) => PLAN_HEIGHT_GRID[gy * (PLAN_GRID_W + 1) + gx];
+
+function samplePlanElevation(x, y) {
+  const u = Math.max(0, Math.min(PLAN_GRID_W, (x / MAP_W) * PLAN_GRID_W));
+  const v = Math.max(0, Math.min(PLAN_GRID_H, (y / MAP_H) * PLAN_GRID_H));
+  const x0 = Math.floor(u), y0 = Math.floor(v);
+  const x1 = Math.min(PLAN_GRID_W, x0 + 1), y1 = Math.min(PLAN_GRID_H, y0 + 1);
+  const tx = u - x0, ty = v - y0, stride = PLAN_GRID_W + 1;
+  const h0 = PLAN_HEIGHT_GRID[y0 * stride + x0] + (PLAN_HEIGHT_GRID[y0 * stride + x1] - PLAN_HEIGHT_GRID[y0 * stride + x0]) * tx;
+  const h1 = PLAN_HEIGHT_GRID[y1 * stride + x0] + (PLAN_HEIGHT_GRID[y1 * stride + x1] - PLAN_HEIGHT_GRID[y1 * stride + x0]) * tx;
+  return h0 + (h1 - h0) * ty;
+}
 
 function sampleBirdElevation(nx, ny) {
   const u = Math.max(0, Math.min(BIRD_DEM_N, ((nx + 1) * 0.5) * BIRD_DEM_N));
@@ -160,6 +225,102 @@ function sampleBirdElevation(nx, ny) {
   const h0 = BIRD_DEM_Z[y0 * stride + x0] + (BIRD_DEM_Z[y0 * stride + x1] - BIRD_DEM_Z[y0 * stride + x0]) * tx;
   const h1 = BIRD_DEM_Z[y1 * stride + x0] + (BIRD_DEM_Z[y1 * stride + x1] - BIRD_DEM_Z[y1 * stride + x0]) * tx;
   return h0 + (h1 - h0) * ty;
+}
+
+function extractPlanContourSegments(level) {
+  const segs = [];
+  const sx = MAP_W / PLAN_GRID_W;
+  const sy = MAP_H / PLAN_GRID_H;
+  for (let gy = 0; gy < PLAN_GRID_H; gy++) {
+    for (let gx = 0; gx < PLAN_GRID_W; gx++) {
+      const h0 = getPlanGridH(gx, gy);
+      const h1 = getPlanGridH(gx + 1, gy);
+      const h2 = getPlanGridH(gx + 1, gy + 1);
+      const h3 = getPlanGridH(gx, gy + 1);
+      const code = (h0 >= level ? 8 : 0) | (h1 >= level ? 4 : 0) | (h2 >= level ? 2 : 0) | (h3 >= level ? 1 : 0);
+      if (!code || code === 15) continue;
+      const ip = (a, b) => Math.abs(b - a) < 1e-6 ? 0.5 : Math.max(0.02, Math.min(0.98, (level - a) / (b - a)));
+      const T = [(gx + ip(h0, h1)) * sx, gy * sy];
+      const R = [(gx + 1) * sx, (gy + ip(h1, h2)) * sy];
+      const B = [(gx + ip(h3, h2)) * sx, (gy + 1) * sy];
+      const L = [gx * sx, (gy + ip(h0, h3)) * sy];
+      if (code === 1 || code === 14) segs.push(L[0], L[1], B[0], B[1]);
+      else if (code === 2 || code === 13) segs.push(B[0], B[1], R[0], R[1]);
+      else if (code === 3 || code === 12) segs.push(L[0], L[1], R[0], R[1]);
+      else if (code === 4 || code === 11) segs.push(T[0], T[1], R[0], R[1]);
+      else if (code === 5) { segs.push(L[0], L[1], T[0], T[1], B[0], B[1], R[0], R[1]); }
+      else if (code === 6 || code === 9) segs.push(T[0], T[1], B[0], B[1]);
+      else if (code === 7 || code === 8) segs.push(L[0], L[1], T[0], T[1]);
+      else if (code === 10) { segs.push(L[0], L[1], B[0], B[1], T[0], T[1], R[0], R[1]); }
+    }
+  }
+  return new Float32Array(segs);
+}
+
+// D8 Hydrological Valley & Stream Extraction for realistic topographic map character
+function extractPlanStreams() {
+  const W = PLAN_GRID_W + 1, H = PLAN_GRID_H + 1, N = W * H;
+  const down = new Int32Array(N).fill(-1);
+  const accum = new Float32Array(N).fill(1);
+  const order = new Int32Array(N);
+  const dx8 = [-1, 0, 1, -1, 1, -1, 0, 1];
+  const dy8 = [-1, -1, -1, 0, 0, 1, 1, 1];
+  const dLen = [1.414, 1, 1.414, 1, 1, 1.414, 1, 1.414];
+
+  for (let i = 0; i < N; i++) order[i] = i;
+  order.sort((a, b) => PLAN_HEIGHT_GRID[b] - PLAN_HEIGHT_GRID[a]);
+
+  for (let k = 0; k < N; k++) {
+    const idx = order[k];
+    const gx = idx % W, gy = (idx - gx) / W;
+    const h0 = PLAN_HEIGHT_GRID[idx];
+    let bestDrop = 0, bestIdx = -1;
+    for (let d = 0; d < 8; d++) {
+      const nx = gx + dx8[d], ny = gy + dy8[d];
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H) continue;
+      const nIdx = ny * W + nx;
+      const drop = (h0 - PLAN_HEIGHT_GRID[nIdx]) / dLen[d];
+      if (drop > bestDrop) { bestDrop = drop; bestIdx = nIdx; }
+    }
+    down[idx] = bestIdx;
+    if (bestIdx >= 0) accum[bestIdx] += accum[idx];
+  }
+
+  const THRESH = 56;
+  const visited = new Uint8Array(N);
+  const streams = [];
+  const sx = MAP_W / PLAN_GRID_W, sy = MAP_H / PLAN_GRID_H;
+
+  // Trace from highest-elevation stream heads downward so streams merge cleanly into main valleys
+  for (let k = 0; k < N; k++) {
+    const start = order[k];
+    if (accum[start] < THRESH || visited[start]) continue;
+    const hStart = PLAN_HEIGHT_GRID[start];
+    if (hStart > 1450) continue; // streams originate below alpine summits
+    const pts = [];
+    let cur = start, maxAcc = accum[start];
+    for (let step = 0; step < 120 && cur >= 0; step++) {
+      const gx = cur % W, gy = (cur - gx) / W;
+      pts.push([gx * sx, gy * sy]);
+      if (accum[cur] > maxAcc) maxAcc = accum[cur];
+      if (visited[cur]) break;
+      visited[cur] = 1;
+      cur = down[cur];
+    }
+    if (pts.length >= 6) {
+      // Smooth stream polyline lightly
+      const sm = [pts[0]];
+      for (let i = 1; i < pts.length - 1; i++) {
+        sm.push([
+          pts[i - 1][0] * 0.25 + pts[i][0] * 0.5 + pts[i + 1][0] * 0.25,
+          pts[i - 1][1] * 0.25 + pts[i][1] * 0.5 + pts[i + 1][1] * 0.25
+        ]);
+      }
+      sm.push(pts[pts.length - 1]);
+      streams.push({ pts: sm, order: maxAcc >= 130 ? 2 : 1 });
+    }
+  }
+  return streams;
 }
 
 function extractContourData(level, traceLoops = false) {
@@ -228,7 +389,7 @@ function extractContourData(level, traceLoops = false) {
         else { curX = ns[0]; curY = ns[1]; }
         pts.push([curX, curY]);
       }
-      if (pts.length >= 4) {
+      if (pts.length >= 6) {
         loops.push("M" + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L") + "Z");
       }
     }
@@ -280,6 +441,32 @@ function alignPeaksToActiveDem() {
 }
 
 function rebuildTerrainCaches() {
+  // 1. Full-bleed high-resolution 2D plan heightmap (aligned directly with MAP_W x MAP_H)
+  for (let gy = 0; gy <= PLAN_GRID_H; gy++) {
+    const y = (gy / PLAN_GRID_H) * MAP_H;
+    for (let gx = 0; gx <= PLAN_GRID_W; gx++) {
+      const x = (gx / PLAN_GRID_W) * MAP_W;
+      const n = mapToNorm(x, y);
+      PLAN_HEIGHT_GRID[gy * (PLAN_GRID_W + 1) + gx] = getPlanElevation(n.nx, n.ny);
+    }
+  }
+  PLAN_CONTOURS = [];
+  for (let alt = 100; alt <= 2400; alt += 50) {
+    const segs = extractPlanContourSegments(alt);
+    if (segs.length) {
+      PLAN_CONTOURS.push({
+        alt,
+        isMajor: alt % 500 === 0,
+        isIndex: alt % 250 === 0,
+        segs
+      });
+    }
+  }
+  PLAN_STREAMS = extractPlanStreams();
+  PLAN_VERSION++;
+  _TRAIL_CACHE.key = "";
+
+  // 2. Legacy 88x60 grid + profiles + 3D contour segments
   for (let gy = 0; gy <= GRID_H; gy++) {
     const ny = (gy / GRID_H) * 2 - 1;
     for (let gx = 0; gx <= GRID_W; gx++) {
@@ -327,7 +514,6 @@ function rebuildTerrainCaches() {
       const skirt = smoothBirdSkirtMask(nx, ny);
       if (h > 6 && skirt > 0.002) {
         const norm = Math.max(0, Math.min(1, h / 2457));
-        // Gentle concave alpine profile preserves true book-elevation accuracy while sharpening summits
         const alpineProfile = Math.pow(norm, 1.07) * 2457;
         const elevFactor = Math.pow(norm, 0.75);
         const ridge = terrainRidgedMf(nx * 1.45, ny * 1.45);
@@ -342,7 +528,6 @@ function rebuildTerrainCaches() {
     }
   }
   const normScale = maxRaw > 200 ? (2457 / maxRaw) : 1;
-  // Crisp ridge-preserving 3x3 polish (weighted heavily on center so knife-edge aretes stay sharp)
   for (let j = 0; j <= BIRD_DEM_N; j++) {
     const jm = Math.max(0, j - 1), jp = Math.min(BIRD_DEM_N, j + 1);
     for (let i = 0; i <= BIRD_DEM_N; i++) {
@@ -566,22 +751,20 @@ async function loadParnassusDemAsync() {
     try { localStorage.setItem(DEM_CACHE_KEY, encodeDemCache(finalGrid)); } catch {}
     alignPeaksToActiveDem();
     rebuildTerrainCaches();
-    if (Array.isArray(STATE.works) && STATE.works.length) {
+    if (typeof STATE !== "undefined" && Array.isArray(STATE.works) && STATE.works.length) {
       for (const w of STATE.works) {
         const c = computeBookCoord(w);
         w.nx = c.nx; w.ny = c.ny; w.z = c.z; w.x = c.x; w.y = c.y;
       }
     }
-    if (STATE.room === "porticus") renderPorticus();
-    if (STATE.mapExpanded) renderExpandedMap();
+    if (typeof STATE !== "undefined" && STATE.room === "porticus" && typeof renderPorticus === "function") renderPorticus();
+    if (typeof STATE !== "undefined" && STATE.mapExpanded && typeof renderExpandedMap === "function") renderExpandedMap();
   } catch {
     // Offline or CORS fallback: stay cleanly on synthetic elevation model
   }
 }
 
-tryLoadCachedDem();
-rebuildTerrainCaches();
-
+/* === 2. RIDGE-SECTOR BOOK COORDINATE PLACEMENT & TERRAIN-COST A* RATIONAL TRAILS === */
 function hashStr32(str) {
   let h = 2166136261;
   const s = String(str || "");
@@ -589,49 +772,61 @@ function hashStr32(str) {
   return (h >>> 0);
 }
 
+// Places each work along its peak's canonical outward ridge sector (never random 360-degree scatter)
+// using the full-bleed continuous plan terrain so foothills (150-500m) spread generously and legibly.
 function computeBookCoord(book) {
   const peak = PARNASSUS_PEAKS.find(p => p.id === book?.domain) || PARNASSUS_PEAKS[0];
   const rawAlt = Number(book?.altitude) || 500;
-  const peakTop = getElevation(peak.nx, peak.ny);
-  const targetZ = Math.max(135, Math.min(Math.max(160, peakTop - 10), rawAlt));
+  const peakTop = getPlanElevation(peak.nx, peak.ny);
+  const targetZ = Math.max(135, Math.min(Math.max(180, peakTop - 12), rawAlt));
   const seed = hashStr32(book?.id || book?.title || "athenaeum");
-  const baseAng = ((seed % 3600) / 3600) * Math.PI * 2;
+  const u = ((seed % 10000) / 10000) * 2 - 1; // [-1, +1]
+  // Slight altitude-dependent spread: foothills fan wider across the piedmont, summits stay tight on the arete
+  const altFactor = 1 - Math.min(1, Math.max(0, (targetZ - 200) / 1800));
+  const span = (peak.ridgeSpan || 0.54) * (0.72 + 0.62 * altFactor);
+  const baseAng = (peak.ridgeAng || 0) + u * span;
 
+  // Candidate angles fan gently around the canonical ridge axis first, never jumping to the far side of the massif
+  const tryOffsets = [0, 0.24, -0.24, 0.50, -0.50, 0.78, -0.78, 1.12, -1.12];
   let bestNx = peak.nx, bestNy = peak.ny, bestErr = 1e9;
-  for (let tryIdx = 0; tryIdx < 8; tryIdx++) {
-    const ang = baseAng + tryIdx * 0.7854;
-    const dx = Math.cos(ang), dy = Math.sin(ang);
-    let rMax = 0.88;
-    if (Math.abs(dx) > 1e-4) rMax = Math.min(rMax, ((dx > 0 ? 0.90 : -0.90) - peak.nx) / dx);
-    if (Math.abs(dy) > 1e-4) rMax = Math.min(rMax, ((dy > 0 ? 0.90 : -0.90) - peak.ny) / dy);
-    rMax = Math.max(0.05, rMax);
 
-    const steps = 32;
+  for (let t = 0; t < tryOffsets.length; t++) {
+    const ang = baseAng + tryOffsets[t];
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    let rMax = 1.12;
+    if (Math.abs(dx) > 1e-4) rMax = Math.min(rMax, ((dx > 0 ? 0.96 : -0.96) - peak.nx) / dx);
+    if (Math.abs(dy) > 1e-4) rMax = Math.min(rMax, ((dy > 0 ? 0.94 : -0.94) - peak.ny) / dy);
+    rMax = Math.max(0.06, rMax);
+
+    const steps = 40;
     let prevR = 0, prevH = peakTop;
     for (let s = 1; s <= steps; s++) {
       const r = (s / steps) * rMax;
       const nx = peak.nx + dx * r, ny = peak.ny + dy * r;
-      const h = getElevation(nx, ny);
+      const h = getPlanElevation(nx, ny);
       const err = Math.abs(h - targetZ);
       if (err < bestErr) { bestErr = err; bestNx = nx; bestNy = ny; }
       if (prevH >= targetZ && h <= targetZ) {
         let lo = prevR, hi = r;
         for (let b = 0; b < 10; b++) {
           const mid = (lo + hi) * 0.5;
-          const hm = getElevation(peak.nx + dx * mid, peak.ny + dy * mid);
+          const hm = getPlanElevation(peak.nx + dx * mid, peak.ny + dy * mid);
           if (hm > targetZ) lo = mid; else hi = mid;
         }
         const rm = (lo + hi) * 0.5;
         const fx = peak.nx + dx * rm, fy = peak.ny + dy * rm;
-        const fe = Math.abs(getElevation(fx, fy) - targetZ);
+        const fe = Math.abs(getPlanElevation(fx, fy) - targetZ);
         if (fe < bestErr) { bestErr = fe; bestNx = fx; bestNy = fy; }
         break;
       }
       prevR = r; prevH = h;
     }
-    if (bestErr < 25) break;
+    if (bestErr < 22) break;
   }
-  const z = getElevation(bestNx, bestNy);
+
+  bestNx = Math.max(-0.96, Math.min(0.96, bestNx));
+  bestNy = Math.max(-0.94, Math.min(0.94, bestNy));
+  const z = getPlanElevation(bestNx, bestNy);
   const mp = normToMap(bestNx, bestNy);
   return { nx: bestNx, ny: bestNy, z, x: Math.round(mp.x * 10) / 10, y: Math.round(mp.y * 10) / 10 };
 }
@@ -639,3 +834,334 @@ function computeBookCoord(book) {
 function findContourCoord(domainId, targetAlt, salt) {
   return computeBookCoord({ id: `${domainId}-${targetAlt}-${salt}`, domain: domainId, altitude: targetAlt });
 }
+
+/* === 3. TERRAIN-COST A* RATIONAL TRAIL GENERATOR (RIDGES, SADDLES & SHARED TRUNKS) === */
+const _TRAIL_CACHE = { key: "", data: null };
+
+function smoothTrailPoints(pts, iterations = 2) {
+  let cur = pts;
+  for (let it = 0; it < iterations; it++) {
+    if (cur.length < 3) break;
+    const next = [cur[0]];
+    for (let i = 0; i < cur.length - 1; i++) {
+      const a = cur[i], b = cur[i + 1];
+      if (i > 0) next.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
+      if (i < cur.length - 2) next.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
+    }
+    next.push(cur[cur.length - 1]);
+    cur = next;
+  }
+  return cur.map(p => ({ x: p.x, y: p.y, alt: samplePlanElevation(p.x, p.y) }));
+}
+
+function buildRationalTrails(works, questions, opts = {}) {
+  const list = Array.isArray(works) ? works : [];
+  const qList = Array.isArray(questions) ? questions : [];
+  const focusRidge = opts.ridgeFocus || "";
+  const fp = `${PLAN_VERSION}|${focusRidge}|` +
+    list.map(w => `${w.id}:${Math.round(w.x || 0)},${Math.round(w.y || 0)}:${w.status || ""}:${w.domain || ""}:${(w.questionIds || []).join(".")}`).join(";");
+  if (_TRAIL_CACHE.key === fp && _TRAIL_CACHE.data) return _TRAIL_CACHE.data;
+
+  // Navigation grid (72 x 48) with precomputed elevations
+  const NW = 72, NH = 48, NN = NW * NH;
+  const cellW = MAP_W / (NW - 1), cellH = MAP_H / (NH - 1);
+  const navH = new Float32Array(NN);
+  for (let gy = 0; gy < NH; gy++) {
+    const y = gy * cellH;
+    for (let gx = 0; gx < NW; gx++) {
+      navH[gy * NW + gx] = samplePlanElevation(gx * cellW, y);
+    }
+  }
+
+  // Shared trunk usage grid: when a trail passes through a cell, future trails get a 58% discount,
+  // naturally forming shared mountain trunk trails & real junctions instead of parallel spaghetti.
+  const usage = new Uint8Array(NN);
+  const branchSet = Array.from({ length: NN }, () => new Set());
+
+  const gScore = new Float32Array(NN);
+  const cameFrom = new Int32Array(NN);
+  const closed = new Uint8Array(NN);
+  const dxs = [-1, 0, 1, -1, 1, -1, 0, 1];
+  const dys = [-1, -1, -1, 0, 0, 1, 1, 1];
+  const dBase = [Math.hypot(cellW, cellH), cellH, Math.hypot(cellW, cellH), cellW, cellW, Math.hypot(cellW, cellH), cellH, Math.hypot(cellW, cellH)];
+
+  // Lightweight binary min-heap for fast A* (<0.4ms per edge)
+  const heapIdx = new Int32Array(NN + 4);
+  const heapF = new Float32Array(NN + 4);
+
+  const runAStar = (ax, ay, bx, by, branchId) => {
+    const sx = Math.max(0, Math.min(NW - 1, Math.round(ax / cellW)));
+    const sy = Math.max(0, Math.min(NH - 1, Math.round(ay / cellH)));
+    const tx = Math.max(0, Math.min(NW - 1, Math.round(bx / cellW)));
+    const ty = Math.max(0, Math.min(NH - 1, Math.round(by / cellH)));
+    const sIdx = sy * NW + sx, tIdx = ty * NW + tx;
+    if (sIdx === tIdx) {
+      return [{ x: ax, y: ay, alt: samplePlanElevation(ax, ay) }, { x: bx, y: by, alt: samplePlanElevation(bx, by) }];
+    }
+
+    gScore.fill(1e12);
+    cameFrom.fill(-1);
+    closed.fill(0);
+    gScore[sIdx] = 0;
+
+    let hSize = 0;
+    const push = (idx, f) => {
+      let i = ++hSize;
+      heapIdx[i] = idx; heapF[i] = f;
+      while (i > 1) {
+        const p = i >> 1;
+        if (heapF[p] <= heapF[i]) break;
+        const ti = heapIdx[p], tf = heapF[p];
+        heapIdx[p] = heapIdx[i]; heapF[p] = heapF[i];
+        heapIdx[i] = ti; heapF[i] = tf;
+        i = p;
+      }
+    };
+    const pop = () => {
+      const top = heapIdx[1];
+      const lastI = heapIdx[hSize], lastF = heapF[hSize];
+      hSize--;
+      if (hSize > 0) {
+        let i = 1;
+        while (true) {
+          let l = i << 1, r = l + 1, sm = i;
+          if (l <= hSize && heapF[l] < lastF) sm = l;
+          if (r <= hSize && heapF[r] < (sm === i ? lastF : heapF[sm])) sm = r;
+          if (sm === i) break;
+          heapIdx[i] = heapIdx[sm]; heapF[i] = heapF[sm];
+          i = sm;
+        }
+        heapIdx[i] = lastI; heapF[i] = lastF;
+      }
+      return top;
+    };
+
+    const hGoal = (gx, gy) => Math.hypot((tx - gx) * cellW, (ty - gy) * cellH) * 0.72;
+    push(sIdx, hGoal(sx, sy));
+
+    let found = false;
+    while (hSize > 0) {
+      const cur = pop();
+      if (cur === tIdx) { found = true; break; }
+      if (closed[cur]) continue;
+      closed[cur] = 1;
+
+      const cx = cur % NW, cy = (cur - cx) / NW;
+      const hc = navH[cur];
+      const gc = gScore[cur];
+
+      for (let d = 0; d < 8; d++) {
+        const nx = cx + dxs[d], ny = cy + dys[d];
+        if (nx < 0 || nx >= NW || ny < 0 || ny >= NH) continue;
+        const nIdx = ny * NW + nx;
+        if (closed[nIdx]) continue;
+
+        const hn = navH[nIdx];
+        const dist = dBase[d];
+        const dh = Math.abs(hn - hc);
+        const slope = dh / (dist * 14); // normalized steepness
+        // Quadratic steep-slope penalty encourages gentle switchbacks, ridges, and saddle crossings
+        let stepCost = dist * (1 + 5.8 * slope * slope);
+        // Gentle penalty for climbing far above both endpoints (prefers mountain cols/saddles)
+        const maxEnd = Math.max(navH[sIdx], navH[tIdx]);
+        if (hn > maxEnd + 120) stepCost *= 1 + Math.min(2.2, (hn - maxEnd - 120) / 360);
+        // Shared trunk reuse bonus
+        if (usage[nIdx] > 0) stepCost *= 0.44;
+
+        const ng = gc + stepCost;
+        if (ng < gScore[nIdx]) {
+          gScore[nIdx] = ng;
+          cameFrom[nIdx] = cur;
+          push(nIdx, ng + hGoal(nx, ny));
+        }
+      }
+    }
+
+    if (!found) {
+      return [{ x: ax, y: ay, alt: samplePlanElevation(ax, ay) }, { x: bx, y: by, alt: samplePlanElevation(bx, by) }];
+    }
+    const raw = [];
+    let cur = tIdx;
+    while (cur >= 0) {
+      const gx = cur % NW, gy = (cur - gx) / NW;
+      usage[cur] = Math.min(255, usage[cur] + 1);
+      branchSet[cur].add(branchId);
+      raw.push({ x: gx * cellW, y: gy * cellH });
+      if (cur === sIdx) break;
+      cur = cameFrom[cur];
+    }
+    raw.reverse();
+    raw[0] = { x: ax, y: ay };
+    raw[raw.length - 1] = { x: bx, y: by };
+    return smoothTrailPoints(raw, 2);
+  };
+
+  // Build rational topology:
+  // 1) Within each peak's ridge: ascending backbone from foothill (BC) -> mid-slope -> summit.
+  // 2) For each question spanning multiple peaks: connect adjacent peak ridges via ONE nearest-pair saddle bridge.
+  const edges = [];
+  const edgeKeys = new Set();
+  const addEdge = (a, b, meta) => {
+    if (!a || !b || a.id === b.id) return;
+    const k = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+    if (edgeKeys.has(k)) return;
+    edgeKeys.add(k);
+    const low = (Number(a.altitude) || 0) <= (Number(b.altitude) || 0) ? a : b;
+    const high = low === a ? b : a;
+    edges.push({ from: low, to: high, ...meta });
+  };
+
+  // 1) Per-peak ridge ascent trails (ordered by altitude)
+  PARNASSUS_PEAKS.forEach(pk => {
+    const domWorks = list
+      .filter(w => w.domain === pk.id)
+      .sort((a, b) => (Number(a.altitude) || 0) - (Number(b.altitude) || 0));
+    if (domWorks.length < 2) return;
+    // Connect ascending sequence along the ridge, preferring shared-question neighbors when close in altitude
+    for (let i = 0; i < domWorks.length - 1; i++) {
+      const cur = domWorks[i];
+      // Pick closest higher node (by map distance + moderate altitude step) to avoid horizontal zig-zags
+      let bestNext = domWorks[i + 1], bestScore = 1e9;
+      const limit = Math.min(domWorks.length, i + 4);
+      for (let j = i + 1; j < limit; j++) {
+        const cand = domWorks[j];
+        const dAlt = Math.max(0, (Number(cand.altitude) || 0) - (Number(cur.altitude) || 0));
+        const dXY = Math.hypot((cand.x || 0) - (cur.x || 0), (cand.y || 0) - (cur.y || 0));
+        const sameQ = (cur.questionIds || []).some(q => (cand.questionIds || []).includes(q));
+        const sc = dXY + dAlt * 0.08 - (sameQ ? 18 : 0);
+        if (sc < bestScore) { bestScore = sc; bestNext = cand; }
+      }
+      const qShared = (cur.questionIds || []).find(q => (bestNext.questionIds || []).includes(q)) || "";
+      addEdge(cur, bestNext, { kind: "ridge", domain: pk.id, qId: qShared });
+    }
+  });
+
+  // 2) Cross-peak question saddle bridges (minimum spanning tree over distinct peak groups -> zero spiderweb!)
+  qList.forEach(q => {
+    const qWorks = list.filter(w => Array.isArray(w.questionIds) && w.questionIds.includes(q.id));
+    if (qWorks.length < 2) return;
+    const byDom = new Map();
+    qWorks.forEach(w => {
+      const d = w.domain || "math";
+      if (!byDom.has(d)) byDom.set(d, []);
+      byDom.get(d).push(w);
+    });
+    const doms = Array.from(byDom.keys());
+    if (doms.length < 2) return;
+
+    // Prim's MST across peak groups using nearest physical book pair
+    const connected = new Set([doms[0]]);
+    while (connected.size < doms.length) {
+      let bestA = null, bestB = null, bestD = 1e9, bestDom = "";
+      for (const cd of connected) {
+        const groupA = byDom.get(cd);
+        for (const td of doms) {
+          if (connected.has(td)) continue;
+          const groupB = byDom.get(td);
+          for (const a of groupA) {
+            for (const b of groupB) {
+              const d = Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0));
+              if (d < bestD) { bestD = d; bestA = a; bestB = b; bestDom = td; }
+            }
+          }
+        }
+      }
+      if (!bestA || !bestB) break;
+      connected.add(bestDom);
+      addEdge(bestA, bestB, { kind: "saddle", domain: bestA.domain, domainB: bestB.domain, qId: q.id });
+    }
+  });
+
+  // Route every edge through terrain-cost A* (ridge edges first so saddles merge cleanly onto trunks)
+  const segments = [];
+  const nodeDegree = new Map();
+  const bumpDeg = id => nodeDegree.set(id, (nodeDegree.get(id) || 0) + 1);
+
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    const pts = runAStar(e.from.x, e.from.y, e.to.x, e.to.y, i);
+    bumpDeg(e.from.id);
+    bumpDeg(e.to.id);
+
+    let gain = 0, loss = 0, maxSlope = 0, totalLen = 0;
+    for (let k = 1; k < pts.length; k++) {
+      const dx = pts[k].x - pts[k - 1].x, dy = pts[k].y - pts[k - 1].y;
+      const segLen = Math.hypot(dx, dy);
+      const da = pts[k].alt - pts[k - 1].alt;
+      totalLen += segLen;
+      if (da > 0) gain += da; else loss += -da;
+      if (segLen > 1) {
+        const sl = Math.abs(da) / (segLen * 14);
+        if (sl > maxSlope) maxSlope = sl;
+      }
+    }
+    const stFrom = e.from.status || "未踏";
+    const stTo = e.to.status || "未踏";
+    const doneFrom = stFrom === "踏破済" || stFrom === "殿堂";
+    const doneTo = stTo === "踏破済" || stTo === "殿堂";
+    const activeSeg = doneFrom || doneTo || stFrom === "登攀中" || stTo === "登攀中";
+    const dAlt = Math.round((Number(e.to.altitude) || 0) - (Number(e.from.altitude) || 0));
+    const isSteep = dAlt >= 520 || maxSlope >= 0.62;
+
+    segments.push({
+      id: `tr_${i}`,
+      from: e.from,
+      to: e.to,
+      kind: e.kind,
+      domain: e.domain,
+      domainB: e.domainB || e.domain,
+      qId: e.qId || "",
+      pts,
+      gain: Math.round(gain),
+      loss: Math.round(loss),
+      dAlt,
+      len: totalLen,
+      maxSlope,
+      completed: doneFrom && doneTo,
+      active: activeSeg,
+      isSteep
+    });
+  }
+
+  // Extract natural double-ring junctions (works with degree >= 3 or multi-peak hubs)
+  const junctions = [];
+  const jSeen = new Set();
+  for (const w of list) {
+    if ((nodeDegree.get(w.id) || 0) >= 3) {
+      junctions.push({ x: w.x, y: w.y, workId: w.id, alt: Number(w.altitude) || 0, degree: nodeDegree.get(w.id) });
+      jSeen.add(w.id);
+    }
+  }
+
+  // Cartographic waypoints (BC trailheads at lowest foothill per peak, Refuges/Water near saddles/mid-slope)
+  const symbols = [];
+  PARNASSUS_PEAKS.forEach(pk => {
+    const domWorks = list.filter(w => w.domain === pk.id).sort((a, b) => (Number(a.altitude) || 0) - (Number(b.altitude) || 0));
+    if (!domWorks.length) return;
+    const lowest = domWorks[0];
+    if ((Number(lowest.altitude) || 0) <= 500) {
+      symbols.push({ kind: "bc", x: lowest.x, y: lowest.y, domain: pk.id, workId: lowest.id, label: `${pk.short}登山口` });
+    }
+    const mid = domWorks.find(w => { const a = Number(w.altitude) || 0; return a >= 650 && a <= 1350; });
+    if (mid && mid.id !== lowest.id) {
+      symbols.push({ kind: "refuge", x: mid.x, y: mid.y, domain: pk.id, workId: mid.id, label: "水場・中継" });
+    }
+  });
+  // Steep-ascent hazard triangles at steepest segment midpoints (capped cleanly at 4)
+  segments
+    .filter(s => s.isSteep && s.pts.length >= 3)
+    .sort((a, b) => b.dAlt - a.dAlt)
+    .slice(0, 4)
+    .forEach(s => {
+      const mid = s.pts[Math.floor(s.pts.length * 0.5)];
+      symbols.push({ kind: "hazard", x: mid.x, y: mid.y, domain: s.domain, label: "急登" });
+    });
+
+  const result = { segments, junctions, symbols };
+  _TRAIL_CACHE.key = fp;
+  _TRAIL_CACHE.data = result;
+  return result;
+}
+
+tryLoadCachedDem();
+rebuildTerrainCaches();
